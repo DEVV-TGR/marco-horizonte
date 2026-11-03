@@ -1,0 +1,34 @@
+[
+  {
+    "ctaBottom": 505.6640625,
+    "height": 932,
+    "heroBottom": 877,
+    "overflow": false,
+    "tickerBottom": 932,
+    "width": 430
+  },
+  {
+    "ctaBottom": 441.453125,
+    "height": 640,
+    "heroBottom": 585,
+    "overflow": false,
+    "tickerBottom": 640,
+    "width": 360
+  },
+  {
+    "ctaBottom": 441.453125,
+    "height": 568,
+    "heroBottom": 513,
+    "overflow": false,
+    "tickerBottom": 568,
+    "width": 320
+  },
+  {
+    "ctaBottom": 478.421875,
+    "height": 700,
+    "heroBottom": 645,
+    "overflow": false,
+    "tickerBottom": 700,
+    "width": 390
+  }
+]

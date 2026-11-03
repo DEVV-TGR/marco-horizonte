@@ -1,0 +1,30 @@
+[
+  {
+    "documentWidth": 320,
+    "draft": true,
+    "missingImages": [],
+    "url": "http://127.0.0.1:8011/privacidade/",
+    "width": 320
+  },
+  {
+    "documentWidth": 320,
+    "draft": true,
+    "missingImages": [],
+    "url": "http://127.0.0.1:8011/cookies/",
+    "width": 320
+  },
+  {
+    "documentWidth": 320,
+    "draft": true,
+    "missingImages": [],
+    "url": "http://127.0.0.1:8011/informacao-legal/",
+    "width": 320
+  },
+  {
+    "documentWidth": 320,
+    "draft": true,
+    "missingImages": [],
+    "url": "http://127.0.0.1:8012/site/cookies/",
+    "width": 320
+  }
+]

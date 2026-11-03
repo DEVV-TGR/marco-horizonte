@@ -1,0 +1,450 @@
+[
+  {
+    "url": "http://127.0.0.1:8011/cookies/index.html",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/css/devplus.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/css/fonts.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/css/gallery.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/css/home.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/css/legal.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/css/mobile.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/css/motion.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/css/refinement.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/css/stores-mobile.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/css/styles.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/css/viewer-mobile.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/data/legal.json",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/index.html",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/informacao-legal/index.html",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/js/app.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/js/contact-dialog.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/js/content-store.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/js/devplus-mark.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/js/favorites.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/js/flyer-preview.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/js/flyer-store.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/js/gallery.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/js/icons.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/js/legal.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/js/map-access.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/js/motion.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/js/nearest.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/js/pdf-service.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/js/store-contact.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/js/store-map.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/js/utils.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/js/viewer.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/privacidade/index.html",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/assets/vendor/leaflet/leaflet.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/assets/vendor/leaflet/leaflet.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/assets/vendor/leaflet/images/layers.png",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/assets/vendor/leaflet/images/layers-2x.png",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/assets/vendor/leaflet/images/marker-icon.png",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/assets/vendor/leaflet/images/marker-icon-2x.png",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/assets/vendor/leaflet/images/marker-shadow.png",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/assets/vendor/leaflet-cluster/MarkerCluster.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/assets/vendor/leaflet-cluster/leaflet.markercluster.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/assets/vendor/pdfjs/pdf.min.mjs",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/assets/vendor/pdfjs/pdf.worker.min.mjs",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/assets/vendor/page-flip/page-flip.browser.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/assets/vendor/fonts/font-0.ttf",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/assets/vendor/fonts/font-1.ttf",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/assets/vendor/fonts/font-2.ttf",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/assets/vendor/fonts/font-3.ttf",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/assets/vendor/fonts/font-4.ttf",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/assets/vendor/fonts/font-5.ttf",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/assets/vendor/fonts/font-6.ttf",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/assets/vendor/fonts/font-7.ttf",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/assets/vendor/fonts/font-8.ttf",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8011/assets/horizon-line.svg",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/cookies/index.html",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/css/devplus.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/css/fonts.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/css/gallery.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/css/home.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/css/legal.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/css/mobile.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/css/motion.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/css/refinement.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/css/stores-mobile.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/css/styles.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/css/viewer-mobile.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/data/legal.json",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/index.html",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/informacao-legal/index.html",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/js/app.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/js/contact-dialog.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/js/content-store.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/js/devplus-mark.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/js/favorites.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/js/flyer-preview.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/js/flyer-store.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/js/gallery.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/js/icons.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/js/legal.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/js/map-access.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/js/motion.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/js/nearest.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/js/pdf-service.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/js/store-contact.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/js/store-map.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/js/utils.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/js/viewer.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/privacidade/index.html",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/assets/vendor/leaflet/leaflet.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/assets/vendor/leaflet/leaflet.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/assets/vendor/leaflet/images/layers.png",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/assets/vendor/leaflet/images/layers-2x.png",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/assets/vendor/leaflet/images/marker-icon.png",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/assets/vendor/leaflet/images/marker-icon-2x.png",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/assets/vendor/leaflet/images/marker-shadow.png",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/assets/vendor/leaflet-cluster/MarkerCluster.css",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/assets/vendor/leaflet-cluster/leaflet.markercluster.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/assets/vendor/pdfjs/pdf.min.mjs",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/assets/vendor/pdfjs/pdf.worker.min.mjs",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/assets/vendor/page-flip/page-flip.browser.js",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/assets/vendor/fonts/font-0.ttf",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/assets/vendor/fonts/font-1.ttf",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/assets/vendor/fonts/font-2.ttf",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/assets/vendor/fonts/font-3.ttf",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/assets/vendor/fonts/font-4.ttf",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/assets/vendor/fonts/font-5.ttf",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/assets/vendor/fonts/font-6.ttf",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/assets/vendor/fonts/font-7.ttf",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/assets/vendor/fonts/font-8.ttf",
+    "status": 200
+  },
+  {
+    "url": "http://127.0.0.1:8012/site/assets/horizon-line.svg",
+    "status": 200
+  }
+]

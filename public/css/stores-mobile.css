@@ -1,0 +1,68 @@
+/* A compact mobile selector keeps all nine shops next to their map. */
+@media (max-width:720px){
+ #app .home-editorial .unified-explorer{border-radius:0 0 12px 12px}
+ #app .home-editorial .explorer-toolbar{position:relative;padding:0;margin:0;min-height:0;height:0;border:0}
+ #app .home-editorial #explorer-summary{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+ #app .home-editorial .explorer-toolbar:has(#explorer-reset:not([hidden])){height:auto;padding:3px 8px;justify-content:flex-end;border-bottom:1px solid #e2e6eb}
+ #app .home-editorial #explorer-reset{margin:0;min-height:44px;padding:7px 10px;font-size:11px}
+ #app .home-editorial .explorer-layout{padding:8px;scroll-margin-top:0;scroll-margin-bottom:8px}
+ #app .home-editorial .unified-explorer{scroll-margin-top:80px;scroll-margin-bottom:8px}
+ #app .home-editorial #store-results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;height:auto;grid-auto-rows:48px;overflow:visible}
+ #app .home-editorial .store-card.explorer-store{display:block;min-height:48px;height:48px;padding:0;aspect-ratio:auto;border-radius:8px;overflow:hidden}
+ #app .home-editorial .explorer-store .store-card-top,
+ #app .home-editorial .explorer-store .nearest-label,
+ #app .home-editorial .explorer-store .distance-badge,
+ #app .home-editorial .explorer-store .card-bottom{display:none}
+ #app .home-editorial .explorer-store-heading{display:block;height:100%;margin:0}
+ #app .home-editorial .explorer-store h3{height:100%;margin:0;font-size:12px;font-weight:650;line-height:1.22;letter-spacing:-.02em}
+ #app .home-editorial .store-select{display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-height:46px;padding:4px 5px;text-align:center;overflow-wrap:normal}
+ #app .home-editorial .store-select:focus-visible{outline-offset:-3px}
+ #app .home-editorial .explorer-store:has(.store-select[aria-pressed=true]){background:#fff4e7;border-color:#b95220;box-shadow:inset 0 0 0 1px #b95220}
+
+ #app .home-editorial .explorer-map{margin-top:8px;border-radius:8px;min-height:0;height:auto}
+ #app .home-editorial .explorer-map .map-card-heading{padding:0 8px;min-height:46px;height:46px;gap:6px;font-size:11px}
+ #app .home-editorial .explorer-map .map-card-heading>span:first-child{gap:6px}
+ #app .home-editorial .explorer-map .map-card-heading>span svg{width:15px;height:15px}
+ #app .home-editorial .explorer-map .map-card-heading>div{gap:2px}
+ #app .home-editorial .explorer-map .map-card-heading .icon-btn{width:44px;height:44px;border:0;background:transparent}
+ #app .home-editorial .explorer-map .map-card-heading .icon-btn svg{width:18px;height:18px}
+ #app .home-editorial .explorer-map .map{flex:none;min-height:0;height:clamp(200px,27svh,240px)}
+ #app .home-editorial .explorer-map .map-card-footer{padding:7px 9px;min-height:30px;font-size:10px;line-height:1.4;gap:6px}
+ #app .home-editorial .explorer-map .map-card-footer>svg{width:13px;height:13px;flex:none}
+
+ #app .home-editorial .map-selection{padding:8px 10px;scroll-margin-top:80px;scroll-margin-bottom:8px}
+ #app .home-editorial .map-selection-heading{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;grid-template-rows:auto auto;gap:0 4px;align-items:center}
+ #app .home-editorial .map-selection-heading>div{grid-column:1;grid-row:1;min-width:0}
+ #app .home-editorial .map-selection-heading .eyebrow{display:none}
+ #app .home-editorial .map-selection-heading h3{font-size:15px;line-height:1.2;letter-spacing:-.025em}
+ #app .home-editorial .map-selection-heading .store-status{grid-column:1;grid-row:2;width:auto;font-size:10px;line-height:1.25;white-space:normal;gap:5px;margin-top:2px}
+ #app .home-editorial .map-selection-heading .favorite{grid-column:2;grid-row:1/3}
+ #app .home-editorial .map-selection-heading [data-clear-map-store]{grid-column:3;grid-row:1/3}
+ #app .home-editorial .map-selection-heading .icon-btn{width:44px;height:44px;border-radius:7px}
+ #app .home-editorial .map-selection-heading .icon-btn svg{width:17px;height:17px}
+ #app .home-editorial .map-selection-address{font-size:11px;line-height:1.4;gap:6px;margin:5px 0 7px}
+ #app .home-editorial .map-selection-address svg{width:13px;height:13px;margin-top:1px}
+ #app .home-editorial .map-selection-actions{gap:6px}
+ #app .home-editorial .map-selection-actions .btn{min-width:0;min-height:44px;padding:8px 9px;font-size:11px;line-height:1.2;gap:5px;border-radius:7px}
+ #app .home-editorial .map-selection-actions .btn svg{width:14px;height:14px;flex:none}
+
+ #app .home-editorial .explorer-map.map-expanded .map{flex:1;height:auto;min-height:130px}
+}
+
+@media (max-width:360px){
+ #app .home-editorial .explorer-store h3{font-size:11px;letter-spacing:-.01em}
+ #app .home-editorial .store-select{padding-inline:4px}
+ #app .home-editorial .map-selection-heading h3{font-size:14px}
+}
+
+@media (max-width:720px) and (max-height:700px){
+ #app .home-editorial .explorer-layout{padding:4px}
+ #app .home-editorial #store-results{grid-auto-rows:46px}
+ #app .home-editorial .store-card.explorer-store{height:46px;min-height:46px}
+ #app .home-editorial .store-select{min-height:44px}
+ #app .home-editorial .explorer-map{margin-top:6px}
+ #app .home-editorial .explorer-map .map-card-heading{height:44px;min-height:44px}
+ #app .home-editorial .explorer-map .map{height:200px}
+ #app .home-editorial .map-selection{padding-block:6px}
+ #app .home-editorial .map-selection-address{line-height:1.3;margin-block:4px}
+}

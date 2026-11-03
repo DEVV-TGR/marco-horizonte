@@ -1,0 +1,51 @@
+[
+  {
+    "benefitColumns": "89.3281px 89.3359px 89.3359px",
+    "documentWidth": 320,
+    "height": 568,
+    "storeColumns": "88.6641px 88.6641px 88.6641px",
+    "width": 320
+  },
+  {
+    "benefitColumns": "107.328px 107.336px 107.336px",
+    "documentWidth": 390,
+    "height": 844,
+    "storeColumns": "106.664px 106.664px 106.664px",
+    "width": 390
+  },
+  {
+    "benefitColumns": "120.664px 120.664px 120.664px",
+    "documentWidth": 430,
+    "height": 932,
+    "storeColumns": "120px 120px 120px",
+    "width": 430
+  },
+  {
+    "benefitColumns": "688.141px",
+    "documentWidth": 768,
+    "height": 1024,
+    "storeColumns": "111.539px 111.539px 111.539px",
+    "width": 768
+  },
+  {
+    "benefitColumns": "411.414px 411.414px 411.414px",
+    "documentWidth": 1440,
+    "height": 1000,
+    "storeColumns": "197px 197px 197.008px",
+    "width": 1440
+  },
+  {
+    "benefitColumns": "756.234px",
+    "documentWidth": 844,
+    "height": 390,
+    "storeColumns": "123.914px 123.922px 123.922px",
+    "width": 844
+  },
+  {
+    "benefitColumns": "217.328px 217.336px 217.328px",
+    "documentWidth": 720,
+    "height": 500,
+    "storeColumns": "219.328px 219.336px 219.328px",
+    "width": 720
+  }
+]

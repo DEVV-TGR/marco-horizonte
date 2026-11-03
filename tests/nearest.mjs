@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const source=fs.readFileSync('js/nearest.js','utf8').replace(/import \{esc as e\} from ['"]\.\/utils\.js(?:\?[^'"]*)?['"];?/, '');
+const source=fs.readFileSync('public/js/nearest.js','utf8').replace(/import \{esc as e\} from ['"]\.\/utils\.js(?:\?[^'"]*)?['"];?/, '');
 const {distanceKm,searchUrl,suggestionsFrom,placesFrom,matchingSuggestions,matchingPlaces,rankPlaces,dedupePlaces,expandStreet,postalCodeFrom,houseNumberFrom,normalizeQuery,explicitPlaceFrom}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
-const config=JSON.parse(fs.readFileSync('data/config.json')).geocodificacao;
-const stores=JSON.parse(fs.readFileSync('data/lojas.json'));
+const config=JSON.parse(fs.readFileSync('public/data/config.json')).geocodificacao;
+const stores=JSON.parse(fs.readFileSync('public/data/lojas.json'));
 assert.equal(distanceKm({lat:0,lng:0},{lat:0,lng:0}),0);
 assert.ok(Math.abs(distanceKm({lat:0,lng:0},{lat:0,lng:1})-111.195)<.01);
 assert.equal(distanceKm(null,{lat:41,lng:-8}),Infinity);

@@ -1,0 +1,42 @@
+[
+  {
+    "backgroundPosition": "absolute",
+    "backgroundRadius": "0px",
+    "bottomSpace": 183.2890625,
+    "height": 844,
+    "overflow": false,
+    "tickerBottom": 844,
+    "topSpace": 183.2890625,
+    "width": 390
+  },
+  {
+    "backgroundPosition": "absolute",
+    "backgroundRadius": "0px",
+    "bottomSpace": 222.9453125,
+    "height": 932,
+    "overflow": false,
+    "tickerBottom": 932,
+    "topSpace": 222.9453125,
+    "width": 430
+  },
+  {
+    "backgroundPosition": "absolute",
+    "backgroundRadius": "0px",
+    "bottomSpace": 87.7734375,
+    "height": 640,
+    "overflow": false,
+    "tickerBottom": 640,
+    "topSpace": 87.7734375,
+    "width": 360
+  },
+  {
+    "backgroundPosition": "absolute",
+    "backgroundRadius": "0px",
+    "bottomSpace": 51.7734375,
+    "height": 568,
+    "overflow": false,
+    "tickerBottom": 568,
+    "topSpace": 51.7734375,
+    "width": 320
+  }
+]

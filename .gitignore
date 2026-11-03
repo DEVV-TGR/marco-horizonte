@@ -1,0 +1,13 @@
+# Private runtime state and local credentials must never enter a source snapshot.
+.runtime/
+.env
+.env.*
+!.env.example
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+__pycache__/
+*.py[cod]
+.DS_Store
+node_modules/
+coverage/

@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "informationVersion": "2026-11-02",
+  "reviewedAt": "2026-11-02",
+  "status": "draft",
+  "productionApproved": false,
+  "operator": {
+    "legalName": null,
+    "taxNumber": null,
+    "registeredAddress": null,
+    "commercialRegistry": null,
+    "registryNumber": null,
+    "contactEmail": null,
+    "privacyEmail": null,
+    "contactPhone": null,
+    "dataProtectionOfficer": null,
+    "storeEntities": null
+  },
+  "hosting": {
+    "provider": null,
+    "processingCountries": null,
+    "subprocessors": null,
+    "contractReviewed": false,
+    "internationalTransferMechanism": null
+  },
+  "development": {
+    "brandName": "DevPlus",
+    "legalEntity": null,
+    "role": null,
+    "accessScope": null,
+    "contractReviewed": false
+  },
+  "consumer": {
+    "complaintsPortal": "https://www.livroreclamacoes.pt/INICIO/",
+    "operatorRegistrationConfirmed": false,
+    "operatorComplaintsURL": null,
+    "ralEntities": null,
+    "ralCompetenceConfirmed": false
+  },
+  "productionRetention": {
+    "accounts": null,
+    "securityLogs": null,
+    "backups": null,
+    "rightsRequests": null
+  },
+  "productionDecisions": {
+    "sharedContentStorage": null,
+    "individualAccounts": null,
+    "legitimateInterestAssessmentApproved": false,
+    "externalMapAndGeocoderTermsReviewed": false,
+    "accessibilityScopeReviewed": false,
+    "assetRightsConfirmed": false
+  },
+  "pendingFields": [
+    "Entidade jurídica responsável pelo site e por cada loja; eventual responsabilidade conjunta",
+    "Denominação social, NIF/NIPC, sede, registo comercial e contacto direto",
+    "Canal de exercício de direitos e eventual contacto do encarregado de proteção de dados",
+    "Alojamento, países de tratamento, subcontratantes, contratos e transferências",
+    "Papel efetivo e acesso da DevPlus, entidade jurídica e contrato aplicável",
+    "Registo das entidades no Livro de Reclamações Eletrónico e ligações confirmadas",
+    "Entidades RAL competentes, disponibilidade e vinculação, com respetivos sítios",
+    "Contas individuais autorizadas, revogação, retenção de logs e cópias de segurança",
+    "Avaliação de interesse legítimo, procedimentos de direitos e incidentes",
+    "Termos dos serviços de mapas e pesquisa; direitos das imagens, marca, folhetos e fontes",
+    "Revisão e aprovação dos formulários, bases de licitude e prazos propostos de conservação",
+    "Fornecedor SMTP, remetente verificado, contrato e eliminação das cópias recebidas por e-mail"
+  ],
+  "communications": {
+    "messagesRetentionDays": 180,
+    "careersRetentionDays": 180,
+    "newsletterPendingHours": 48,
+    "newsletterWithdrawnDays": 90,
+    "mailHistoryDays": 7,
+    "testMessagesEmail": "mrpuple4@gmail.com",
+    "testCareersEmail": "mrpuple4@gmail.com"
+  }
+}

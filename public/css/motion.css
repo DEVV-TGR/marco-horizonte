@@ -1,0 +1,74 @@
+/* Progressive motion keeps the page readable before JavaScript and observers. */
+#app .scroll-ready{opacity:1;transform:none;transition:none}
+#app .hero-copy>.pill,#app .hero-copy>h1,#app .hero-copy>p,
+#app .hero-copy>.hero-actions,#app .hero-proof,#app .hero-visual,
+#app .listing-top h1,#app .detail-heading{animation:none}
+
+#app .reading-progress{height:3px;background:linear-gradient(90deg,#f59655,#ffd1a7);box-shadow:0 0 8px #f5965530;will-change:transform}
+#app .header{transition:box-shadow .4s ease,border-color .4s ease}
+#app .header.is-scrolled{border-bottom-color:#ffffff26;box-shadow:0 5px 26px #10284d24}
+#app .motion-eyebrow{position:relative;width:fit-content;max-width:100%}
+#app .motion-eyebrow::after{content:'';position:absolute;bottom:-6px;left:0;width:28px;height:1px;background:currentColor;opacity:.55;transform-origin:left}
+#app .motion-arriving.motion-eyebrow::after{animation:motionLine .8s cubic-bezier(.22,1,.36,1) both}
+#app .motion-chapter.motion-arriving>i{transform-origin:left;animation:chapterLine .9s cubic-bezier(.22,1,.36,1) both;animation-delay:var(--motion-entry-delay,0ms)}
+@keyframes motionLine{from{transform:scaleX(.25);opacity:.25}to{transform:scaleX(1);opacity:.55}}
+@keyframes chapterLine{from{transform:scaleX(.12);opacity:.35}to{transform:scaleX(1);opacity:1}}
+#app .home-editorial .motion-heading em{background-image:none;animation:none}
+
+#app [data-motion-parallax]{translate:0 var(--motion-y,0px);scale:1.09;transition:none}
+#app [data-motion-parallax].is-motion-active{will-change:translate}
+#app .contact-visual:hover>[data-motion-parallax]{transform:none}
+#app [data-motion-flyer]{translate:0 var(--motion-flyer-y,0px);rotate:var(--motion-flyer-tilt,0deg);transform-origin:50% 75%;transition:none}
+#app [data-motion-flyer].is-motion-active{will-change:translate,rotate}
+#app .flyer-cover-scene:hover [data-motion-flyer]{translate:0 calc(var(--motion-flyer-y,0px) - 4px)}
+#app .flyer-cover-frame{transition:filter .35s ease,box-shadow .35s ease}
+#app .flyer-cover-scene:hover .flyer-cover-frame{filter:brightness(1.025);box-shadow:0 22px 40px #05192f66,0 0 0 7px #ffffff0b}
+
+#app .btn{position:relative;isolation:isolate;overflow:hidden;transition:translate .3s cubic-bezier(.22,1,.36,1),background .25s ease,border-color .25s ease,box-shadow .3s ease}
+#app .btn::before{content:'';position:absolute;inset:0;z-index:-1;background:#ffffff14;translate:-105% 0;transition:translate .45s cubic-bezier(.22,1,.36,1);pointer-events:none}
+#app .btn:hover::before,#app .btn:focus-visible::before{translate:0 0}
+#app .btn:hover{transform:none;translate:0 -2px;box-shadow:0 8px 22px #142b5917}
+#app .btn:active{translate:0 0;box-shadow:0 3px 10px #142b5910;transition-duration:.12s}
+#app .btn svg,#app .text-link svg,#app .card-directions svg{transition:translate .3s cubic-bezier(.22,1,.36,1),transform .3s cubic-bezier(.22,1,.36,1)}
+#app .btn:hover svg{transform:none;translate:3px 0}
+#app .text-link:hover svg{translate:4px 0}
+#app .nav a::after{width:100%;transform:scaleX(0);transform-origin:right;transition:transform .35s cubic-bezier(.22,1,.36,1)}
+#app .nav a:hover::after,#app .nav a:focus-visible::after,#app .nav a[aria-current]::after{transform:scaleX(1);transform-origin:left}
+#app .chapter-nav strong{transition:translate .3s cubic-bezier(.22,1,.36,1)}
+#app .chapter-nav a:hover strong{translate:3px 0}
+
+#app .home-editorial .gallery-strip .photo-window img{transition:transform .7s cubic-bezier(.22,1,.36,1),filter .7s ease}
+#app .home-editorial .gallery-strip .photo-window:hover img{transform:scale(1.055);filter:saturate(1.06)}
+#app .gallery-strip-nav button{transition:background .25s ease,color .25s ease,border-color .25s ease}
+#app .gallery-strip-nav button:hover:not(:disabled){background:#173c72;border-color:#173c72;color:#fff}
+#app .gallery-strip-nav svg{transition:translate .25s cubic-bezier(.22,1,.36,1)}
+#app .gallery-strip-nav [data-gallery=next]:hover:not(:disabled) svg{translate:2px 0}
+#app .gallery-strip-nav [data-gallery=previous]:hover:not(:disabled) svg{translate:-2px 0}
+#app .value-icon{transition:background .35s ease,transform .45s cubic-bezier(.22,1,.36,1),color .3s ease}
+#app .value-card:hover .value-icon{background:#eddbc8;transform:translateY(-3px) rotate(-4deg);color:#9f3d11}
+
+#app .store-card{transition:background .3s ease,border-color .3s ease,box-shadow .35s ease}
+#app .store-card:hover{transform:none;border-color:#c4d0e0;box-shadow:0 12px 32px #142b5910}
+#app .explorer-store .map-link,#app .explorer-store .card-directions{transition:background .25s ease,border-color .25s ease,translate .3s cubic-bezier(.22,1,.36,1)}
+#app .explorer-store .map-link:hover,#app .explorer-store .card-directions:hover{background:#edf2f8;border-color:#b8c8dc;translate:0 -2px}
+#app .icon-btn:not(.back-top){transition:background .25s ease,border-color .25s ease,color .25s ease,box-shadow .25s ease}
+#app .back-top{transition:transform .45s cubic-bezier(.22,1,.36,1),opacity .35s ease,background .25s ease}
+
+@media(hover:none){
+ #app .btn:hover{translate:none;box-shadow:none}
+ #app .btn:hover::before{translate:-105% 0}
+ #app .btn:hover svg,#app .text-link:hover svg,#app .gallery-strip-nav button:hover svg,#app .explorer-store .map-link:hover,#app .explorer-store .card-directions:hover{translate:none}
+ #app .home-editorial .gallery-strip .photo-window:hover img{transform:none;filter:none}
+ #app .value-card:hover .value-icon{transform:none}
+ #app .chapter-nav a:hover strong{translate:none}
+}
+@media(prefers-reduced-motion:reduce){
+ #app .motion-item,#app [data-motion-parallax],#app [data-motion-flyer]{translate:none!important;scale:none!important;rotate:none!important;opacity:1!important;will-change:auto!important}
+ #app .motion-eyebrow::after,#app .motion-chapter>i,#app .explorer-map,#app .explorer-results{animation:none!important}
+ #app .btn,#app .btn svg,#app .text-link svg,#app .card-directions,#app .map-link,#app .gallery-strip-nav svg,#app .chapter-nav strong{translate:none!important;transition:none!important}
+ #app .btn::before{display:none}
+ #app .value-icon,#app .gallery-strip .photo-window img{transform:none!important;transition:none!important}
+ #app .nav a::after{transition:none!important}
+ #app .reading-progress{will-change:auto;display:none}
+ #app .flyer-cover-scene:hover .flyer-cover-frame{translate:none!important;filter:none}
+}

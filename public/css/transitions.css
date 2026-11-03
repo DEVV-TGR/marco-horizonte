@@ -1,0 +1,14 @@
+/* One deterministic curtain across documents. No browser-specific transition API. */
+.page-curtain{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#f7f5ee;color:#173c72;visibility:hidden;pointer-events:none;transform:translate3d(0,-102%,0);transition:transform .56s cubic-bezier(.76,0,.24,1),visibility 0s .56s;contain:layout paint;box-shadow:0 15px 35px #142b5910}
+.page-curtain::before{content:'';position:absolute;left:0;right:0;bottom:0;height:5px;background:#e8792e}
+.page-curtain-brand{display:flex;flex-direction:column;align-items:center;gap:28px;padding:30px;text-align:center}
+.page-curtain-logo{display:block;width:230px;max-width:65vw;height:auto}
+.page-curtain-tagline{font:500 12px/1.6 'DM Sans',sans-serif;letter-spacing:.035em;margin:0}
+.page-curtain-line{display:block;width:135px;height:2px;background:#dce2e8;overflow:hidden;position:relative}
+.page-curtain-line::after{content:'';display:block;width:45%;height:100%;background:#c0581c;transform:translateX(-110%)}
+.mh-transition-pending .page-curtain{visibility:visible;pointer-events:auto;transform:none;transition:none}
+.mh-transition-leaving .page-curtain{visibility:visible;pointer-events:auto;transform:none;transition:transform .24s cubic-bezier(.65,0,.35,1),visibility 0s}
+.mh-transition-pending .page-curtain-line::after,.mh-transition-leaving .page-curtain-line::after{animation:mh-curtain-progress 1.1s ease-in-out infinite}
+@keyframes mh-curtain-progress{to{transform:translateX(330%)}}
+@media(max-width:760px){.page-curtain-logo{width:195px}.page-curtain-brand{gap:24px}.page-curtain-tagline{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.page-curtain{display:none;transition:none}.page-curtain-line::after{animation:none!important}}

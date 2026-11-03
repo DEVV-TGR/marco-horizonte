@@ -1,0 +1,67 @@
+[
+  {
+    "suite": "tests/auth.mjs",
+    "ok": true,
+    "output": "Auth: monitor cleanup, cancellation, expiry, cached pages and logout passed.\n"
+  },
+  {
+    "suite": "tests/content-client.mjs",
+    "ok": true,
+    "output": "Conteúdo partilhado: demo local, APIs autenticadas, importação explícita preserva origem, payload PDF, reset atómico e sem fallback após expiração: PASS\n"
+  },
+  {
+    "suite": "tests/content-store.mjs",
+    "ok": true,
+    "output": "Painel: sobreposição local, persistência, identidade, reposição, dados corrompidos e quota: PASS\n"
+  },
+  {
+    "suite": "tests/explorer.mjs",
+    "ok": true,
+    "output": "Explorador: nove tiles compactos, ordem/reset, hover e teclado bidirecional, resumo móvel sem popup/zoom brusco, enquadramento regional e rotas: PASS\n"
+  },
+  {
+    "suite": "tests/flyer-store.mjs",
+    "ok": true,
+    "output": "Folheto local: schema/keys conservados, refresh, quota, corrupção recuperável, bloqueio, recurso fechado e leitura sem criar BD: PASS\n"
+  },
+  {
+    "suite": "tests/gallery-dialog.mjs",
+    "ok": true,
+    "output": "Galeria: 0/1/25 fotografias, grelha integral, zoom, teclado/wrap, foco, cleanup do diálogo e navegação com diálogo aberto: PASS\n"
+  },
+  {
+    "suite": "tests/gallery.mjs",
+    "ok": true,
+    "output": "Gallery: preview limits, escaping, palette, automatic scroll, pause, visibility, reduced motion, focus and cleanup passed.\n"
+  },
+  {
+    "suite": "tests/location-lifecycle.mjs",
+    "ok": true,
+    "output": "Localização: ativação explícita, sem geocoding do dispositivo, abort/stale response, geolocalização atrasada e cleanup: PASS\n"
+  },
+  {
+    "suite": "tests/motion.mjs",
+    "ok": true,
+    "output": "Movimento: reduced motion inicial/dinâmico, conteúdo completo, exclusão formulários, pausa hidden, scroll instantâneo e cleanup/BFCache: PASS\n"
+  },
+  {
+    "suite": "tests/nearest.mjs",
+    "ok": true,
+    "output": "Distâncias e ordenação das nove lojas: PASS\nEsri: sugestões, seleção por magicKey, Portugal, preferência automática sem limites e resultados temporários: PASS\nSugestões claras, concelho explícito, portas/códigos exatos, precisão, deduplicação e rejeição de coordenadas/respostas inválidas: PASS\n"
+  },
+  {
+    "suite": "tests/pdf-lifecycle.mjs",
+    "ok": true,
+    "output": "PDFs: navegação/fecho durante library/getDocument/getPage, late document destroy, idempotência, Blob URLs e timers liberados: PASS\n"
+  },
+  {
+    "suite": "tests/privacy-ui.mjs",
+    "ok": true,
+    "output": "Contactos reais/formatação/custo/fallback, direções sem origem, favoritas antigas/corrupção/quota, mapa inativo/revogável e assets locais: PASS\nControlador extraído: seleção e dados completos sem mapa e cleanup idempotente: PASS\nDados antigos de horários e favoritas entre separadores/limpeza temporária: PASS\n"
+  },
+  {
+    "suite": "tests/validate.mjs",
+    "ok": true,
+    "output": "#173C72 / #FFFFFF: 10.90:1 AA\n#AB4212 / #FFFFFF: 5.97:1 AA\n#142B59 / #FAF8F4: 13.03:1 AA\n#627087 / #FAF8F4: 4.73:1 AA\nJSON, nine matching Maps pins, robust schedules, overnight shifts, exceptions, safe URLs, calendar validity, leaflet expiry and contrast: PASS\n"
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "name": "marco-horizonte",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Site e painel dos supermercados Marco Horizonte",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "start": "node scripts/dev.mjs --production",
+    "check": "node scripts/check.mjs",
+    "test": "node scripts/test.mjs"
+  }
+}

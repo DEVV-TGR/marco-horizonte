@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const storage = new Map();
+let localWrites = 0;
+globalThis.localStorage = { getItem: key => storage.get(key) ?? null, setItem(key, value) { localWrites++; storage.set(key, value); }, removeItem: key => storage.delete(key) };
+const localContent = await import(`data:text/javascript;base64,${Buffer.from(fs.readFileSync('public/js/content-store.js')).toString('base64')}`);
+const stores = JSON.parse(fs.readFileSync('public/data/lojas.json'));
+const localPDF = { titulo: 'PDF local', inicio: '2026-10-01', fim: '2026-10-31', paginas: 2, nomeFicheiro: 'local.pdf', blob: new Blob(['%PDF-1.7\nretained']) };
+let localFlyerWrites = 0;
+const localFlyer = { readFlyer: async () => localPDF, saveFlyer: async () => { localFlyerWrites++; }, resetFlyer: async () => { localFlyerWrites++; } };
+const calls = [];
+let authenticated = true, sharedStores = [], sharedPDF = null;
+const response = (value, status = 200) => ({ ok: status < 400, status, json: async () => value });
+const context = vm.createContext({
+  localContent, localFlyer, Blob, Uint8Array, AbortController, btoa, setTimeout, clearTimeout,
+  async fetch(path, options = {}) {
+    if (options.signal?.aborted) throw new DOMException('cancelled', 'AbortError');
+    calls.push({ path, options });
+    if (path.startsWith('/api/') && !authenticated) return response({ error: 'Sessão terminada.' }, 401);
+    const body = options.body ? JSON.parse(options.body) : null;
+    if (path === '/api/content/import') { sharedStores = body.stores; sharedPDF = body.flyer; return response({ ok: true }); }
+    if (path === '/api/content') {
+      if (options.method === 'PUT') sharedStores = [...sharedStores.filter(store => store.id !== body.store.id), body.store];
+      if (options.method === 'DELETE') sharedStores = sharedStores.filter(store => store.id !== body.id);
+      return response({ mode: 'server', version: 1, stores: sharedStores, updatedAt: null });
+    }
+    if (path === '/data/lojas.json') return response(stores.map(store => ({ ...store, ...sharedStores.find(override => override.id === store.id) })));
+    if (path === '/api/flyer') {
+      if (options.method === 'PUT') sharedPDF = { ...body.flyer, caminho: 'data/folheto-publicado.pdf' };
+      if (options.method === 'DELETE') sharedPDF = null;
+      return response({ flyer: sharedPDF });
+    }
+    if (path === '/data/folheto-publicado.pdf') return { ok: true, blob: async () => localPDF.blob };
+    throw new Error(`Unexpected request: ${path}`);
+  }
+});
+vm.runInContext(fs.readFileSync('public/js/content-client.js', 'utf8').replace(/^import .*\n/gm, '').replace(/export /g, ''), context);
+const local = context.createContentClient('local', stores);
+await local.loadStores();
+await local.saveStore({ ...stores[0], nome: 'Loja local' });
+assert.equal(calls.length, 0, 'The demo never calls server content APIs.');
+assert.equal((await local.loadStores())[0].nome, 'Loja local');
+const originalLocalBytes = storage.get(localContent.CONTENT_KEY), writesBeforeServer = localWrites;
+
+const shared = context.createContentClient('server', stores);
+await shared.loadStores();
+assert.equal(shared.summary().editedStores, 0);
+await shared.saveStore({ ...stores[1], nome: 'Loja partilhada' });
+assert.equal((await shared.loadStores())[1].nome, 'Loja partilhada');
+assert.equal(shared.summary().editedStores, 1);
+assert.equal(localWrites, writesBeforeServer);
+const beforePrepare = calls.length;
+const migration = await shared.prepareLocalImport();
+assert.equal(calls.length, beforePrepare, 'Preparing an import has no server mutations.');
+assert.equal(migration.stores[0].nome, 'Loja local');
+assert.equal(migration.flyer.titulo, 'PDF local');
+await shared.importLocal(migration);
+const imported = calls.at(-1);
+assert.equal(imported.path, '/api/content/import');
+assert.equal(imported.options.method, 'POST');
+const payload = JSON.parse(imported.options.body);
+assert.equal(Buffer.from(payload.pdfBase64, 'base64').toString(), await localPDF.blob.text());
+assert.equal(storage.get(localContent.CONTENT_KEY), originalLocalBytes);
+assert.equal(localFlyerWrites, 0, 'Import never deletes or overwrites the source browser PDF.');
+
+await shared.saveFlyer(localPDF);
+assert.equal((await shared.readFlyer()).blob.size, localPDF.blob.size);
+await shared.removeStore(stores[0].id);
+await shared.resetAll();
+assert.deepEqual(JSON.parse(calls.at(-1).options.body), { stores: [], flyer: null });
+authenticated = false;
+await assert.rejects(shared.saveStore(stores[0]), error => error.status === 401);
+await assert.rejects(shared.saveFlyer(localPDF), error => error.status === 401);
+assert.equal(localWrites, writesBeforeServer, 'Expired server sessions cannot fall back to browser saves.');
+assert.equal(localFlyerWrites, 0);
+assert.equal(storage.get(localContent.CONTENT_KEY), originalLocalBytes);
+for (const call of calls.filter(value => value.path.startsWith('/api/'))) {
+  assert.equal(call.options.credentials, 'same-origin'); assert.equal(call.options.cache, 'no-store');
+  if (call.options.body) assert.equal(call.options.headers['Content-Type'], 'application/json');
+}
+storage.set(localContent.CONTENT_KEY, '{unreadable');
+await assert.rejects(shared.prepareLocalImport(), /formato/);
+console.log('Conteúdo partilhado: demo local, APIs autenticadas, importação explícita preserva origem, payload PDF, reset atómico e sem fallback após expiração: PASS');

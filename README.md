@@ -1,51 +1,79 @@
-# Marco Horizonte — demo
+# Marco Horizonte
 
-Site estático com página inicial, catálogo das nove lojas, pesquisa de morada, mapas, folheto digital e painel local.
+Site e painel das nove lojas. HTML/CSS e módulos JavaScript no navegador; Python e SQLite no servidor. Sem dependências npm ou Python externas.
 
-## Abrir
+## Correr localmente
 
-Na pasta do projeto: `python3 -m http.server 8000 --bind 127.0.0.1`.
+Requisitos: Node.js 20+ e Python 3.9+.
 
-- Página inicial: http://127.0.0.1:8000/
-- Conheça a sua loja: http://127.0.0.1:8000/?pagina=lojas
-- Encontre o seu Marco Horizonte: http://127.0.0.1:8000/?pagina=encontrar
-- Painel: http://127.0.0.1:8000/painel/
+```sh
+npm run dev
+```
 
-## Pesquisa simplificada — 7 de outubro de 2026
+Abra http://127.0.0.1:8011. Painel: http://127.0.0.1:8011/painel/.
+Conta local de demonstração: `adminlogin` / `123456`.
+Se a porta estiver ocupada, o comando escolhe outra e mostra o endereço. Pode fixar a porta: `npm run dev -- --port 8013`.
 
-A pesquisa de morada existe apenas em «Encontre o seu Marco Horizonte»: um campo, um botão de pesquisa e localização do dispositivo como alternativa discreta. Usa sugestões Esri, sem selecionar uma zona. A localidade escrita tem prioridade sobre a preferência automática pela região. Selecionar uma morada mostra as três lojas mais próximas, distâncias em linha reta e direções com origem e destino.
+Não é necessário executar `npm install`. O comando carrega `.env`, inicia o servidor e usa conteúdo partilhado por defeito: o que guardar no painel fica visível no site. Atualize a página pública após guardar.
 
-«Conheça a sua loja» mostra sempre as nove lojas, em grelha, com fichas, direções, favoritas e mapa. Foram removidas as pesquisas de nome/localidade da loja e os filtros de serviço. A página inicial apenas encaminha para a pesquisa. Links antigos com morada conservam o texto no novo percurso.
+## Estrutura
 
-## Imagem renovada — 7 de outubro de 2026
+```text
+public/                 Única raiz pública: páginas, css, js, assets e dados públicos
+backend/                HTTP, autenticação, conteúdos e comunicações
+scripts/                Arranque e verificações
+.runtime/               SQLite, currículos e fila de e-mail privados (ignorado no Git)
+tests/                  Suites JavaScript e Python
+docs/                   Documentação e auditorias
+archive/                ZIPs e materiais históricos preservados
+server.py               Entrada compatível para Python
+preview_mobile.py       Pré-visualização pública isolada, sem APIs de escrita
+.env.example            Configuração de exemplo, sem segredos
+```
 
-Duas imagens ilustrativas de campanha, de frescos e pão, ligam a entrada, o folheto e os contactos à identidade azul, terracota e creme. A galeria usa três tratamentos editoriais a partir das fotografias fornecidas, com indicação explícita do carácter ilustrativo e originais conservados. As imagens têm variantes para ecrãs menores; as três variantes de 1024 px da galeria somam cerca de 747 KB, face aos 3 MB dos PNG de origem.
+O servidor usa uma lista explícita de recursos públicos e protege páginas, módulos e APIs do painel por sessão HttpOnly. Nunca sirva a raiz do repositório com um servidor estático. O site necessita do backend para formulários, login, newsletter e publicação de conteúdos.
 
-Prompts, ferramenta nativa e decisões de imagem: [docs/IMAGENS-CAMPANHA.md](docs/IMAGENS-CAMPANHA.md) e [docs/IMAGENS-RETOQUE.md](docs/IMAGENS-RETOQUE.md).
+## Funcionalidades
 
-## Painel
+- `/contactos/`: comentários, sugestões e reclamações; seleção de uma loja ou da empresa.
+- `/trabalhe-connosco/`: candidatura com informação básica, várias lojas e currículo PDF até 5 MB.
+- `/#newsletter`: inscrição com consentimento separado, confirmação por e-mail e cancelamento.
+- Painel → **Mensagens e CV**: consultar, marcar como tratado, descarregar CV e eliminar pedidos.
+- Painel → **Newsletter**: rascunhos, pré-visualização, teste, envio e estado da caixa de saída.
+- Folheto sem animação de folhear, com navegação direta, teclado, zoom e ecrã inteiro.
+- Transições entre páginas, movimento reduzido e 404 com verdadeiro estado HTTP 404.
 
-A visão geral mostra o estado real da rede e a informação por completar. A edição de lojas usa separadores de localização, contactos/serviços e horários, conserva rascunhos e permite copiar horários entre dias úteis. Os campos inválidos são apresentados antes de guardar.
+## E-mail e testes locais
 
-O folheto admite PDF até 30 MB/40 páginas, pré-visualização legível na proporção original, navegação por página, título e validade, com estados claros de preparação e gravação. Permite exportar dados, descarregar o PDF e repor os originais.
+Sem configuração adicional, `MH_MAIL_MODE=local`: nenhum e-mail sai do computador. O painel mostra as mensagens, permite pré-visualizá-las e descarregar `.eml`, incluindo anexos. As ligações de confirmação podem ser abertas nessa pré-visualização. O site apresenta explicitamente o modo de teste.
 
-As alterações às lojas ficam em localStorage e os PDFs em IndexedDB, apenas no mesmo navegador e origem. `localhost` e `127.0.0.1` são origens diferentes. As pesquisas de morada ficam apenas na página. A demo não tem autenticação nem servidor de publicação.
+Os destinatários iniciais de mensagens e candidaturas são `mrpuple4@gmail.com`. Depois podem ser separados com `MH_MESSAGES_EMAIL` e `MH_CAREERS_EMAIL`.
 
-## Conteúdo e apresentação
+Para ativar o envio real, copie `.env.example` para `.env`, configure `MH_MAIL_MODE=smtp`, servidor SMTP, remetente verificado, credenciais e `MH_SITE_URL` com a origem pública. Reinicie o servidor. Não coloque palavras-passe no JavaScript, em `public/` ou no Git. Se usar Gmail como SMTP, utilize a credencial de aplicação permitida pela conta, nunca a palavra-passe normal no código.
 
-- `data/lojas.json`: nove lojas e dados de origem.
-- `data/config.json`: marca, textos, serviços, mapa e motor de moradas.
-- `data/folheto.json`: título, validade e PDF de exemplo.
-- `css/styles.css`, `js/app.js`: apresentação e percursos do site.
-- `js/nearest.js`: sugestões, resolução de moradas e proximidade.
-- `js/content-store.js`, `js/panel.js`, `css/panel.css`: gestão local.
+A fila é persistente; o envio decorre em segundo plano. Falhas não são repetidas automaticamente, para evitar duplicados. Após interrupção durante um envio, o estado fica «Entrega por confirmar» e exige verificação junto do fornecedor. «Aceite pelo SMTP» não garante chegada à caixa de entrada. A subscrição é verificada novamente antes de cada envio de campanha. Não existem píxeis de rastreio.
+
+O que falta para o lançamento está explicado em [Preparação para publicação](docs/PARA-PUBLICAR.md).
+
+## Produção e informação legal
+
+O Livro de Reclamações foi mantido: o formulário próprio não substitui o acesso obrigatório à plataforma oficial. As políticas incluem formulários, recrutamento, newsletter, destinatários e prazos propostos. O aviso de privacidade é informativo; não cria consentimento de marketing. Não foram adicionados cookies de publicidade ou analytics.
+
+Faltam dados reais da entidade, NIF, registo, sede, contactos de privacidade, entidades das lojas, RAL, alojamento e contratos de fornecedores. Consulte `public/data/legal.json` e [o guia das comunicações](docs/COMUNICACOES.md). Não use dados reais no ambiente de teste.
+
+`npm start` exige as salvaguardas de produção já existentes: contas individuais fora da raiz pública e HTTPS com cookie Secure. Os novos formulários ficam bloqueados em produção até configurar SMTP, origem HTTPS, identidade e contacto de privacidade, definir `MH_LEGAL_READY=1` e aprovar o documento em `public/data/legal.json` (`status: "approved"`, `productionApproved: true`) após completar os dados e rever o texto. Não publique apenas alterando estas flags.
+
+Coloque um proxy HTTPS à frente do servidor, preserve o Host e defina `MH_SECURE_COOKIE=1`. Em produção, use uma pasta privada de dados (`MH_DATA_DIR`) e faça cópias das duas bases SQLite e de `newsletter.key`. O servidor não é um serviço de envio de e-mail em massa; para listas grandes, adote um fornecedor com filas, limites e gestão de devoluções.
 
 ## Verificar
 
-```
-node tests/validate.mjs
-node tests/nearest.mjs
-node tests/content-store.mjs
+```sh
+npm run check
+npm test
 ```
 
-O roteiro, as referências do motor e os dados ainda por confirmar estão em [docs/DEMO.md](docs/DEMO.md). Resultados da verificação em [docs/VALIDACAO.md](docs/VALIDACAO.md). O registo anterior foi conservado em [docs/HISTORICO-20261006.md](docs/HISTORICO-20261006.md).
+Inclui autenticação, controlo de acesso, conteúdos, galeria, geolocalização, PDFs, consentimento, cancelamento, retenção, anexos e fila SMTP com fornecedor simulado. A entrega SMTP real depende de credenciais e de um fornecedor; não é simulada como sucesso.
+
+A pré-visualização móvel antiga continua disponível com `python3 preview_mobile.py --port 8012`, mas é apenas de leitura e não disponibiliza os novos formulários. Para testar esses percursos, use o servidor principal num navegador com viewport móvel.
+
+Histórico anterior: [documentação de outubro](docs/README-ANTERIOR-20261014.md).

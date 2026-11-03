@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const dataModule=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
+const utils=dataModule(fs.readFileSync('public/js/utils.js','utf8'));
+const load=async file=>import(dataModule(fs.readFileSync(file,'utf8').replace(/['"]\.\/utils\.js\?[^'"]*['"]/g,JSON.stringify(utils))));
+const {telephone,storeDirections,storePhoto,storeSchedule}=await load('public/js/store-contact.js');
+const {createFavorites}=await load('public/js/favorites.js');
+assert.deepEqual(telephone('255 539 430'),{label:'255 539 430',href:'tel:+351255539430',cost:'Chamada para a rede fixa nacional.'});
+assert.equal(telephone('+351 912 345 678').cost,'Chamada para a rede móvel nacional.');
+assert.equal(telephone('800 123 456').cost,'Chamada gratuita.');
+for(const invalid of ['[A PREENCHER]','tel:javascript:alert(1)','123','+44255539430',null])assert.equal(telephone(invalid),null);
+const stores=JSON.parse(fs.readFileSync('public/data/lojas.json'));
+assert.equal(stores.filter(store=>telephone(store.telefone)).length,7);
+for(const store of stores){const url=new URL(storeDirections(store));assert.equal(url.searchParams.has('origin'),false);assert.ok(url.searchParams.get('destination'));}
+assert.equal(storePhoto({nome:'Loja',fotos:[{src:'https://untrusted.example/photo.jpg'}]}),null);
+assert.equal(storePhoto({nome:'Loja',fotos:[{src:'public/assets/legumes.jpg',alt:'Loja'}]}).alt,'Loja');
+const backing=new Map([['mh-favorites','["1"]']]);
+const storage={getItem:key=>backing.get(key)??null,setItem:(key,value)=>backing.set(key,value)};
+let favorites=createFavorites(storage);assert.equal(favorites.has('1'),true);favorites.toggle('2');favorites=createFavorites(storage);assert.equal(favorites.has('2'),true);favorites.clear();assert.equal(backing.get('mh-favorites'),'[]');
+backing.set('mh-favorites','{"future":true}');favorites=createFavorites(storage);assert.equal(favorites.toggle('1').saved,false);assert.equal(backing.get('mh-favorites'),'{"future":true}','Unknown content is never overwritten');
+favorites=createFavorites({getItem:()=>null,setItem(){throw Error('QuotaExceededError');}});assert.equal(favorites.toggle('1').saved,false);assert.equal(favorites.has('1'),true,'Fallback is explicitly limited to the current visit');
+for(const file of ['public/index.html','public/login/index.html','public/painel/index.html'])assert.doesNotMatch(fs.readFileSync(file,'utf8'),/https:\/\/fonts\.(googleapis|gstatic)/);
+const vendor=JSON.parse(fs.readFileSync('public/assets/vendor/manifest.json'));
+for(const entry of vendor)assert.ok(fs.existsSync('public/assets/vendor/'+entry.file));
+console.log('Contactos reais/formatação/custo/fallback, direções sem origem, favoritas antigas/corrupção/quota e assets locais: PASS');
+// Exercise the extracted controller through its actual module boundary, including a failed/offline map.
+const {createStoreMap}=await load('public/js/store-map.js');
+const selection={hidden:true,innerHTML:''},note={hidden:false};
+globalThis.document={querySelector:selector=>selector==='#map-selection'?selection:selector==='#explorer-map-note'?note:null,querySelectorAll:()=>[]};
+globalThis.matchMedia=()=>({matches:false});
+const controller=createStoreMap({cfg:JSON.parse(fs.readFileSync('public/data/config.json')),stores,t:{},icon:()=>'<svg></svg>',statusMarkup:()=>'',button:(label,href)=>`<a href="${href}">${label}</a>`,storeUrl:store=>`?loja=${store.slug}`,directions:storeDirections,address:store=>store.morada,favoriteButton:()=>'',photoMarkup:()=>'<span class="store-thumbnail"></span>'});
+controller.focusStore(stores[0].id);
+assert.equal(controller.selectedId,stores[0].id);
+assert.equal(selection.hidden,false);
+assert.match(selection.innerHTML,/Lousada/);
+assert.ok(selection.innerHTML.includes(stores[0].morada),'The list remains usable before the map loads or if tiles fail');
+controller.resetStoreHighlight();assert.equal(selection.hidden,true);
+controller.release();controller.release();
+console.log('Controlador extraído: seleção e dados completos sem mapa e cleanup idempotente: PASS');
+
+const oldSchedule = storeSchedule({horario:{semana:{0:null}}});
+assert.deepEqual(oldSchedule.excecoes,{});assert.equal(oldSchedule.semana[0],null);
+assert.deepEqual(storeSchedule({horario:{excecoes:[]}}).excecoes,{});
+backing.set('mh-favorites','["1"]');const tabA=createFavorites(storage),tabB=createFavorites(storage);tabB.clear();tabA.toggle('2');assert.equal(backing.get('mh-favorites'),'["2"]','Deleted favourites cannot be resurrected by an older tab');
+backing.set('mh-favorites','invalid');const damaged=createFavorites(storage);damaged.toggle('3');damaged.clear();assert.equal(damaged.has('3'),false);assert.equal(backing.get('mh-favorites'),'invalid');
+console.log('Dados antigos de horários e favoritas entre separadores/limpeza temporária: PASS');

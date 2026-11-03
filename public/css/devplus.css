@@ -1,0 +1,31 @@
+/* Same plus interaction as Café Avenida's footer: 90 degrees, 300ms ease. */
+.footer .devplus-credit .devplus-mark {
+  display: block;
+  width: 30px;
+  height: 20px;
+  flex: 0 0 auto;
+  overflow: visible;
+  stroke: none;
+}
+
+.footer .devplus-mark__plus {
+  transform-origin: center;
+  transform-box: fill-box;
+  transition: transform 300ms ease;
+}
+
+.footer .devplus-credit:hover .devplus-mark__plus,
+.footer .devplus-credit:focus-within .devplus-mark__plus {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .footer .devplus-mark__plus {
+    transition: none;
+  }
+
+  .footer .devplus-credit:hover .devplus-mark__plus,
+  .footer .devplus-credit:focus-within .devplus-mark__plus {
+    transform: none;
+  }
+}

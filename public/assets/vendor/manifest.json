@@ -1,0 +1,164 @@
+[
+  {
+    "file": "leaflet/leaflet.js",
+    "source": "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js",
+    "sha256": "db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "leaflet/leaflet.css",
+    "source": "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css",
+    "sha256": "a7837102824184820dfa198d1ebcd109ff6d0ff9a2672a074b9a1b4d147d04c6",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "leaflet/images/layers.png",
+    "source": "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/images/layers.png",
+    "sha256": "1dbbe9d028e292f36fcba8f8b3a28d5e8932754fc2215b9ac69e4cdecf5107c6",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "leaflet/images/layers-2x.png",
+    "source": "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/images/layers-2x.png",
+    "sha256": "066daca850d8ffbef007af00b06eac0015728dee279c51f3cb6c716df7c42edf",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "leaflet/images/marker-icon.png",
+    "source": "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/images/marker-icon.png",
+    "sha256": "574c3a5cca85f4114085b6841596d62f00d7c892c7b03f28cbfa301deb1dc437",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "leaflet/images/marker-icon-2x.png",
+    "source": "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/images/marker-icon-2x.png",
+    "sha256": "00179c4c1ee830d3a108412ae0d294f55776cfeb085c60129a39aa6fc4ae2528",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "leaflet/images/marker-shadow.png",
+    "source": "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/images/marker-shadow.png",
+    "sha256": "264f5c640339f042dd729062cfc04c17f8ea0f29882b538e3848ed8f10edb4da",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "leaflet/LICENSE",
+    "source": "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/LICENSE",
+    "sha256": "53e8dc25862014e4324741ca18fbe3611e11d42ef69f59f86ea8c5389647d4cb",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "leaflet-cluster/MarkerCluster.css",
+    "source": "https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.css",
+    "sha256": "614dea0a98ff3f4ead74f04918f6b1d1b9ba435c25b5fc23b21a394d1e3e4d87",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "leaflet-cluster/leaflet.markercluster.js",
+    "source": "https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js",
+    "sha256": "1e4e1d22972a3926f48598e0caf14e3fe7049835d428a344fed4f9e3665b3508",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "leaflet-cluster/LICENSE",
+    "source": "https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/MIT-LICENCE.txt",
+    "sha256": "3133dacd38250bd1f524d8166cc60a016a382522e062fce143691c65bf5e4b3d",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "pdfjs/pdf.min.mjs",
+    "source": "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs",
+    "sha256": "27fc2a057a00f92a4334ad06e17dbd7259912954e9fb7f76400bcca5fd190a9c",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "pdfjs/pdf.worker.min.mjs",
+    "source": "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs",
+    "sha256": "1baa1844c89c80a5b2797c916e75ab29254be46d8e9cb53cb6364d7aad84be36",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "pdfjs/LICENSE",
+    "source": "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/LICENSE",
+    "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "page-flip/page-flip.browser.js",
+    "source": "https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js",
+    "sha256": "bbaca0bbef57a22bb66a3fc69d67baf9a17fb9a9c89ec9ed35e2b91abe4bd1e7",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "page-flip/LICENSE",
+    "source": "https://cdn.jsdelivr.net/npm/page-flip@2.0.7/LICENSE",
+    "sha256": "88d7b609a3be5efa2abe8648ddc35d5489579db5e06299545760df45c2c32d66",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "fonts/DM-Sans-OFL.txt",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/dmsans/OFL.txt",
+    "sha256": "9af36190332437f5ecd09974de43c1f7c77a310a996cdd8ceb25628b458840e1",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "fonts/Manrope-OFL.txt",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/OFL.txt",
+    "sha256": "58172e0c0fac2cda8a37b348164bb55e44b0e69051e557e92b1d3f6910141f7b",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "fonts/font-0.ttf",
+    "source": "https://fonts.gstatic.com/s/dmsans/v17/rP2tp2ywxg089UriI5-g4vlH9VoD8CmcqZG40F9JadbnoEwAopxhTg.ttf",
+    "sha256": "b0ae3e89a7d3ef2b1838bb4b1ceb0b17cc3435af061eee809d76aa623ff116e9",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "fonts/font-1.ttf",
+    "source": "https://fonts.gstatic.com/s/dmsans/v17/rP2tp2ywxg089UriI5-g4vlH9VoD8CmcqZG40F9JadbnoEwAkJxhTg.ttf",
+    "sha256": "376427b5322148d8de1e03f263bcca4935a2d60ba71d9f94f4947ab664c711ae",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "fonts/font-2.ttf",
+    "source": "https://fonts.gstatic.com/s/dmsans/v17/rP2tp2ywxg089UriI5-g4vlH9VoD8CmcqZG40F9JadbnoEwAfJthTg.ttf",
+    "sha256": "b79a2ea7a38f33fd96a282fadb9ce97626bb0724a44d21075859f0e50239993a",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "fonts/font-3.ttf",
+    "source": "https://fonts.gstatic.com/s/dmsans/v17/rP2tp2ywxg089UriI5-g4vlH9VoD8CmcqZG40F9JadbnoEwARZthTg.ttf",
+    "sha256": "2a8e7f713ee79fbccdef3cef5c787aff47580299f7da60144961e7db2ec08211",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "fonts/font-4.ttf",
+    "source": "https://fonts.gstatic.com/s/manrope/v20/xn7_YHE41ni1AdIRqAuZuw1Bx9mbZk79FO_F.ttf",
+    "sha256": "a13d9b41b0a471ce58f0e46d377fa3cc76615e4632c3b15eb397caadf7a13f0a",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "fonts/font-5.ttf",
+    "source": "https://fonts.gstatic.com/s/manrope/v20/xn7_YHE41ni1AdIRqAuZuw1Bx9mbZk7PFO_F.ttf",
+    "sha256": "f433e5d333be1128d8ec8a28b8aadd0314d10e14e4105406076666bc830fc15d",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "fonts/font-6.ttf",
+    "source": "https://fonts.gstatic.com/s/manrope/v20/xn7_YHE41ni1AdIRqAuZuw1Bx9mbZk4jE-_F.ttf",
+    "sha256": "6bad1a774228464cc88b8b0271555b266f7a3c64a7bedf15e165fdab4f6ac0ce",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "fonts/font-7.ttf",
+    "source": "https://fonts.gstatic.com/s/manrope/v20/xn7_YHE41ni1AdIRqAuZuw1Bx9mbZk4aE-_F.ttf",
+    "sha256": "b9584e099e0e7f1e1e914c3037aabb9010c50346a3ce8df5eeeeecc0563044d8",
+    "downloaded": "2026-10-13"
+  },
+  {
+    "file": "fonts/font-8.ttf",
+    "source": "https://fonts.gstatic.com/s/manrope/v20/xn7_YHE41ni1AdIRqAuZuw1Bx9mbZk59E-_F.ttf",
+    "sha256": "b8f802f05b322a7345805f5b89f8bb976604cc719a91530918d5ce3c47160950",
+    "downloaded": "2026-10-13"
+  }
+]
