@@ -15,7 +15,7 @@ from email.policy import SMTP
 from pathlib import Path
 from urllib.parse import urlsplit
 
-VERSION = "2026-11-02"
+VERSION = "2026-12-02"
 CONSENT = "Quero receber por e-mail as novidades e o folheto Marco Horizonte. Posso cancelar a qualquer momento."
 MAX_CV = 5 * 1024 * 1024
 
@@ -81,11 +81,31 @@ class Communications:
         self.purge()
 
     def ready(self):
+        if not self.production:
+            return True
+        if (self.mode != 'smtp' or self.env.get('MH_LEGAL_READY') != '1' or
+                not self.base_url.startswith('https://')):
+            return False
         try:
-            legal = json.loads((self.public_root / 'data/legal.json').read_text()) if self.production else {}
+            legal = json.loads((self.public_root / 'data/legal.json').read_text())
+            if not isinstance(legal, dict) or legal.get('productionApproved') is not True or legal.get('status') != 'approved':
+                return False
+            self.destination('MH_MESSAGES_EMAIL')
+            self.destination('MH_CAREERS_EMAIL')
+            email_address(self.env.get('MH_PRIVACY_EMAIL', '').strip())
         except (OSError, ValueError):
             return False
-        return not self.production or (legal.get('productionApproved') is True and legal.get('status') == 'approved' and self.mode == 'smtp' and self.env.get('MH_LEGAL_READY') == '1' and self.base_url.startswith('https://') and all(self.env.get(k) for k in ('MH_OPERATOR_NAME', 'MH_OPERATOR_ADDRESS', 'MH_PRIVACY_EMAIL', 'MH_SMTP_HOST', 'MH_MAIL_FROM')))
+        return all(self.env.get(key, '').strip() for key in (
+            'MH_OPERATOR_NAME', 'MH_OPERATOR_ADDRESS', 'MH_SMTP_HOST', 'MH_MAIL_FROM',
+        ))
+
+    def destination(self, variable):
+        configured = self.env.get(variable, '').strip()
+        if not configured and self.mode == 'local':
+            return 'caixa-local@example.test'
+        if not configured:
+            raise CommunicationError('O endereço de destino do envio ainda não foi configurado.')
+        return email_address(configured)
 
     def public_config(self):
         return {'available': self.ready(), 'testMode': self.mode == 'local', 'privacyVersion': VERSION}
@@ -127,7 +147,7 @@ class Communications:
     def identity(self):
         return f"{self.env.get('MH_OPERATOR_NAME') or 'Marco Horizonte · ambiente de teste'}\n{self.env.get('MH_OPERATOR_ADDRESS') or 'Morada do operador por configurar'}\nPrivacidade: {self.env.get('MH_PRIVACY_EMAIL') or 'contactar a equipa da loja'}"
 
-    def enqueue(self, recipient, subject, body, campaign=None, subscriber=None, submission=None, attachment=None):
+    def enqueue(self, recipient, subject, body, campaign=None, subscriber=None, submission=None):
         msg = EmailMessage()
         msg['From'] = self.env.get('MH_MAIL_FROM') or 'Marco Horizonte <teste@localhost>'
         msg['To'] = email_address(recipient)
@@ -138,20 +158,18 @@ class Communications:
         sender_domain = parseaddr(str(msg['From']))[1].split('@')[-1]
         msg['Message-ID'] = f'<{identifier}@{sender_domain}>'
         if submission:
-            row = self.db.execute('SELECT email FROM submissions WHERE id=?', (submission,)).fetchone()
+            row = self.db.execute('SELECT email FROM submissions WHERE id=? AND kind=?', (submission, 'message')).fetchone()
             if row:
                 msg['Reply-To'] = row['email']
         msg.set_content(body + '\n\n—\n' + self.identity())
-        if attachment:
-            msg.add_attachment(attachment[1], maintype='application', subtype='pdf', filename=attachment[0])
         self.db.execute('INSERT INTO mail VALUES(?,?,?,?,?,?,?,?,?,?)', (identifier, recipient, subject, msg.as_bytes(policy=SMTP), 'local' if self.mode == 'local' else 'queued', time.time(), campaign, subscriber, submission, None))
         return identifier
 
     def submit(self, kind, data):
-        name = field(data, 'name', 120)
+        name = field(data, 'name', 120, kind == 'career')
         email = email_address(field(data, 'email', 254))
         message = field(data, 'message', 5000, kind == 'message')
-        phone = field(data, 'phone', 30, False)
+        phone = field(data, 'phone', 30, False) if kind == 'career' else ''
         if phone and not re.fullmatch(r'[+()\d .-]{6,30}', phone):
             raise CommunicationError('Indique um telefone válido ou deixe-o em branco.')
         if data.get('privacy') is not True:
@@ -176,11 +194,13 @@ class Communications:
                 raise CommunicationError('Envie o currículo em PDF, até 5 MB.')
             filename = 'curriculo.pdf'  # Never use a visitor-supplied path or filename in storage/headers.
         identifier, now = secrets.token_hex(16), time.time()
-        destination = self.env.get('MH_CAREERS_EMAIL' if kind == 'career' else 'MH_MESSAGES_EMAIL') or 'mrpuple4@gmail.com'
+        destination = self.destination('MH_CAREERS_EMAIL' if kind == 'career' else 'MH_MESSAGES_EMAIL')
         body = f"{category}\nNome: {name}\nE-mail: {email}\nTelefone: {phone or 'Não indicado'}\nLojas: {', '.join(names[s] for s in stores) or 'Empresa / todas as lojas'}\nReferência: {identifier}\n\n{message}"
         with self.lock, self.db:
             self.db.execute('INSERT INTO submissions VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', (identifier, kind, name, email, phone, json.dumps(stores), category, message, filename, cv, now, 'new', VERSION))
-            self.enqueue(destination, f'Marco Horizonte · {category}', body, submission=identifier, attachment=(filename, cv) if cv else None)
+            if kind == 'career':
+                body = f"Foi registada uma candidatura. Consulte-a na área de gestão.\nReferência: {identifier}"
+            self.enqueue(destination, f'Marco Horizonte · {category}', body, submission=identifier)
         return {'message': 'Pedido registado para teste na caixa de saída local. Não foi enviado por e-mail.' if self.mode == 'local' else 'Pedido registado. A equipa irá recebê-lo por e-mail.', 'reference': identifier, 'testMode': self.mode == 'local'}
 
     def subscribe(self, data):
@@ -213,7 +233,7 @@ class Communications:
             row = self.db.execute('SELECT * FROM subscribers WHERE unsubscribe_token=?', (token_hash(token),)).fetchone()
             if not row:
                 raise CommunicationError('Esta ligação é inválida ou expirou.')
-            self.db.execute("UPDATE subscribers SET status='unsubscribed',withdrawn=? WHERE id=?", (time.time(), row['id']))
+            self.db.execute("UPDATE subscribers SET status='unsubscribed',withdrawn=? WHERE id=? AND status='active'", (time.time(), row['id']))
             self.db.execute("UPDATE mail SET state='cancelled',mime=NULL WHERE subscriber=? AND campaign IS NOT NULL AND state IN ('queued','local')", (row['id'],))
             return 'Subscrição cancelada. Deixará de receber a newsletter.'
 
@@ -250,7 +270,7 @@ class Communications:
                 raise CommunicationError('Guarde um rascunho antes de enviar. Esta campanha pode já ter sido enviada.')
             if not self.ready():
                 raise CommunicationError('Configure SMTP e os dados legais antes do envio.')
-            audience = [{'email': self.env.get('MH_TEST_EMAIL') or 'mrpuple4@gmail.com', 'id': None}] if test else self.db.execute("SELECT id,email FROM subscribers WHERE status='active'").fetchall()
+            audience = [{'email': self.destination('MH_TEST_EMAIL'), 'id': None}] if test else self.db.execute("SELECT id,email FROM subscribers WHERE status='active'").fetchall()
             if not audience:
                 raise CommunicationError('Ainda não existem subscritores confirmados.')
             suffix = f'\n\nConsulte o folheto atualizado: {self.base_url}/#folheto' if campaign['flyer'] else ''
@@ -278,9 +298,11 @@ class Communications:
         return hmac.new(keyfile.read_bytes(), identifier.encode(), hashlib.sha256).hexdigest()
 
     def dispatch_one(self):
+        if self.mode != 'smtp':
+            return
         with self.lock, self.db:
             row = self.db.execute("SELECT * FROM mail WHERE state='queued' ORDER BY created LIMIT 1").fetchone()
-            if not row:
+            if not row or not self.ready():
                 return
             if row['campaign'] and row['subscriber']:
                 subscriber = self.db.execute('SELECT status FROM subscribers WHERE id=?', (row['subscriber'],)).fetchone()

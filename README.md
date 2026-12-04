@@ -47,7 +47,7 @@ O servidor usa uma lista explícita de recursos públicos e protege páginas, m�
 
 Sem configuração adicional, `MH_MAIL_MODE=local`: nenhum e-mail sai do computador. O painel mostra as mensagens, permite pré-visualizá-las e descarregar `.eml`, incluindo anexos. As ligações de confirmação podem ser abertas nessa pré-visualização. O site apresenta explicitamente o modo de teste.
 
-Os destinatários iniciais de mensagens e candidaturas são `mrpuple4@gmail.com`. Depois podem ser separados com `MH_MESSAGES_EMAIL` e `MH_CAREERS_EMAIL`.
+No modo local, a caixa de saída pode usar um endereço fictício. O SMTP exige destinos explícitos em `MH_MESSAGES_EMAIL` e `MH_CAREERS_EMAIL`. Para testar campanhas por SMTP, preencha também `MH_TEST_EMAIL`.
 
 Para ativar o envio real, copie `.env.example` para `.env`, configure `MH_MAIL_MODE=smtp`, servidor SMTP, remetente verificado, credenciais e `MH_SITE_URL` com a origem pública. Reinicie o servidor. Não coloque palavras-passe no JavaScript, em `public/` ou no Git. Se usar Gmail como SMTP, utilize a credencial de aplicação permitida pela conta, nunca a palavra-passe normal no código.
 
@@ -57,11 +57,11 @@ O que falta para o lançamento está explicado em [Preparação para publicaçã
 
 ## Produção e informação legal
 
-O Livro de Reclamações foi mantido: o formulário próprio não substitui o acesso obrigatório à plataforma oficial. As políticas incluem formulários, recrutamento, newsletter, destinatários e prazos propostos. O aviso de privacidade é informativo; não cria consentimento de marketing. Não foram adicionados cookies de publicidade ou analytics.
+A página de contactos reúne o atendimento em loja, o formulário e o e-mail geral quando configurado. A página inicial e a informação legal incluem acesso destacado à plataforma oficial do Livro de Reclamações. As políticas descrevem formulários, recrutamento, newsletter, destinatários, prazos e armazenamento no navegador.
 
-Faltam dados reais da entidade, NIF, registo, sede, contactos de privacidade, entidades das lojas, RAL, alojamento e contratos de fornecedores. Consulte `public/data/legal.json` e [o guia das comunicações](docs/COMUNICACOES.md). Não use dados reais no ambiente de teste.
+Faltam dados reais da entidade, NIF, registo, sede, contactos de privacidade, entidades das lojas, registos no Livro de Reclamações, alojamento e contratos de fornecedores. Consulte `public/data/legal.json` e [o guia das comunicações](docs/COMUNICACOES.md). Não use dados reais no ambiente de teste.
 
-`npm start` exige as salvaguardas de produção já existentes: contas individuais fora da raiz pública e HTTPS com cookie Secure. Os novos formulários ficam bloqueados em produção até configurar SMTP, origem HTTPS, identidade e contacto de privacidade, definir `MH_LEGAL_READY=1` e aprovar o documento em `public/data/legal.json` (`status: "approved"`, `productionApproved: true`) após completar os dados e rever o texto. Não publique apenas alterando estas flags.
+`npm start` exige as salvaguardas de produção já existentes: contas individuais fora da raiz pública e HTTPS com cookie Secure. Os novos formulários ficam bloqueados em produção até configurar SMTP com destinatários explícitos, origem HTTPS, identidade e contacto de privacidade, definir `MH_LEGAL_READY=1` e aprovar o documento em `public/data/legal.json` (`status: "approved"`, `productionApproved: true`) após completar os dados e rever o texto. Não publique apenas alterando estas flags.
 
 Coloque um proxy HTTPS à frente do servidor, preserve o Host e defina `MH_SECURE_COOKIE=1`. Em produção, use uma pasta privada de dados (`MH_DATA_DIR`) e faça cópias das duas bases SQLite e de `newsletter.key`. O servidor não é um serviço de envio de e-mail em massa; para listas grandes, adote um fornecedor com filas, limites e gestão de devoluções.
 

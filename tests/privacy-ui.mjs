@@ -10,7 +10,7 @@ assert.equal(telephone('+351 912 345 678').cost,'Chamada para a rede móvel naci
 assert.equal(telephone('800 123 456').cost,'Chamada gratuita.');
 for(const invalid of ['[A PREENCHER]','tel:javascript:alert(1)','123','+44255539430',null])assert.equal(telephone(invalid),null);
 const stores=JSON.parse(fs.readFileSync('public/data/lojas.json'));
-assert.equal(stores.filter(store=>telephone(store.telefone)).length,7);
+assert.equal(stores.filter(store=>telephone(store.telefone)).length,9);
 for(const store of stores){const url=new URL(storeDirections(store));assert.equal(url.searchParams.has('origin'),false);assert.ok(url.searchParams.get('destination'));}
 assert.equal(storePhoto({nome:'Loja',fotos:[{src:'https://untrusted.example/photo.jpg'}]}),null);
 assert.equal(storePhoto({nome:'Loja',fotos:[{src:'public/assets/legumes.jpg',alt:'Loja'}]}).alt,'Loja');

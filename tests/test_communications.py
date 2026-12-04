@@ -54,8 +54,10 @@ class CommunicationTests(unittest.TestCase):
         self.service.token_action('unsubscribe', unsubscribe)
         self.assertEqual(self.service.dashboard()['counts'], {'unsubscribed': 1})
         self.assertEqual(self.service.db.execute('SELECT state FROM mail WHERE campaign=?', (campaign,)).fetchone()[0], 'cancelled')
-        # Repeating cancellation is safe; earlier mail links remain valid.
+        # Repeating cancellation preserves the original withdrawal date.
+        withdrawn = self.service.dashboard()['subscribers'][0]['withdrawn']
         self.service.token_action('unsubscribe', unsubscribe)
+        self.assertEqual(self.service.dashboard()['subscribers'][0]['withdrawn'], withdrawn)
         with self.assertRaises(CommunicationError):
             self.service.send_campaign({'id': campaign})
         token = self.subscribe('second@example.test')
@@ -63,7 +65,7 @@ class CommunicationTests(unittest.TestCase):
         with self.assertRaises(CommunicationError):
             self.service.token_action('confirm', token)
 
-    def test_suggestions_cv_destinations_and_attachment_are_private(self):
+    def test_suggestions_cv_destinations_and_private_download(self):
         data = {'name': 'Teste', 'email': 'person@example.test', 'message': 'Sugestão', 'category': 'Sugestão', 'stores': ['1'], 'privacy': True}
         result = self.service.submit('message', data)
         self.assertTrue(result['testMode'])
@@ -73,12 +75,13 @@ class CommunicationTests(unittest.TestCase):
         self.assertEqual(len(rows), 2)
         self.assertTrue(all('cv' not in row for row in rows))
         mail = self.service.db.execute('SELECT * FROM mail WHERE submission=?', (career['reference'],)).fetchone()
-        self.assertEqual(mail['recipient'], 'mrpuple4@gmail.com')
+        self.assertEqual(mail['recipient'], 'caixa-local@example.test')
         parsed = BytesParser(policy=policy.default).parsebytes(mail['mime'])
-        self.assertEqual(str(parsed['Reply-To']), 'person@example.test')
-        attachment = next(parsed.iter_attachments())
-        self.assertEqual(attachment.get_filename(), 'curriculo.pdf')
-        self.assertEqual(attachment.get_content(), pdf)
+        self.assertIsNone(parsed['Reply-To'])
+        self.assertEqual(list(parsed.iter_attachments()), [])
+        self.assertNotIn(data['email'], parsed.get_content())
+        saved = self.service.db.execute('SELECT filename, cv FROM submissions WHERE id=?', (career['reference'],)).fetchone()
+        self.assertEqual((saved['filename'], saved['cv']), ('curriculo.pdf', pdf))
         for changes in [{'stores': ['unknown']}, {'stores': []}, {'fileBase64': 'oops'}, {'filename': 'cv.exe'}, {'privacy': False}]:
             with self.assertRaises(CommunicationError):
                 self.service.submit('career', {**data, 'filename': 'cv.pdf', 'fileBase64': base64.b64encode(pdf).decode(), **changes})
@@ -92,6 +95,40 @@ class CommunicationTests(unittest.TestCase):
         with self.assertRaises(CommunicationError):
             self.service.submit('message', {'name': 'Teste', 'email': 'person@example.test', 'message': 'Teste', 'category': 'Comentário', 'stores': [], 'privacy': True})
         self.assertEqual(self.service.dashboard()['submissions'], [])
+
+    def test_smtp_requires_explicit_destinations_and_local_mode_never_sends(self):
+        data = {'name': 'Teste', 'email': 'person@example.test', 'message': 'Teste', 'category': 'Comentário', 'stores': [], 'privacy': True}
+        self.service.mode = 'smtp'
+        self.service.env.update({
+            'MH_SMTP_HOST': 'smtp.example.test', 'MH_MAIL_FROM': 'newsletter@example.test',
+            'MH_OPERATOR_NAME': 'Operador de teste', 'MH_OPERATOR_ADDRESS': 'Morada de teste',
+            'MH_PRIVACY_EMAIL': 'privacidade@example.test', 'MH_LEGAL_READY': '1',
+        })
+        with self.assertRaises(CommunicationError):
+            self.service.submit('message', data)
+        self.assertEqual(self.service.dashboard()['submissions'], [])
+        campaign = self.service.campaign({'subject': 'Teste', 'body': 'Teste'})
+        with self.assertRaises(CommunicationError):
+            self.service.send_campaign({'id': campaign}, test=True)
+
+        self.service.env['MH_MESSAGES_EMAIL'] = 'atendimento@example.test'
+        self.service.submit('message', data)
+        self.service.mode = 'local'
+        with patch('backend.communications.smtplib.SMTP') as smtp:
+            self.service.dispatch_one()
+            smtp.assert_not_called()
+        self.assertEqual(self.service.dashboard()['mail'][0]['state'], 'queued')
+
+        legal_root = Path(self.tmp.name) / 'public'
+        (legal_root / 'data').mkdir(parents=True)
+        (legal_root / 'data/legal.json').write_text('{"status":"approved","productionApproved":true}')
+        self.service.public_root = legal_root
+        self.service.base_url = 'https://example.test'
+        self.service.mode = 'smtp'
+        self.service.production = True
+        self.assertFalse(self.service.ready())
+        self.service.env['MH_CAREERS_EMAIL'] = 'recrutamento@example.test'
+        self.assertTrue(self.service.ready())
 
     def test_retention_rate_limits_and_no_raw_ip_storage(self):
         for _ in range(10):

@@ -228,7 +228,7 @@ for(const page of ['lojas','encontrar']){
  const morada='Rua A & B, São João #12';
  const destination=new URL(redirect(new URLSearchParams({pagina:page,morada}).toString()),'http://localhost/');
  assert.equal(destination.origin,'http://localhost');
- assert.equal(destination.searchParams.get('morada'),morada);
+ assert.equal(destination.searchParams.has('morada'),false);
  assert.equal(destination.searchParams.has('pagina'),false);
  assert.equal(destination.hash,'#lojas');
 }
@@ -238,17 +238,25 @@ assert.equal(vm.runInContext(`navigationHref('?pagina=lojas')`,context),'./#loja
 assert.equal(vm.runInContext(`navigationHref('?pagina=encontrar')`,context),'./#lojas');
 assert.deepEqual([...vm.runInContext('orderedNavigation().map(item=>navigationHref(item.href))',context)],['./#sobre','./#folheto','./#lojas','./#contactos','/trabalhe-connosco/']);
 
+context.archive = JSON.parse(fs.readFileSync('public/data/folheto.json')).demo;
+context.leafletActive = value => utilities.leafletActive(value, new Date('2026-12-02T12:00:00Z'));
+const archive = vm.runInContext('flyer={demo:archive}; currentFlyer()',context);
+assert.equal(archive.exemplo,true);
+assert.equal(fs.readFileSync('public/'+archive.caminho).subarray(0,5).toString(),'%PDF-');
+assert.equal(vm.runInContext('flyer={demo:archive,caminho:"data/folheto-publicado.pdf",inicio:"2026-12-01",fim:"2026-12-03"}; currentFlyer().caminho',context),'data/folheto-publicado.pdf');
+
 // Check the real Leaflet construction policy rather than mirroring its fit calculation.
 const leafletCalls={icons:[],popups:[],fits:[]};
-const mapElement=Object.assign(fixture(),{isConnected:true,clientWidth:342,clientHeight:350,innerHTML:'<div class="map-loading">A carregar mapa…</div>'});
+const mapElement=Object.assign(fixture(),{isConnected:true,clientWidth:342,clientHeight:350});
 const mapFixture={setView(){return this;},on(){return this;},stop(){},closePopup(){},removeLayer(){},remove(){},fitBounds(points,options){leafletCalls.fits.push({points,options});}};
 const layerFixture=()=>({addTo(){return this;},clearLayers(){}});
 context.document.getElementById=()=>mapElement;
-context.window={L:{map:element=>{assert.equal(element.innerHTML,'','The loading placeholder is removed before Leaflet owns the host');return mapFixture;},control:{zoom:()=>({addTo(){}})},tileLayer:()=>({addTo(){}}),layerGroup:layerFixture,
+context.window={L:{map:element=>{assert.equal(element.innerHTML,'','The loading placeholder is removed before Leaflet owns the host');return mapFixture;},control:{zoom:()=>({addTo(){}})},tileLayer:()=>{leafletCalls.tiles=(leafletCalls.tiles || 0)+1;return {addTo(){}};},layerGroup:layerFixture,
  divIcon:options=>{leafletCalls.icons.push(options);return options;},
  marker:()=>Object.assign(markerFixture(),{bindPopup(markup,options){leafletCalls.popups.push({markup,options});return this;},addTo(){return this;}}),
 }};
-await vm.runInContext('mapHost=undefined;activeMap=undefined;selectedOrigin=null;pendingMapFocus=null;originalMakeMap("map",stores)',context);
+await vm.runInContext('makeMap=originalMakeMap;mapHost=undefined;activeMap=undefined;selectedOrigin=null;pendingMapFocus=null;originalMakeMap("map",stores)',context);
+assert.equal(leafletCalls.tiles,1,'External tiles are requested automatically on render.');
 assert.equal(leafletCalls.icons.length,9);
 assert.equal(leafletCalls.popups.length,0,'Explorer pins use the responsive summary, never a cramped Leaflet popup.');
 assert.equal(leafletCalls.fits.at(-1).points.length,9);
@@ -258,34 +266,12 @@ assert.ok(leafletCalls.icons.every(icon=>icon.className.includes('explorer-map-m
 await vm.runInContext('selectedOrigin={lat:0,lng:0};originalMakeMap("map",stores)',context);
 assert.equal(leafletCalls.fits.at(-1).points.length,9,'Visitor coordinates do not determine external tile bounds');
 assert.equal(leafletCalls.fits.at(-1).points.some(point=>point[0]===0&&point[1]===0),false);
-await vm.runInContext('originalMakeMap("mini-map",[stores[0]])',context);
+await vm.runInContext('releaseMap(); originalMakeMap("mini-map",[stores[0]])',context);
 assert.equal(leafletCalls.popups.length,1,'The individual store page keeps its full Leaflet detail popup.');
 assert.equal(leafletCalls.fits.at(-1).points.length,1);
 assert.equal(leafletCalls.fits.at(-1).options.maxZoom,14);
 
-// The map loads once it is visible, uses the latest results, and cancels on navigation.
-const observed=[];
-context.IntersectionObserver=class {
- constructor(callback){this.callback=callback;observed.push(this);}
- observe(element){this.element=element;}
- disconnect(){this.disconnected=true;}
-};
-vm.runInContext('makeMap=originalMakeMap;releaseMap()',context);
-const iconsBeforeLazy=leafletCalls.icons.length;
-await vm.runInContext('originalMakeMap("map",stores)',context);
-assert.equal(leafletCalls.icons.length,iconsBeforeLazy,'No map is constructed while offscreen');
-observed.at(-1).callback([{isIntersecting:false}]);
-assert.equal(leafletCalls.icons.length,iconsBeforeLazy);
-await vm.runInContext('originalMakeMap("map",[stores[0]])',context);
-assert.equal(observed.length,1,'Updating results reuses the visibility observer');
-observed[0].callback([{isIntersecting:true}]);
-assert.equal(leafletCalls.icons.length,iconsBeforeLazy+1,'The latest result list loads automatically on visibility');
-assert.equal(observed[0].disconnected,true);
+const tilesBeforeRelease = leafletCalls.tiles;
 vm.runInContext('releaseMap()',context);
-await vm.runInContext('originalMakeMap("map",stores)',context);
-const cancelled=observed.at(-1),iconsBeforeCleanup=leafletCalls.icons.length;
-vm.runInContext('releaseMap()',context);
-assert.equal(cancelled.disconnected,true);
-cancelled.callback([{isIntersecting:true}]);
-assert.equal(leafletCalls.icons.length,iconsBeforeCleanup,'A queued visibility callback cannot recreate a released map');
+assert.equal(leafletCalls.tiles,tilesBeforeRelease,'Releasing the map does not start another tile request.');
 console.log('Explorador: nove tiles compactos, ordem/reset, hover e teclado bidirecional, resumo móvel sem popup/zoom brusco, enquadramento regional e rotas: PASS');

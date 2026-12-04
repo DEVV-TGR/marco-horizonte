@@ -1,21 +1,21 @@
-# Comunicações, candidaturas e newsletter · 2 de novembro de 2026
+# Comunicações, candidaturas e newsletter · 23 de novembro de 2026
 
 ## Configurar o envio
 
 1. Copie `.env.example` para `.env`. O arranque `npm run dev`/`npm start` lê-o sem o expor ao navegador.
 2. Em testes, mantenha `MH_MAIL_MODE=local`. As mensagens são MIME reais, conservadas numa base privada, com pré-visualização e download no painel. Não há envio externo nem sucesso de entrega fictício.
 3. Para SMTP real, defina `MH_MAIL_MODE=smtp`, `MH_SMTP_HOST`, `MH_SMTP_PORT`, `MH_SMTP_SECURITY` (`starttls` ou `ssl`), `MH_SMTP_USER`, `MH_SMTP_PASSWORD` e `MH_MAIL_FROM`. O fornecedor deve autorizar o remetente e configurar SPF/DKIM/DMARC no domínio.
-4. Separe `MH_MESSAGES_EMAIL` e `MH_CAREERS_EMAIL` quando existirem os endereços definitivos. Ambos e o endereço de testes `MH_TEST_EMAIL` apontam inicialmente para `mrpuple4@gmail.com`.
+4. Defina as caixas autorizadas em `MH_MESSAGES_EMAIL` e `MH_CAREERS_EMAIL`. Para testar campanhas com SMTP, defina `MH_TEST_EMAIL`. O modo local pode usar `caixa-local@example.test` quando falta um destino. Com SMTP, configure o destino de cada envio explicitamente.
 5. Defina `MH_SITE_URL` com a origem pública HTTPS. Sem esta variável em desenvolvimento, as ligações usam a porta efetiva do servidor.
 6. Preencha `MH_OPERATOR_NAME`, `MH_OPERATOR_ADDRESS`, `MH_PRIVACY_EMAIL` e a identificação/registos/entidades em `public/data/legal.json`. Reveja as políticas, fornecedores e prazos. Em produção, a ativação exige também `MH_LEGAL_READY=1`, `status: "approved"` e `productionApproved: true` no documento legal. Estas flags documentam uma revisão humana; não a substituem.
 7. Use as contas individuais e as salvaguardas de HTTPS do backend existente. Reinicie o processo depois de mudar o ambiente.
 
-Não foram enviados e-mails reais nesta implementação: não existem credenciais SMTP fornecidas. O transporte foi verificado com fornecedor simulado e a experiência foi testada com a caixa local. O endereço de teste não é usado como identidade legal ou remetente autenticado.
+Não foram enviados e-mails reais nesta implementação: não existem credenciais SMTP fornecidas. O transporte foi verificado com fornecedor simulado e a experiência foi testada com a caixa local. Use dados fictícios no ambiente de teste e uma base privada própria para produção.
 
 ## Fluxos e dados
 
-- **Mensagens:** nome, e-mail, telefone opcional, categoria, uma loja ou empresa, mensagem e versão da informação de privacidade. O e-mail para a equipa inclui `Reply-To` do remetente. O painel mostra até 200 pedidos recentes, permite marcar como tratado e eliminar o pedido.
-- **Candidaturas:** mesmos contactos, apresentação opcional, várias lojas e PDF até 5 MB. Extensão, assinatura, tamanho, base64 e IDs das lojas são validados no servidor. O nome de ficheiro é normalizado para `curriculo.pdf`. O PDF é entregue como anexo e só pode ser descarregado por sessão autenticada. Não é publicado nem executado no site.
+- **Mensagens:** e-mail, categoria, mensagem, nome e loja opcionais e versão da informação de privacidade. O e-mail para a equipa inclui `Reply-To` do remetente. O painel mostra até 200 pedidos recentes, permite marcar como tratado e eliminar o pedido.
+- **Candidaturas:** nome e e-mail, telefone e apresentação opcionais, várias lojas e PDF até 5 MB. Extensão, assinatura, tamanho, base64 e IDs das lojas são validados no servidor. O nome de ficheiro é normalizado para `curriculo.pdf`. O e-mail de novas candidaturas contém apenas um aviso e a referência. O PDF só pode ser descarregado no painel por sessão autenticada. Inclua eventuais cópias antigas das candidaturas na revisão de retenção das caixas de e-mail e da fila.
 - **Newsletter:** consentimento não pré-selecionado e confirmação explícita por e-mail. A ligação de confirmação expira em 24 horas e só pode ser usada uma vez. Tokens aleatórios são guardados como hashes. A chave privada `newsletter.key` permite ligações de cancelamento estáveis entre campanhas. O token via fragmento é removido do endereço pelo navegador antes de qualquer submissão. Abrir uma ligação não altera a subscrição; o visitante confirma a ação num botão. O cancelamento continua disponível mesmo que a configuração de envio seja desativada.
 - **Campanhas:** texto simples, assunto, ligação opcional para o folheto atualizado, rodapé com identidade e cancelamento pessoal. Só recebem campanhas as inscrições confirmadas; a fila volta a verificar a subscrição antes de enviar. Um rascunho só pode ser enviado uma vez, prevenindo duplicação por duplo clique. O envio de teste vai apenas para `MH_TEST_EMAIL`.
 - **Fila:** transações SQLite garantem que um pedido guardado tem o seu envio registado. Um worker envia um e-mail de cada vez, fora do pedido HTTP, com TLS e timeouts. Falhas ficam disponíveis para repetição manual; envios interrompidos ficam em estado incerto e exigem confirmação no fornecedor. O identificador de mensagem é conservado numa repetição. O site não processa bounces nem garante entrega na caixa de entrada.
@@ -46,7 +46,7 @@ O novo formulário é um canal complementar. Foi mantido o acesso visível ao Li
 
 Fontes oficiais consultadas em 2 de novembro de 2026:
 
-- [Portaria n.º 201-A/2017 — artigo 5.º, acesso visível na página de entrada](https://diariodarepublica.pt/dr/detalhe/portaria/201-a-2017-107614162).
+- [Portaria n.º 201-A/2017 — artigo 11.º, n.º 3, acesso visível na página de entrada](https://diariodarepublica.pt/dr/detalhe/portaria/201-a-2017-107614162).
 - [ASAE — Livro de Reclamações](https://www.asae.gov.pt/reclamacoes-e-denuncias/livro-de-reclamacoes/linha-de-atendimento-apoio-ao-livro-de-reclamacoes-eletronico.aspx).
 - [CNPD — consentimento informado, específico e revogável](https://www.cnpd.pt/organizacoes/areas-tematicas/consentimento/).
 - [CNPD — comunicações promocionais e cookies](https://www.cnpd.pt/comunicacao-publica/noticias/comunicacoes-promocionais-nao-solicitadas-e-cookies-destacados-em-conferencia-de-marketing-direto/).

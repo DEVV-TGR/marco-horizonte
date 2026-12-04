@@ -27,15 +27,12 @@ export function createStoreMap(context) {
     pendingMapFocus,
     mapFocusRequest = 0;
   const markerLookup = new Map();
-  const deferredMaps = new Map();
   let selectedStoreId = null,
     hoverStoreId = null,
     focusedStoreId = null;
   function releaseMap() {
     mapRequest++;
     mapFocusRequest++;
-    for (const entry of deferredMaps.values()) entry.observer.disconnect();
-    deferredMaps.clear();
     mapResizeObserver?.disconnect();
     activeMap?.remove();
     activeMap = markersLayer = mapHost = undefined;
@@ -45,10 +42,10 @@ export function createStoreMap(context) {
     pendingMapFocus = null;
   }
   function mapToolbar() {
-    return `<div class="map-card-heading"><span>${icon("pin")} Explore o mapa</span><div><button class="icon-btn" id="map-reset" aria-label="Mostrar as lojas dos resultados no mapa">${icon("target")}</button><button class="icon-btn" id="map-expand" aria-label="Expandir mapa" aria-pressed="false">${icon("expand")}</button></div></div>${mapProviderNote()}`;
+    return `<div class="map-card-heading"><span>${icon("pin")} Explore o mapa</span><div><button class="icon-btn" id="map-reset" disabled aria-label="Mostrar as lojas dos resultados no mapa">${icon("target")}</button><button class="icon-btn" id="map-expand" disabled aria-label="Expandir mapa" aria-pressed="false">${icon("expand")}</button></div></div>${mapProviderNote()}`;
   }
   function mapProviderNote() {
-    return `<p class="map-provider-note">O OpenStreetMap recebe o IP e a área do mapa. <a href="./privacidade/">Privacidade</a></p>`;
+    return `<p class="map-provider-note">O mapa carrega automaticamente. O OpenStreetMap recebe o seu endereço IP e a área consultada. <a href="./privacidade/">Privacidade</a></p>`;
   }
   async function optionalClusters() {
     if (window.L.markerClusterGroup) return true;
@@ -103,29 +100,13 @@ export function createStoreMap(context) {
         })
       : L.layerGroup();
   }
-  async function makeMap(id, list, { immediate = false } = {}) {
-    const el = document.getElementById(id),
-      request = ++mapRequest;
+  async function makeMap(id, list) {
+    const el = document.getElementById(id);
     if (!el) return;
-    // Load automatically when visible; this delays requests without treating scrolling as consent.
-    if (!immediate && mapHost !== el && typeof IntersectionObserver === "function") {
-      const pending = deferredMaps.get(el);
-      if (pending) {
-        pending.list = list;
-        return;
-      }
-      const entry = { list, observer: null };
-      entry.observer = new IntersectionObserver((entries) => {
-        if (!entries.some((item) => item.isIntersecting) || deferredMaps.get(el) !== entry) return;
-        entry.observer.disconnect();
-        deferredMaps.delete(el);
-        if (el.isConnected) void makeMap(id, entry.list, { immediate: true });
-      });
-      deferredMaps.set(el, entry);
-      el.innerHTML = `<div class="map-loading" role="status">A carregar mapa…</div>`;
-      entry.observer.observe(el);
-      return;
+    if (mapHost !== el) {
+      el.innerHTML = '<div class="map-loading" role="status">A carregar mapa…</div>';
     }
+    const request = ++mapRequest;
     try {
       if (!window.L) {
         if (!document.querySelector("#leaflet-css")) {
@@ -171,7 +152,7 @@ export function createStoreMap(context) {
             zoomOutTitle: t.ui.mapZoomOut,
           })
           .addTo(activeMap);
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
           attribution:
             '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
           maxZoom: 19,
@@ -257,6 +238,8 @@ export function createStoreMap(context) {
       fit();
       const reset = document.querySelector("#map-reset"),
         expand = document.querySelector("#map-expand");
+      if (reset) reset.disabled = false;
+      if (expand) expand.disabled = false;
       if (reset) reset.onclick = () => mapFit?.();
       if (expand)
         expand.onclick = () => {
@@ -281,7 +264,7 @@ export function createStoreMap(context) {
         focusStore(id);
       }
     } catch (error) {
-      if (request !== mapRequest) return;
+      if (request !== mapRequest || !el.isConnected) return;
       if (mapHost === el) {
         mapResizeObserver?.disconnect();
         activeMap?.remove();
@@ -292,9 +275,9 @@ export function createStoreMap(context) {
       mapFit = undefined;
       const reset = document.querySelector("#map-reset"),
         expand = document.querySelector("#map-expand");
-      if (reset) reset.onclick = null;
-      if (expand) expand.onclick = null;
-      el.innerHTML = `<div class="map-error">${icon("pin")}<p>${e(t.lojas.mapaErro)}</p><button class="btn outline" id="map-retry">Tentar novamente</button></div>`;
+      if (reset) reset.disabled = true;
+      if (expand) expand.disabled = true;
+      el.innerHTML = `<div class="map-error">${icon("pin")}<p>${e(t.lojas.mapaErro)}</p><button class="btn outline" id="map-retry">Carregar novamente o mapa</button></div>`;
       el.querySelector("#map-retry").onclick = () => makeMap(id, list);
     }
   }
@@ -496,6 +479,7 @@ export function createStoreMap(context) {
   return {
     makeMap,
     mapToolbar,
+    mapProviderNote,
     bindExplorerHighlight,
     focusStore,
     resetStoreHighlight,

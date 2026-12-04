@@ -18,3 +18,11 @@ Prompt final:
 
 Use case: ads-marketing. Asset type: second editorial food image in the same premium Portuguese supermarket campaign, for a website story card. Landscape 3:2 high-end realistic food photography. A beautiful rustic Portuguese corn bread loaf (broa) partly sliced, an artisan wheat loaf with crisp flour-dusted crust, two small fresh rolls, and a folded natural linen napkin on a warm ivory limestone counter. One simple unbranded deep navy ceramic plate with a few slices, a restrained small terracotta ceramic cup nearby. Warm cream studio backdrop with a discreet navy blue background plane, navy #173C72 and terracotta #D3672E accents. Warm directional sunlight from upper left, crisp intentional shadows, detailed cracked crust and soft crumb textures, quiet appetising composition with natural imperfections and plenty of breathing room. Close editorial crop, slightly overhead 35-degree angle, premium independent magazine food photography, tactile materials, photorealism, gentle grain. No people, hands, text, logos, prices, signs, watermark, fake packaging, illustration, collage or interface. Do not depict a bakery or imply this is inside a particular store; this is an illustrative food campaign still life.
 
+
+## Mercearia ilustrativa para a página de candidaturas — 2 de dezembro de 2026
+
+Ficheiro: `public/assets/mercearia-ilustrativa-candidaturas.jpg` (768 × 512 px), derivado de uma geração de raiz com a ferramenta nativa ImageGen. A imagem substitui uma versão retocada de uma fotografia de arquivo. O texto alternativo identifica a imagem como ilustrativa.
+
+Prompt final:
+
+> Create a brand-new photorealistic editorial photograph for the careers page of a Portuguese neighbourhood supermarket. Fictional, welcoming small grocery shop interior, warm daylight, view at eye level down a short neat aisle, shelves of softly indistinct unbranded groceries with a wooden display of fruit near the foreground. Colour palette of warm ivory, wood, a small touch of muted navy and burnt orange. No people, no actual recognisable shops, no text, prices, signage, logos, packaging brands or watermarks. Wide landscape 3:2, good crop across the central horizontal band for a short web banner. Generate from this text only, with an original composition.

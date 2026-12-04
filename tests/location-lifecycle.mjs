@@ -28,9 +28,12 @@ vm.runInContext(fs.readFileSync('public/js/nearest.js', 'utf8').replace(/^import
 const init = () => context.initLocation(config.geocodificacao, config.textos.proximidade, value => selected.push(value));
 const node = id => nodes.get(`#${id}`);
 const tick = () => new Promise(resolve => setImmediate(resolve));
-const debounce = () => { const [id, timer] = [...timers].find(([, value]) => value.delay === 450); timers.delete(id); timer.callback(); };
 const input = query => { node('location-query').value = query; node('location-query').dispatch('input'); };
-const suggestion = name => ({ suggestions: [{ text: `${name}, Porto, PRT`, magicKey: name }] });
+const submit = () => node('location-form').dispatch('submit');
+const candidates = name => ({ candidates: [
+  { address: `${name}, Porto`, score: 100, location: { x: -8.6, y: 41.15 }, attributes: { Country: 'PRT', City: 'Porto' } },
+  { address: `${name}, Gaia`, score: 90, location: { x: -8.61, y: 41.12 }, attributes: { Country: 'PRT', City: 'Gaia' } }
+] });
 const resolve = (index, json) => requests[index].resolve({ ok: true, json: async () => json });
 
 const markup = context.locationMarkup(config.textos.proximidade, config.geocodificacao);
@@ -44,29 +47,30 @@ assert.equal(timers.size, 0);
 node('location-query').dispatch('focus');
 assert.equal(requests.length, 0, 'Focusing the field never contacts Esri.');
 input('Ru');
-assert.equal(timers.size, 0, 'Fewer than three characters cannot start autocomplete.');
+assert.equal(timers.size, 0, 'Typing alone does not schedule a request.');
 node('location-form').dispatch('submit');
 assert.equal(requests.length, 0);
 assert.equal(geolocations.length, 0, 'Geolocation is never requested during initialization.');
 
 input('Rua primeira');
-assert.equal(requests.length, 0, 'Suggestions wait for the typing debounce.');
-debounce();
-assert(requests[0].url.pathname.endsWith('/suggest'), 'Typing starts suggestions without an activation step.');
-input('Rua segunda'); debounce();
+assert.equal(requests.length, 0, 'Typing never sends the address.');
+assert.equal(timers.size, 0);
+submit();
+assert(requests[0].url.pathname.endsWith('/findAddressCandidates'));
+input('Rua segunda'); submit();
 assert(requests[0].options.signal.aborted, 'A new query aborts the previous network request.');
 assert.equal(requests[1].options.credentials, 'omit');
 assert.equal(requests[1].options.referrerPolicy, 'no-referrer');
-resolve(1, suggestion('Rua segunda')); await tick();
+resolve(1, candidates('Rua segunda')); await tick();
 assert.match(node('location-choices').innerHTML, /Rua segunda/);
-resolve(0, suggestion('Rua primeira')); await tick();
+resolve(0, candidates('Rua primeira')); await tick();
 assert.doesNotMatch(node('location-choices').innerHTML, /Rua primeira/, 'A late response cannot replace a newer result.');
 
 input('Rua terceira');
 node('location-form').dispatch('submit');
 assert.equal(requests.length, 3, 'Submitting searches immediately without an activation step.');
 assert(requests[2].url.pathname.endsWith('/findAddressCandidates'));
-assert.equal([...timers.values()].filter(timer => timer.delay === 450).length, 0, 'Submit cancels any pending suggestion request.');
+assert.equal([...timers.values()].filter(timer => timer.delay === 450).length, 0, 'No background lookup is scheduled.');
 resolve(2, { candidates: [{ address: 'Rua terceira, Porto', score: 100, location: { x: -8.6, y: 41.15 }, attributes: { Country: 'PRT', Addr_type: 'PointAddress', City: 'Porto' } }] });
 await tick();
 assert.equal(selected.at(-1).source, 'esri');
@@ -91,10 +95,10 @@ assert.equal(selected.length, beforeCleanup, 'Cleanup discards late device locat
 for (const fixture of [...nodes.values(), document, window]) for (const listeners of fixture.listeners.values()) assert.equal(listeners.size, 0);
 
 cleanup = init();
-input('Rua removida'); debounce();
+input('Rua removida'); submit();
 node('location-form').isConnected = false;
-resolve(3, suggestion('Resposta removida')); await tick();
+resolve(3, candidates('Resposta removida')); await tick();
 assert.doesNotMatch(node('location-choices').innerHTML, /Resposta removida/);
 cleanup();
 assert(requests[3].options.signal.aborted, 'Cleanup aborts requests even after the form is removed.');
-console.log('Localização: sem pedidos no arranque, pesquisa direta, sugestões após escrita, sem geocoding do dispositivo, abort/stale response e cleanup: PASS');
+console.log('Localização: sem pedidos no arranque, pesquisa direta, sem envio durante escrita, sem geocoding do dispositivo, abort/stale response e cleanup: PASS');

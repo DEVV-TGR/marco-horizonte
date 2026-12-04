@@ -26,9 +26,25 @@ async function fileBase64(file) {
   for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
   return btoa(binary);
 }
+function kindUnavailable(kind) {
+  return kind === 'newsletter'
+    ? 'A inscrição na newsletter está indisponível.'
+    : 'Para falar com a equipa, use os contactos da sua loja.';
+}
 async function mountForms() {
   const forms = [...document.querySelectorAll('[data-public-form]')];
   if (!forms.length) return;
+  for (const form of forms) {
+    const cv = form.querySelector('input[name="cv"]');
+    const filename = form.querySelector('[data-cv-name]');
+    if (cv && filename) {
+      const empty = filename.textContent;
+      cv.addEventListener('change', () => {
+        filename.textContent = cv.files?.[0]?.name || empty;
+      });
+      form.addEventListener('reset', () => { filename.textContent = empty; });
+    }
+  }
   try {
     const [configResponse, storesResponse] = await Promise.all([fetch('/api/communications/config', { cache: 'no-store' }), fetch('/data/lojas.json', { cache: 'no-store' })]);
     if (!configResponse.ok || !storesResponse.ok) throw new Error('O serviço está indisponível. Tente novamente mais tarde.');
@@ -43,8 +59,9 @@ async function mountForms() {
       const selected = new URLSearchParams(location.search).get('loja');
       if (select && stores.some(s => s.id === selected)) select.value = selected;
       const mode = form.querySelector('[data-form-mode]');
-      if (mode) mode.textContent = !config.available ? 'Este formulário está temporariamente indisponível. Contacte a sua loja.' : config.testMode ? 'Ambiente de teste: os pedidos ficam no painel. O envio de e-mail ainda não está ativado.' : '';
-      form.querySelector('[type=submit]').disabled = !config.available;
+      const available = config.available && !config.testMode;
+      if (mode) mode.textContent = available ? '' : kindUnavailable(form.dataset.publicForm);
+      form.querySelector('[type=submit]').disabled = !available;
       form.addEventListener('submit', async event => {
         event.preventDefault();
         const button = form.querySelector('[type=submit]');

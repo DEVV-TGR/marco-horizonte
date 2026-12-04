@@ -106,19 +106,19 @@ export function rankPlaces(places, query, config={}) {
 }
 const glyph = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${name === 'search' ? 'm21 21-5-5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0' : name === 'locate' ? 'M12 2v3m0 14v3M2 12h3m14 0h3 M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0' : 'M12 21s7-6 7-12A7 7 0 0 0 5 9c0 6 7 12 7 12Z M12 6a3 3 0 1 0 0 6 3 3 0 0 0 0-6'}"/></svg>`;
 const precision = place => place.type === 'house' ? 'Morada' : place.type === 'interpolated' ? 'Morada · localização aproximada' : place.type === 'street' ? 'Rua · localização aproximada' : place.type === 'postcode' ? 'Código postal · localização aproximada' : 'Localidade · localização aproximada';
-export function locationMarkup(t, config) {
+export function locationMarkup(t) {
  return `<section class="location-finder" aria-label="Encontrar uma loja">
  <form id="location-form" role="search" aria-label="Pesquisar lojas por morada">
   <label class="sr-only" for="location-query">${e(t.label)}</label>
-  <p class="sr-only" id="location-help">A pesquisa e as sugestões enviam o texto escrito e o seu endereço IP à Esri.</p>
+  <p id="location-help">Ao pesquisar, envia o texto e o seu endereço IP à Esri. Pode usar apenas a localidade ou o código postal.</p>
   <div class="location-input">
    <div class="address-combobox">
     <span class="address-search-icon">${glyph('search')}</span>
-    <input id="location-query" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="location-choices" aria-describedby="location-help location-status" maxlength="160" placeholder="${e(t.placeholder)}" autocomplete="off" spellcheck="false" enterkeyhint="search">
+    <input id="location-query" type="search" role="combobox" aria-autocomplete="none" aria-expanded="false" aria-controls="location-choices" aria-describedby="location-help location-status" maxlength="160" placeholder="Localidade, código postal ou morada" autocomplete="off" spellcheck="false" enterkeyhint="search">
     <button type="button" id="location-clear" class="address-clear" aria-label="${e(t.limpar)}" hidden>×</button>
     <ul id="location-choices" role="listbox" aria-label="${e(t.sugestoes)}" hidden></ul>
    </div>
-   <button class="btn address-search-button" type="submit" id="address-search" aria-label="Pesquisar"><span class="address-search-label">Pesquisar</span>${glyph('search')}</button>
+   <button class="btn address-search-button" type="submit" id="address-search" aria-label="Pesquisar morada"><span class="address-search-label">Pesquisar morada</span>${glyph('search')}</button>
   </div>
   <button type="button" id="device-location" class="location-gps" aria-describedby="device-location-help">${glyph('locate')}Usar a minha localização</button>
   <p class="sr-only" id="device-location-help">A localização do dispositivo é usada apenas nesta página para calcular distâncias; não é enviada à pesquisa de moradas.</p>
@@ -136,11 +136,11 @@ export function initLocation(config,t,onSelect) {
  const list=document.querySelector('#location-choices'),clear=document.querySelector('#location-clear'),device=document.querySelector('#device-location'),submitButton=document.querySelector('#address-search');
  if(!list || !clear || !device || !submitButton) return ()=>{};
  const events=new AbortController(),options={signal:events.signal};
- let places=[],active=-1,selected=null,version=0,timer,controller,requestTimeout,geoTimer,focusTimer,composing=false,destroyed=false;
+ let places=[],active=-1,selected=null,version=0,controller,requestTimeout,geoTimer,focusTimer,destroyed=false;
  const alive=()=>!destroyed&&form.isConnected!==false;
  const setStatus=(message='',state='')=>{status.textContent=message;status.dataset.state=state;};
  const close=()=>{list.hidden=true;active=-1;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');};
- const cancel=()=>{version++;clearTimeout(timer);clearTimeout(requestTimeout);clearTimeout(geoTimer);controller?.abort();controller=null;input.setAttribute('aria-busy','false');device.disabled=false;submitButton.disabled=false;};
+ const cancel=()=>{version++;clearTimeout(requestTimeout);clearTimeout(geoTimer);controller?.abort();controller=null;input.setAttribute('aria-busy','false');device.disabled=false;submitButton.disabled=false;};
  const resetSelection=()=>{if(selected){selected=null;onSelect(null);}};
  const highlight=index=>{active=(index+places.length)%places.length;list.querySelectorAll('[role=option]').forEach((option,i)=>option.setAttribute('aria-selected',String(i===active)));input.setAttribute('aria-activedescendant',`address-option-${active}`);list.children[active]?.scrollIntoView({block:'nearest'});};
  const render=()=>{
@@ -150,37 +150,27 @@ export function initLocation(config,t,onSelect) {
  };
  const accept=point=>{if(!alive())return;cancel();selected=point;places=[];close();input.value=point.label;clear.hidden=false;setStatus(precision(point),'selected');onSelect(point);};
  async function request(url,signal){const response=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!response.ok)throw Error(response.status);const data=await response.json();if(data.error)throw Error(data.error.message || 'Geosearch unavailable');return data;}
- async function run(query,mode='suggest',suggestion=null){
+ async function run(query){
   if(!alive())return;
   cancel();const id=version,requestController=new AbortController();controller=requestController;let timedOut=false;
   const timeout=requestTimeout=setTimeout(()=>{timedOut=true;requestController.abort();},12000);
-  input.setAttribute('aria-busy','true');submitButton.disabled=true;setStatus(mode==='suggest'?'A procurar moradas…':'A localizar a morada…','loading');
+  input.setAttribute('aria-busy','true');setStatus('A localizar a morada…','loading');
   try{
-   const data=await request(searchUrl(config,query,mode,suggestion?.magicKey || ''),requestController.signal);
+   const data=await request(searchUrl(config,query,'resolve'),requestController.signal);
    if(id!==version||!alive())return;
-   if(mode==='suggest'){
-    if(!Array.isArray(data.suggestions))throw Error('Invalid suggestions');
-    places=matchingSuggestions(suggestionsFrom(data),query,config).slice(0,config.limit || 12);
-    if(!places.length){
-     const candidates=await request(searchUrl(config,query,'resolve'),requestController.signal);if(id!==version||!alive())return;
-     places=rankPlaces(matchingPlaces(placesFrom(candidates),query,config),query,config).slice(0,config.limit || 12);
-    }
-   }else{
-    if(!Array.isArray(data.candidates))throw Error('Invalid candidates');
-    places=rankPlaces(matchingPlaces(placesFrom(data),suggestion?.query || query,config),query,config).slice(0,config.limit || 12);
-    if(places.length===1 || (suggestion && !suggestion.collection && places.length)){accept(places[0]);return;}
-   }
-   render();setStatus(places.length?'Escolha a sua morada nos resultados.':t.semResultados,places.length?'results':'empty');
+   if(!Array.isArray(data.candidates))throw Error('Invalid candidates');
+   places=rankPlaces(matchingPlaces(placesFrom(data),query,config),query,config).slice(0,config.limit || 12);
+   if(places.length===1){accept(places[0]);return;}
+   render();setStatus(places.length?'Escolha uma localização nos resultados.':t.semResultados,places.length?'results':'empty');
   }catch(error){
    if(id!==version || !alive() || (requestController.signal.aborted && !timedOut))return;
    places=[];close();setStatus('Não foi possível pesquisar agora. Tente novamente com o botão Pesquisar.','error');
   }finally{clearTimeout(timeout);if(id===version&&alive()){controller=null;input.setAttribute('aria-busy','false');submitButton.disabled=false;}}
  }
- function changed(){cancel();resetSelection();close();places=[];clear.hidden=!input.value;const query=input.value.trim();setStatus(query && query.length<3?t.minimo:'');if(query.length>=3 && !composing)timer=setTimeout(()=>run(query),450);}
- const pick=place=>{if(pointIsValid(place))accept(place);else run(place.label,'resolve',place);};
- form.addEventListener('submit',event=>{event.preventDefault();input.focus();const query=input.value.trim();if(query.length<3){setStatus(t.minimo);input.focus();return;}resetSelection();close();run(query,'resolve');},options);
+ function changed(){cancel();resetSelection();close();places=[];clear.hidden=!input.value;const query=input.value.trim();setStatus(query && query.length<3?t.minimo:'');}
+ const pick=accept;
+ form.addEventListener('submit',event=>{event.preventDefault();input.focus();const query=input.value.trim();if(query.length<3){setStatus(t.minimo);input.focus();return;}resetSelection();close();places=[];run(query);},options);
  input.addEventListener('input',changed,options);input.addEventListener('search',()=>{if(!input.value)changed();},options);
- input.addEventListener('compositionstart',()=>{composing=true;cancel();close();},options);input.addEventListener('compositionend',()=>{composing=false;changed();},options);
  input.addEventListener('keydown',event=>{
   if(event.isComposing)return;
   if(event.key==='Escape'){event.preventDefault();cancel();close();setStatus(selected?precision(selected):'');}

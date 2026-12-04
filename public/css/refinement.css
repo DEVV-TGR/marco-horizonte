@@ -241,6 +241,7 @@
 }
 .footer-legal .complaints-link {
   color: #ffd0a9;
+  font-weight: 700;
 }
 @media (max-width: 720px) {
   .store-contact-dialog > header,
@@ -309,3 +310,86 @@
   overflow: hidden;
 }
 .local-content-notice{margin-block:20px;padding:16px;border:1px solid #d5b992;border-radius:8px;background:#fff8ed;color:#694821;font-size:14px;line-height:1.7}
+
+/* Keep the store introduction beside its description on larger screens. */
+@media (min-width: 761px) {
+  #app .home-editorial .home-stores { padding-block: 76px; }
+  #app .home-editorial .home-stores .chapter-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, .7fr);
+    gap: 40px;
+    align-items: end;
+    margin-bottom: 30px;
+  }
+  #app .home-editorial .home-stores .chapter-heading p {
+    margin: 0 0 5px;
+    max-width: 340px;
+  }
+  #app .home-editorial .explorer-toolbar { padding: 14px 26px; min-height: 52px; }
+  #app .home-editorial .explorer-store .card-bottom .text-link { font-size: 12px; }
+  #app .home-editorial .explorer-store {
+    transition: border-color .2s, background .2s;
+  }
+  #app .home-editorial .explorer-store:hover {
+    border-color: #91a4bd;
+    background: #fcfdff;
+  }
+  #app .home-editorial .explorer-store:has(.store-select[aria-pressed=true]) {
+    border-color: #173c72;
+    background: #edf3fb;
+    box-shadow: inset 0 0 0 1px #173c72;
+  }
+  #app .home-editorial .explorer-store .card-directions {
+    background: #f2f5f9;
+    border-color: transparent;
+  }
+}
+.detail-banner {
+  background: #f0e9dd;
+  border-bottom: 1px solid #e2d9ca;
+  padding-block: 28px 40px;
+}
+.detail-banner .breadcrumb { min-height: 44px; margin-bottom: 22px; }
+.detail-heading .eyebrow { color: #ab4212; font-size: 10px; }
+.detail-heading h1 { text-wrap: balance; }
+.detail-heading p { font-size: 15px; max-width: 650px; line-height: 1.75; }
+.detail { padding-block: 36px 64px; }
+.detail-grid { gap: 28px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.detail-information { min-width: 0; }
+.detail-information > .detail-block {
+  padding: 26px;
+  margin-bottom: 18px;
+  background: #fff;
+  border: 1px solid #dce2e9;
+  border-radius: 14px;
+}
+.detail-block h2 { font-size: 24px; }
+.detail-address { font-size: 15px; }
+.detail-block .hero-actions { gap: 18px; }
+.detail-block .external-note { font-size: 12px; }
+.hours { font-size: 14px; }
+.hours td { padding-block: 12px; }
+.hours td:first-child { color: #52617a; }
+.hours td:last-child { color: #142b59; }
+.detail-map { border-radius: 14px; }
+.detail-map .map-card-heading { min-height: 60px; font-size: 14px; }
+.detail-map .map-provider-note { padding-top: 10px; }
+.detail-map .map-card-footer .btn { min-height: 48px; font-size: 13px; }
+.detail-information .source-note { margin-top: 0; }
+.detail-next { margin-top: 26px; color: #52617a; }
+@media (max-width: 760px) {
+  .detail-banner { padding-block: 16px 28px; }
+  .detail-banner .breadcrumb { margin-bottom: 16px; }
+  .detail-heading { gap: 18px; }
+  .detail-heading p { font-size: 14px; }
+  .detail { padding-block: 22px 42px; }
+  .detail-grid { grid-template-columns: 1fr; gap: 20px; }
+  .detail-information > .detail-block { padding: 22px 20px; border-radius: 12px; }
+  .detail-map { top: auto; }
+  .detail-map .map { height: 280px; }
+  .detail-map .map-card-heading { min-height: 52px; }
+  .detail-next { gap: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app .home-editorial .explorer-store { transition: none; }
+}

@@ -26,7 +26,7 @@ assert.equal(safeUrl('data:text/html,<h1>'), '#');
 assert.equal(safeUrl(''), '#');
 assert.equal(safeUrl(undefined), '#');
 assert.equal(safeUrl('https://www.google.com/maps/'), 'https://www.google.com/maps/');
-assert.equal(openingStatus(stores.find(s=>s.slug==='vila-boa-de-quires')),'desconhecido');
+assert.equal(openingStatus(stores.find(s=>s.slug==='vila-boa-de-quires'),new Date('2026-11-16T10:00:00Z')),'aberto');
 const fixture={horario:{fuso:'Europe/Lisbon',semana:{0:[],1:[['09:00','13:00'],['14:00','19:00']],2:[],3:[],4:[],5:[['22:00','02:00']],6:[]},excecoes:{'2026-10-05':[]}}};
 assert.equal(openingStatus(fixture,new Date('2026-09-28T09:00:00Z')),'aberto');
 assert.equal(openingStatus(fixture,new Date('2026-09-28T12:30:00Z')),'fechado');

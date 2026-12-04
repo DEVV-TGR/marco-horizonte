@@ -1,12 +1,11 @@
 import { esc as escape, safeUrl } from './utils.js?v=20261014-r2';
 
-const galleryIcon = name => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${{
+const galleryIcon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${{
   all: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   previous: '<path d="M19 12H5m6-6-6 6 6 6"/>',
   next: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
-  pause: '<path d="M9 5v14M15 5v14"/>',
-  play: '<path d="m9 5 10 7-10 7Z"/>'
+  expand: '<path d="M14 4h6v6M4 14v6h6M20 4l-6 6M4 20l6-6"/>'
 }[name]}</svg>`;
 
 function photoMarkup(photo, esc, sizes, loading = 'lazy') {
@@ -22,10 +21,17 @@ export function galleryMarkup(data, esc = escape, options = {}) {
   const count = data.fotos.length;
   if (options.layout === 'showcase') {
     const preview = data.fotos.slice(0, 4);
-    return `<div class="horizon-gallery gallery-showcase" role="region" aria-label="${esc(data.titulo)}">
-      <div class="gallery-showcase-track" data-preview-count="${preview.length}" tabindex="0" aria-label="Pré-visualização das fotografias">${preview.map((photo, index) => `<button class="gallery-tile" type="button" data-photo-index="${index}" aria-label="${esc(photoLabel(photo, index, count))}">${photoMarkup(photo, esc, '(max-width: 720px) 65vw, (min-width: 1440px) 420px, 30vw')}</button>`).join('')}</div>
-      <div class="gallery-showcase-footer"><button class="gallery-showcase-all" type="button" data-gallery-showcase="all">${galleryIcon('all')}<span>${esc(data.verTodas || 'Ver todas as fotos')}</span><span class="gallery-total" aria-label="${count} fotografias">${count}</span></button><button class="gallery-showcase-pause" type="button" data-gallery-showcase="pause" aria-label="Pausar movimento das fotografias" aria-pressed="false" hidden>${galleryIcon('pause')}</button></div>
-    </div>`;
+    const title = data.titulo || 'A nossa galeria';
+    const viewAll = data.verTodas || 'Ver todas as fotos';
+    const total = `${count} ${count === 1 ? 'fotografia' : 'fotografias'}`;
+    return `<section id="galeria" class="horizon-gallery gallery-showcase" aria-labelledby="gallery-heading">
+      <div class="gallery-showcase-header"><h3 id="gallery-heading">${esc(title)}</h3><button class="gallery-showcase-all" type="button" data-gallery-showcase="all" aria-label="${esc(`${viewAll} · ${total}`)}" aria-haspopup="dialog">${galleryIcon('all')}<span>${esc(viewAll)}</span><span class="gallery-total" aria-hidden="true">${count}</span></button></div>
+      <div class="gallery-showcase-track" data-preview-count="${preview.length}">${preview.map((photo, index) => {
+        const wide = !index || preview.length === 2 || index === 3;
+        const sizes = wide ? '(max-width: 720px) 94vw, (min-width: 1440px) 650px, 48vw' : '(min-width: 1440px) 320px, (max-width: 720px) 45vw, 24vw';
+        return `<button class="gallery-tile" type="button" data-photo-index="${index}" aria-label="${esc(photoLabel(photo, index, count))}" aria-haspopup="dialog">${photoMarkup(photo, esc, sizes)}<span class="gallery-tile-label" aria-hidden="true"><span>${esc(photo.titulo || photo.legenda || '')}</span>${galleryIcon('expand')}</span></button>`;
+      }).join('')}</div>
+    </section>`;
   }
   if (options.layout === 'strip') {
     return `<div class="horizon-gallery gallery-strip" role="region" aria-label="${esc(data.titulo)}" tabindex="0">
@@ -81,39 +87,10 @@ export function galleryPalette(pixels) {
 
 function initShowcase(element, data) {
   const photos = data?.fotos;
-  const track = element.querySelector('.gallery-showcase-track');
-  if (!track || !Array.isArray(photos) || !photos.length) return () => {};
-  const tiles = [...track.querySelectorAll('.gallery-tile')];
-  const pause = element.querySelector('[data-gallery-showcase="pause"]');
-  const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const mobile = matchMedia('(max-width: 720px)');
   const events = new AbortController();
   const options = { signal: events.signal };
   const palettes = new Map();
-  let timer, dialog, dialogEvents, dialogResizeObserver, opener, gridOpener, previousOverflow, photoIndex = 0;
-  let paused = false, focused = false, dialogOpen = false, destroyed = false;
-  let visible = !('IntersectionObserver' in globalThis);
-  const maxScroll = () => Math.max(0, track.scrollWidth - track.clientWidth);
-  const tileLeft = tile => tile.getBoundingClientRect().left - track.getBoundingClientRect().left + track.scrollLeft;
-
-  function schedule() {
-    clearTimeout(timer);
-    if (!element.isConnected) { cleanup(); return; }
-    if (destroyed || paused || focused || dialogOpen || !visible || document.hidden || motion.matches || !mobile.matches || maxScroll() < 2) return;
-    timer = setTimeout(() => {
-      const next = tiles.find(tile => tileLeft(tile) > track.scrollLeft + 4);
-      track.scrollTo({ left: track.scrollLeft >= maxScroll() - 4 ? 0 : Math.min(maxScroll(), next ? tileLeft(next) : maxScroll()), behavior: 'smooth' });
-      schedule();
-    }, Math.max(4500, Number(data.intervalo) || 6000));
-  }
-  function updatePause() {
-    pause.hidden = !mobile.matches || motion.matches || maxScroll() < 2;
-    pause.setAttribute('aria-pressed', String(paused));
-    pause.setAttribute('aria-label', paused ? 'Retomar movimento das fotografias' : 'Pausar movimento das fotografias');
-    pause.innerHTML = galleryIcon(paused ? 'play' : 'pause');
-  }
-  function pauseMovement() { paused = true; updatePause(); schedule(); }
-  function resize() { updatePause(); schedule(); fitPhoto(); }
+  let dialog, dialogEvents, dialogResizeObserver, opener, previousOverflow, photoIndex = 0;
   function fitPhoto() {
     if (!dialog || dialog.dataset.view !== 'photo') return;
     const figure = dialog.querySelector('.gallery-zoom-figure');
@@ -166,17 +143,14 @@ function initShowcase(element, data) {
     dialog.querySelector('[data-gallery-dialog="all"]').hidden = true;
     dialog.querySelector('.gallery-dialog-count').textContent = `${photos.length} ${photos.length === 1 ? 'fotografia' : 'fotografias'}`;
     if (focus) {
-      const target = dialog.querySelector(`[data-gallery-photo="${photoIndex}"]`) || gridOpener;
+      const target = dialog.querySelector(`[data-gallery-photo="${photoIndex}"]`);
       target?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: 'nearest' });
     }
   }
   function open(view, index, button) {
-    if (dialogOpen) return;
+    if (dialog) return;
     opener = button;
-    gridOpener = null;
-    dialogOpen = true;
-    schedule();
     previousOverflow = document.body.style.overflow;
     const titleId = `gallery-title-${++gallerySequence}`;
     dialog = document.createElement('dialog');
@@ -193,7 +167,7 @@ function initShowcase(element, data) {
     dialogResizeObserver?.observe(thisDialog.querySelector('.gallery-photo-caption'));
     thisDialog.addEventListener('click', event => {
       const thumbnail = event.target.closest('[data-gallery-photo]');
-      if (thumbnail) { gridOpener = thumbnail; showPhoto(Number(thumbnail.dataset.galleryPhoto), true); return; }
+      if (thumbnail) { showPhoto(Number(thumbnail.dataset.galleryPhoto), true); return; }
       const action = event.target.closest('[data-gallery-dialog]')?.dataset.galleryDialog;
       if (action === 'close') thisDialog.close();
       else if (action === 'all') showAll(true);
@@ -230,15 +204,17 @@ function initShowcase(element, data) {
       dialogResizeObserver?.disconnect();
       dialogResizeObserver = null;
       dialog = null;
-      dialogOpen = false;
       document.body.style.overflow = previousOverflow;
-      if (!destroyed && opener?.isConnected) opener.focus({ preventScroll: true });
-      schedule();
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
     }, { once: true, ...dialogOptions });
     if (view === 'all') showAll();
     else showPhoto(index);
     try { thisDialog.showModal(); } catch {
-      dialogEvents.abort();thisDialog.remove();dialogResizeObserver?.disconnect();dialog=null;dialogOpen=false;schedule();return;
+      dialogEvents.abort();
+      thisDialog.remove();
+      dialogResizeObserver?.disconnect();
+      dialog = null;
+      return;
     }
     document.body.style.overflow = 'hidden';
     fitPhoto();
@@ -248,36 +224,11 @@ function initShowcase(element, data) {
     if (tile) { open('photo', Number(tile.dataset.photoIndex), tile); return; }
     const button = event.target.closest('[data-gallery-showcase]');
     if (button?.dataset.galleryShowcase === 'all') open('all', 0, button);
-    else if (button?.dataset.galleryShowcase === 'pause') { paused = !paused; updatePause(); schedule(); }
   }, options);
-  track.addEventListener('pointerdown', pauseMovement, { ...options, passive: true });
-  track.addEventListener('wheel', event => { if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) pauseMovement(); }, { ...options, passive: true });
-  track.addEventListener('keydown', event => {
-    if (maxScroll() < 2) return;
-    const distance = tiles.length > 1 ? tileLeft(tiles[1]) - tileLeft(tiles[0]) : track.clientWidth;
-    const left = { ArrowLeft: track.scrollLeft - distance, ArrowRight: track.scrollLeft + distance, Home: 0, End: maxScroll() }[event.key];
-    if (left !== undefined) { event.preventDefault(); pauseMovement(); track.scrollTo({ left: Math.max(0, Math.min(maxScroll(), left)), behavior: motion.matches ? 'auto' : 'smooth' }); }
-  }, options);
-  element.addEventListener('focusin', event => { focused = track.contains(event.target); schedule(); }, options);
-  element.addEventListener('focusout', event => { focused = track.contains(event.relatedTarget); schedule(); }, options);
-  document.addEventListener('visibilitychange', schedule, options);
-  motion.addEventListener('change', resize, options);
-  mobile.addEventListener('change', resize, options);
-  const intersection = 'IntersectionObserver' in globalThis ? new IntersectionObserver(entries => { visible = entries[0].isIntersecting; schedule(); }, { threshold: .3 }) : null;
-  intersection?.observe(element);
-  const resizeObserver = 'ResizeObserver' in globalThis ? new ResizeObserver(resize) : null;
-  resizeObserver?.observe(track);
-  const owner = element.closest('#app');
-  const ownerObserver = owner && 'MutationObserver' in globalThis ? new MutationObserver(() => { if (!element.isConnected) cleanup(); }) : null;
-  ownerObserver?.observe(owner, { childList: true, subtree: true });
-  window.addEventListener('resize', resize, options);
+  const ownerObserver = watchRemoval(element, cleanup);
+  window.addEventListener('resize', fitPhoto, options);
   function cleanup() {
-    if (destroyed) return;
-    destroyed = true;
-    clearTimeout(timer);
     events.abort();
-    intersection?.disconnect();
-    resizeObserver?.disconnect();
     ownerObserver?.disconnect();
     dialogResizeObserver?.disconnect();
     dialogEvents?.abort();
@@ -289,7 +240,6 @@ function initShowcase(element, data) {
   }
   instances.set(element, cleanup);
   activeCleanup = cleanup;
-  resize();
   return cleanup;
 }
 
