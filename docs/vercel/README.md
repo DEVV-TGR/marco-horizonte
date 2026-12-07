@@ -1,0 +1,30 @@
+# Marco Horizonte na Vercel
+
+Documentação da reescrita do backend (de Python para uma função Node.js 24 na Vercel). Os valores secretos nunca entram nestes ficheiros: só nomes de variáveis.
+
+## Índice
+
+- [VARIAVEIS.md](VARIAVEIS.md): todas as variáveis de ambiente, por ambiente.
+- [REGISTO.md](REGISTO.md): registo das alterações feitas à mão nas consolas.
+
+Os restantes documentos (arquitetura, dados, operação, segurança) são acrescentados pelas tarefas seguintes.
+
+## Estrutura do código
+
+- `api/index.js`: ponto de entrada da Vercel; cria as dependências uma vez por instância.
+- `server/app.js`: router (tabela `[método, padrão, handler]`) e respostas de erro.
+- `server/config.js`: leitura e validação das variáveis; falha fechada com `ConfigError` (só o nome da variável).
+- `server/http.js`: JSON, leitura limitada do corpo, verificação de origem, cookie de sessão.
+- `vercel.json`: região `fra1`, rewrite de `/api/*`, cabeçalhos de segurança. `outputDirectory` é `public`, por isso `server/`, `privado/` e `db/` nunca são servidos como ficheiros estáticos.
+
+## Como verificar um PR
+
+1. `npm test` e `npm run check` a passar.
+2. Abrir a preview do PR e confirmar:
+   - `GET /api/saude` responde `{"ok":true}`;
+   - `GET /api/xpto` responde 404 com `{"error":"Pedido indisponível."}`;
+   - os cabeçalhos `X-Content-Type-Options`, `X-Frame-Options`, `Content-Security-Policy` e `Referrer-Policy` aparecem em `/`.
+3. Se a API responde 503 «Serviço em configuração», falta ou está inválida uma variável: o nome aparece nos logs da função (nunca o valor).
+4. Se houve alterações em consolas, acrescentá-las a `REGISTO.md`.
+
+Os testes do servidor ficam em `tests/server/*.test.mjs` e correm com `node --test 'tests/server/*.test.mjs'` (o `npm test` já os inclui).

@@ -1,0 +1,29 @@
+// Auxiliares de teste: pedidos Request e configurações de exemplo (valores de teste óbvios).
+export const KEY = '0'.repeat(64);
+
+export const prodEnv = {
+  MH_ENV: 'production',
+  MH_SITE_URL: 'https://marcohorizonte.pt',
+  MH_HASH_KEY: KEY,
+  MH_NEWSLETTER_KEY: '1'.repeat(64),
+  CRON_SECRET: 'c'.repeat(32)
+};
+export const previewEnv = { MH_ENV: 'preview', MH_HASH_KEY: KEY, MH_NEWSLETTER_KEY: '1'.repeat(64), VERCEL_BRANCH_URL: 'mh-git-x.vercel.app' };
+export const devEnv = { MH_ENV: 'development', MH_HASH_KEY: KEY, MH_NEWSLETTER_KEY: '1'.repeat(64) };
+
+export function req(method, path, { headers = {}, body } = {}) {
+  return new Request(`https://marcohorizonte.pt${path}`, { method, headers, body });
+}
+
+export function jsonReq(body, { origin = 'https://marcohorizonte.pt', headers = {}, raw } = {}) {
+  const h = { 'content-type': 'application/json', ...headers };
+  if (origin) h.origin = origin;
+  return req('POST', '/api/x', { headers: h, body: raw ?? JSON.stringify(body) });
+}
+
+export function multipartReq({ origin, parts = { nome: 'x' } } = {}) {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(parts)) form.append(key, value);
+  const headers = origin ? { origin } : {};
+  return new Request('https://marcohorizonte.pt/api/careers', { method: 'POST', headers, body: form });
+}
