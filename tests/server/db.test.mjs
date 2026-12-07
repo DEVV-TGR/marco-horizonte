@@ -59,6 +59,18 @@ test('CHECK de estados recusa valores fora da lista', async () => {
   await assert.rejects(db.query("INSERT INTO content_state (id) VALUES (2)"));
 });
 
+test('os tipos devolvidos são os do pg: int8 e numeric em texto, bytea em Buffer', async () => {
+  const db = await createEmptyPglite();
+  const { rows: [counted] } = await db.query('SELECT count(*) AS n, 1.5::numeric AS x');
+  assert.equal(counted.n, '1');
+  assert.equal(counted.x, '1.5');
+  await db.query('CREATE TABLE blobs (data bytea)');
+  await db.query('INSERT INTO blobs (data) VALUES ($1)', [Buffer.from([0, 1, 255, 16])]);
+  const { rows: [stored] } = await db.query('SELECT data FROM blobs');
+  assert.ok(Buffer.isBuffer(stored.data));
+  assert.deepEqual([...stored.data], [0, 1, 255, 16]);
+});
+
 test('uma migração que falha não deixa registo nem alterações', async () => {
   const { mkdtemp, writeFile } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
