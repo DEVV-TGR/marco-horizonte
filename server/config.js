@@ -112,6 +112,7 @@ export function loadConfig(env) {
     siteUrl,
     allowedOrigins,
     legalReady: env.MH_LEGAL_READY === '1',
+    databaseUrl: required(env, 'DATABASE_URL'),
     hashKey: hexKey(env, 'MH_HASH_KEY'),
     newsletterKey: hexKey(env, 'MH_NEWSLETTER_KEY'),
     cronSecret: environment === 'production' ? secret(env, 'CRON_SECRET') : null,

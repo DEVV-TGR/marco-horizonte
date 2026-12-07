@@ -1,15 +1,17 @@
 // Auxiliares de teste: pedidos Request e configurações de exemplo (valores de teste óbvios).
+export const DATABASE_URL = 'postgres://teste@localhost/teste';
 export const KEY = '0'.repeat(64);
 
 export const prodEnv = {
   MH_ENV: 'production',
   MH_SITE_URL: 'https://marcohorizonte.pt',
+  DATABASE_URL,
   MH_HASH_KEY: KEY,
   MH_NEWSLETTER_KEY: '1'.repeat(64),
   CRON_SECRET: 'c'.repeat(32)
 };
-export const previewEnv = { MH_ENV: 'preview', MH_HASH_KEY: KEY, MH_NEWSLETTER_KEY: '1'.repeat(64), VERCEL_BRANCH_URL: 'mh-git-x.vercel.app' };
-export const devEnv = { MH_ENV: 'development', MH_HASH_KEY: KEY, MH_NEWSLETTER_KEY: '1'.repeat(64) };
+export const previewEnv = { MH_ENV: 'preview', DATABASE_URL, MH_HASH_KEY: KEY, MH_NEWSLETTER_KEY: '1'.repeat(64), VERCEL_BRANCH_URL: 'mh-git-x.vercel.app' };
+export const devEnv = { MH_ENV: 'development', DATABASE_URL, MH_HASH_KEY: KEY, MH_NEWSLETTER_KEY: '1'.repeat(64) };
 
 export function req(method, path, { headers = {}, body } = {}) {
   return new Request(`https://marcohorizonte.pt${path}`, { method, headers, body });
