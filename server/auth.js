@@ -1,14 +1,13 @@
 // Autenticação: registos de palavra-passe (PBKDF2), sessões em Postgres e as rotas /api/auth/*.
 import { createHash, pbkdf2, randomBytes, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { COOKIE_NAME, clientKey, expiredCookie, json, readJson, sessionCookie } from './http.js';
+import { COOKIE_NAME, SESSION_SECONDS, clientKey, expiredCookie, json, readJson, sessionCookie } from './http.js';
 import { clear, hit } from './rate-limit.js';
 
 const pbkdf2Async = promisify(pbkdf2);
 
 export const PASSWORD_ITERATIONS = 600_000;
 const MAX_ITERATIONS = 2_000_000;
-export const SESSION_SECONDS = 8 * 60 * 60;
 const LOGIN_BUCKET = 'login';
 const LOGIN_MAX = 5;
 const LOGIN_WINDOW_SECONDS = 60;
@@ -56,7 +55,7 @@ export function safePanelRedirect() {
 const hashToken = token => createHash('sha256').update(token).digest('hex');
 
 /**
- * Cria a sessão (8 h) e devolve o token; a base de dados guarda só o SHA-256.
+ * Cria a sessão (8 h) e devolve o token, ou null se a conta não estiver disponível; a base de dados guarda só o SHA-256.
  * `passwordHash` opcional: só cria a sessão se a conta ainda tiver exatamente esse hash.
  */
 export async function createSession(db, email, now, passwordHash) {
@@ -68,8 +67,7 @@ export async function createSession(db, email, now, passwordHash) {
      RETURNING token_hash`,
     [hashToken(token), email, now, SESSION_SECONDS, passwordHash ?? null]
   );
-  if (rows.length === 0) throw new Error('conta indisponível');
-  return token;
+  return rows.length === 0 ? null : token;
 }
 
 /** `expires` em milissegundos epoch. Inválida se expirada, conta inexistente/inativa ou palavra-passe alterada. */
@@ -129,13 +127,9 @@ async function login(request, { config, db, now }) {
   // Conta inexistente ou inativa, e campos inválidos: custo igual, resposta igual.
   const ok = await verifyPassword(account?.password_hash ?? null, valid ? password : '');
   if (!valid || !ok) return json(401, { error: BAD_CREDENTIALS });
-  let token;
-  try {
-    token = await createSession(db, normalized, now(), account.password_hash);
-  } catch {
-    // Conta desativada ou palavra-passe alterada entre a verificação e a sessão.
-    return json(401, { error: BAD_CREDENTIALS });
-  }
+  const token = await createSession(db, normalized, now(), account.password_hash);
+  // null: conta desativada ou palavra-passe alterada entre a verificação e a sessão. Erros reais propagam-se.
+  if (token === null) return json(401, { error: BAD_CREDENTIALS });
   // Rotação: a sessão anterior deste navegador deixa de valer; o contador deste IP recomeça.
   await endSession(db, sessionToken(request));
   await clear(db, LOGIN_BUCKET, key);

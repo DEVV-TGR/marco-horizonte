@@ -1,6 +1,6 @@
 // Funções puras do script de contas: validação do e-mail e construção do SQL. Não ligam a base nenhuma.
 
-const EMAIL = /^[^\s@'"\;<>(),:]+@[^\s@'"\;<>(),:]+\.[^\s@'"\;<>(),:]+$/;
+const EMAIL = /^[^\s@'"\\;<>(),:]+@[^\s@'"\\;<>(),:]+\.[^\s@'"\\;<>(),:]+$/;
 export const MIN_PASSWORD_LENGTH = 12;
 
 /** E-mail normalizado (minúsculas, sem espaços nas pontas) ou lança Error com mensagem em português. */

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { handle } from '../../server/app.js';
-import { parsePasswordRecord, passwordRecord, requireSession, verifyPassword } from '../../server/auth.js';
+import { createSession, parsePasswordRecord, passwordRecord, requireSession, verifyPassword } from '../../server/auth.js';
 import { loadConfig } from '../../server/config.js';
 import { clear, hit } from '../../server/rate-limit.js';
 import { createTestDb } from './helpers/db.mjs';
@@ -279,4 +279,40 @@ test('requireSession devolve a sessão ou uma resposta 401 com cookie expirado',
   assert.equal(denied.status, 401);
   assert.deepEqual(await denied.json(), { error: 'É necessário iniciar sessão.' });
   assert.match(denied.headers.get('set-cookie'), /Max-Age=0/);
+});
+
+test('createSession devolve null se a palavra-passe mudou entre a verificação e a sessão', async () => {
+  const { db } = await setup();
+  assert.equal(await createSession(db, EMAIL, T0, 'pbkdf2_sha256$600000$antigo$antigo'), null);
+  assert.equal(await createSession(db, 'outra@mh.pt', T0), null);
+  assert.equal(typeof await createSession(db, EMAIL, T0, RECORD), 'string');
+});
+
+test('login: palavra-passe mudada a meio → 401; falha da base de dados → 500, não 401', async () => {
+  const { db, deps, login } = await setup();
+  const novo = await passwordRecord('outra-palavra-passe-longa');
+  const racing = { ...db, query: async (text, params) => {
+    const result = await db.query(text, params);
+    if (text.startsWith('SELECT password_hash')) await db.query('UPDATE accounts SET password_hash = $1', [novo]);
+    return result;
+  } };
+  const r = await handle(new Request('https://marcohorizonte.pt/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://marcohorizonte.pt' }, body: JSON.stringify({ email: EMAIL, password: PASSWORD }) }), { ...deps, db: racing });
+  assert.equal(r.status, 401);
+  assert.deepEqual(await r.json(), { error: BAD });
+  await db.query('UPDATE accounts SET password_hash = $1', [RECORD]);
+  const broken = { ...db, query: async (text, params) => {
+    if (text.startsWith('INSERT INTO sessions')) throw new Error('base de dados em baixo');
+    return db.query(text, params);
+  } };
+  const original = console.error;
+  const logged = [];
+  console.error = (...args) => logged.push(args.join(' '));
+  let failed;
+  try {
+    failed = await handle(new Request('https://marcohorizonte.pt/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://marcohorizonte.pt' }, body: JSON.stringify({ email: EMAIL, password: PASSWORD }) }), { ...deps, db: broken });
+  } finally { console.error = original; }
+  assert.equal(failed.status, 500);
+  assert.equal(failed.headers.get('set-cookie'), null);
+  assert.ok(logged.some(line => line.includes('POST /api/auth/login 500')));
+  assert.ok(logged.every(line => !line.includes(EMAIL) && !line.includes('em baixo')));
 });

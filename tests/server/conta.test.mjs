@@ -6,7 +6,7 @@ const HASH = 'pbkdf2_sha256$600000$aa$bb';
 
 test('normalizeEmail põe em minúsculas e recusa e-mails inválidos', () => {
   assert.equal(normalizeEmail('  Ana@MH.pt '), 'ana@mh.pt');
-  for (const bad of ['', 'sem-arroba', 'a@b', "o'brien@mh.pt", 'a b@mh.pt', 'a@mh.pt; DROP TABLE accounts', undefined]) {
+  for (const bad of ['', 'sem-arroba', 'a@b', "o'brien@mh.pt", 'a b@mh.pt', 'a\\b@mh.pt', 'a@mh.pt; DROP TABLE accounts', undefined]) {
     assert.throws(() => normalizeEmail(bad), /E-mail inválido/, String(bad));
   }
 });
