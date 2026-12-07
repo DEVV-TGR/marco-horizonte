@@ -67,9 +67,15 @@ function rejectNonFinite(raw) {
   return value;
 }
 
-/** Corpo JSON (objeto) até limitBytes. Com `config`, exige também origem permitida. */
+function requireConfig(config) {
+  // Falha alto: um `config` esquecido não pode desligar a verificação de origem.
+  if (!config || !Array.isArray(config.allowedOrigins)) throw new TypeError('config é obrigatório');
+}
+
+/** Corpo JSON (objeto) até limitBytes. Exige Content-Type JSON e origem permitida (Origin opcional). */
 export async function readJson(request, limitBytes, config) {
-  if (mediaType(request) !== 'application/json' || (config && !sameOrigin(request, config))) throw new HttpError(403, FORBIDDEN);
+  requireConfig(config);
+  if (mediaType(request) !== 'application/json' || !sameOrigin(request, config)) throw new HttpError(403, FORBIDDEN);
   const body = await readBody(request, limitBytes);
   let payload;
   try {
@@ -81,9 +87,10 @@ export async function readJson(request, limitBytes, config) {
   return payload;
 }
 
-/** Corpo multipart/form-data até limitBytes. A origem verifica-se à parte, com sameOrigin(..., {requireOrigin: true}). */
-export async function readMultipart(request, limitBytes) {
-  if (mediaType(request) !== 'multipart/form-data') throw new HttpError(403, FORBIDDEN);
+/** Corpo multipart/form-data até limitBytes. Exige Origin presente e permitida. */
+export async function readMultipart(request, limitBytes, config) {
+  requireConfig(config);
+  if (mediaType(request) !== 'multipart/form-data' || !sameOrigin(request, config, { requireOrigin: true })) throw new HttpError(403, FORBIDDEN);
   const body = await readBody(request, limitBytes);
   try {
     return await new Response(body, { headers: { 'content-type': request.headers.get('content-type') } }).formData();

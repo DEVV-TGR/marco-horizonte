@@ -77,28 +77,38 @@ test('JSON com Origin de outro domínio ou sem Content-Type JSON dá 403', async
 });
 
 test('JSON acima do limite dá 413 e corpo não-JSON dá 403', async () => {
-  await rejects(readJson(jsonReq({ texto: 'x'.repeat(5000) }), 4096), 413);
+  await rejects(readJson(jsonReq({ texto: 'x'.repeat(5000) }), 4096, config), 413);
   const chunked = new Request('https://marcohorizonte.pt/api/x', {
     method: 'POST', headers: { 'content-type': 'application/json' }, duplex: 'half',
     body: new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"a":"' + 'x'.repeat(5000) + '"}')); c.close(); } })
   });
-  await rejects(readJson(chunked, 4096), 413);
-  await rejects(readJson(jsonReq(null, { headers: { 'content-type': 'text/plain' }, raw: 'olá' }), 4096), 403);
-  await rejects(readJson(req('POST', '/api/x', { headers: { 'content-type': 'multipart/form-data; boundary=a' }, body: 'x' }), 4096), 403);
+  await rejects(readJson(chunked, 4096, config), 413);
+  await rejects(readJson(jsonReq(null, { headers: { 'content-type': 'text/plain' }, raw: 'olá' }), 4096, config), 403);
+  await rejects(readJson(req('POST', '/api/x', { headers: { 'content-type': 'multipart/form-data; boundary=a' }, body: 'x' }), 4096, config), 403);
 });
 
 test('JSON com NaN/Infinity ou que não é objeto dá 400', async () => {
   for (const raw of ['{"a":NaN}', '{"a":Infinity}', '{"a":1e999}', '[1]', '"x"', 'null', '42', '{', '']) {
-    await rejects(readJson(jsonReq(null, { raw }), 4096), 400);
+    await rejects(readJson(jsonReq(null, { raw }), 4096, config), 400);
   }
-  assert.deepEqual(await readJson(jsonReq({ a: [1, { b: 2 }] }), 4096), { a: [1, { b: 2 }] });
+  assert.deepEqual(await readJson(jsonReq({ a: [1, { b: 2 }] }), 4096, config), { a: [1, { b: 2 }] });
 });
 
 test('readMultipart devolve FormData, recusa excesso e tipo errado', async () => {
-  const form = await readMultipart(multipartReq({ origin: 'https://marcohorizonte.pt', parts: { nome: 'Ana' } }), 4096);
+  const form = await readMultipart(multipartReq({ origin: 'https://marcohorizonte.pt', parts: { nome: 'Ana' } }), 4096, config);
   assert.equal(form.get('nome'), 'Ana');
-  await rejects(readMultipart(multipartReq({ parts: { cv: 'x'.repeat(5000) } }), 1000), 413);
-  await rejects(readMultipart(jsonReq({ a: 1 }), 4096), 403);
+  await rejects(readMultipart(multipartReq({ origin: 'https://marcohorizonte.pt', parts: { cv: 'x'.repeat(5000) } }), 1000, config), 413);
+  await rejects(readMultipart(jsonReq({ a: 1 }), 4096, config), 403);
+});
+
+test('readMultipart sem Origin ou com Origin alheia dá 403', async () => {
+  await rejects(readMultipart(multipartReq({ origin: null }), 4096, config), 403);
+  await rejects(readMultipart(multipartReq({ origin: 'https://evil.test' }), 4096, config), 403);
+});
+
+test('readJson e readMultipart sem config falham alto', async () => {
+  await assert.rejects(readJson(jsonReq({ a: 1 }), 4096), TypeError);
+  await assert.rejects(readMultipart(multipartReq({ origin: 'https://marcohorizonte.pt' }), 4096), TypeError);
 });
 
 test('json() define no-store, cookie e Retry-After', async () => {
