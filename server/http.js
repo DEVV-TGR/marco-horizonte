@@ -13,7 +13,7 @@ const FORBIDDEN = 'Pedido não permitido.';
 const INVALID = 'Pedido inválido.';
 const TOO_LARGE = 'O pedido excede o limite permitido.';
 export const COOKIE_NAME = 'mh_panel_session';
-const SESSION_SECONDS = 28800;
+export const SESSION_SECONDS = 28800;
 
 export function json(status, payload, { cookie, retryAfter } = {}) {
   const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });

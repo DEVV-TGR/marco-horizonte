@@ -1,4 +1,5 @@
 // Router: encaminha por método e caminho. As tarefas seguintes acrescentam linhas a `routes`.
+import { authRoutes } from './auth.js';
 import { HttpError, json } from './http.js';
 
 /**
@@ -7,7 +8,8 @@ import { HttpError, json } from './http.js';
  * @type {Array<[string, string | RegExp, Handler]>}
  */
 export const routes = [
-  ['GET', '/api/saude', () => json(200, { ok: true })]
+  ['GET', '/api/saude', () => json(200, { ok: true })],
+  ...authRoutes
 ];
 
 function match(pattern, pathname) {
