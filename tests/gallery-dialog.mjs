@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const utilities = await import(`data:text/javascript;base64,${Buffer.from(fs.readFileSync('public/js/utils.js')).toString('base64')}`);
-const config = JSON.parse(fs.readFileSync('public/data/config.json')).galeriaHorizonte;
+const config = JSON.parse(fs.readFileSync('conteudo/base/config.json')).galeriaHorizonte;
 function fixture() {
   const listeners = new Map(), selectors = new Map();
   return { isConnected: true, hidden: false, dataset: {}, attributes: {}, children: [], listeners, style: { overflow: '', setProperty() {} }, clientHeight: 0,

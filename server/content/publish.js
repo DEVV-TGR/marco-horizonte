@@ -1,0 +1,119 @@
+// Snapshot público (decisão D4): as páginas públicas nunca acordam a base de dados.
+// Cada gravação do painel regrava, no Blob público, o JSON que o site lê; a CDN guarda as respostas 60 s
+// e a publicação apaga essa cache pela etiqueta, para o painel e o site verem logo a alteração.
+//
+//   painel → PUT /api/content → Postgres (commit) → publishSnapshot → Blob público (publicado/*.json)
+//                                                                  → apaga a cache da CDN (etiqueta)
+//   site → GET /data/lojas.json → CDN (60 s) → função → Blob público (sem base de dados)
+import { json } from '../http.js';
+import { BASE } from './base.js';
+import { getContent, mergeStores } from './repository.js';
+
+export const SNAPSHOT = Object.freeze({
+  lojas: 'publicado/lojas.json',
+  folheto: 'publicado/folheto.json',
+  // Ponteiro para o PDF publicado ({ url } ou { url: null }); o PDF em si é gravado pela Tarefa 6.
+  pdf: 'publicado/folheto-pdf.json'
+});
+
+export const PUBLIC_CACHE = 'public, s-maxage=60, stale-while-revalidate=300';
+const STATIC_CACHE = 'public, s-maxage=300';
+const JSON_TYPE = 'application/json; charset=utf-8';
+// Chave fixa do pg_advisory_xact_lock que põe as publicações em fila (ver publishSnapshot).
+const PUBLISH_LOCK = 4_850_501;
+const BLOB_HOST = /^[a-z0-9-]+\.public\.blob\.vercel-storage\.com$/i;
+
+/** Etiqueta da cache da CDN para o conteúdo publicado, separada por ambiente. */
+export const cacheTag = config => `mh-conteudo-${config.environment}`;
+
+const snapshotOptions = { contentType: JSON_TYPE, allowOverwrite: true, cacheControlMaxAge: 60 };
+
+/**
+ * Regrava o snapshot a partir da base de dados. Corre DEPOIS do commit da gravação.
+ * As publicações correm uma de cada vez (advisory lock): cada uma lê o estado depois do seu commit e escreve-o
+ * antes de a seguinte ler, por isso a última a escrever tem sempre o estado mais recente.
+ * Lança se a escrita no Blob falhar; a purga da CDN é só registada se falhar (a cache expira em 60 s).
+ */
+export async function publishSnapshot(deps) {
+  await deps.db.transaction(async tx => {
+    await tx.query('SELECT pg_advisory_xact_lock($1::bigint)', [PUBLISH_LOCK]);
+    const { stores } = await getContent(tx);
+    const { rows } = await tx.query('SELECT metadata, blob_url FROM flyer WHERE id = 1');
+    const flyer = rows[0] ?? null;
+    await deps.blob.publico.put(SNAPSHOT.lojas, JSON.stringify(mergeStores(stores)), snapshotOptions);
+    await deps.blob.publico.put(SNAPSHOT.folheto, JSON.stringify({ ...BASE.flyer, ...(flyer?.metadata ?? {}) }), snapshotOptions);
+    await deps.blob.publico.put(SNAPSHOT.pdf, JSON.stringify({ url: flyer?.blob_url ?? null }), snapshotOptions);
+  });
+  try {
+    await deps.cdn.purgeTag(cacheTag(deps.config));
+  } catch {
+    console.error('[mh] purga da cache da CDN falhou');
+  }
+}
+
+function publicResponse(status, body, cacheControl, extra = {}) {
+  return new Response(body, { status, headers: { 'Content-Type': JSON_TYPE, 'Cache-Control': cacheControl, ...extra } });
+}
+
+async function tag(deps) {
+  try {
+    await deps.cdn.addTag(cacheTag(deps.config));
+  } catch {
+    // Sem etiqueta a resposta continua certa; só deixa de ser apagada na publicação (expira em 60 s).
+  }
+}
+
+const unavailable = () => json(503, { error: 'Conteúdo temporariamente indisponível. Tente novamente dentro de momentos.' });
+
+async function snapshotFile(deps, pathname, fallback) {
+  let file;
+  try {
+    file = await deps.blob.publico.get(pathname);
+  } catch {
+    console.error('[mh] leitura do snapshot falhou');
+    return unavailable();
+  }
+  await tag(deps);
+  return publicResponse(200, file ? file.stream : JSON.stringify(fallback), PUBLIC_CACHE);
+}
+
+async function publishedPdf(deps) {
+  let pointer = null;
+  try {
+    const file = await deps.blob.publico.get(SNAPSHOT.pdf);
+    if (file) pointer = await new Response(file.stream).json();
+  } catch {
+    console.error('[mh] leitura do snapshot falhou');
+    return unavailable();
+  }
+  let url = null;
+  try {
+    const candidate = new URL(pointer?.url);
+    if (candidate.protocol === 'https:' && BLOB_HOST.test(candidate.hostname)) url = candidate.href;
+  } catch {
+    url = null;
+  }
+  if (!url) return json(404, { error: 'Pedido indisponível.' });
+  await tag(deps);
+  return new Response(null, { status: 302, headers: { Location: url, 'Cache-Control': PUBLIC_CACHE } });
+}
+
+function legal(deps) {
+  const { operator } = deps.config;
+  const overrides = { legalName: operator.name, registeredAddress: operator.address, privacyEmail: operator.privacyEmail };
+  const merged = { ...BASE.legal.operator };
+  for (const [field, value] of Object.entries(overrides)) if (value) merged[field] = value;
+  return { ...BASE.legal, operator: merged };
+}
+
+/** Leituras públicas de /data/*. Nenhuma toca na base de dados. */
+export async function readPublic(name, deps) {
+  switch (name) {
+    case 'lojas': return snapshotFile(deps, SNAPSHOT.lojas, BASE.stores);
+    case 'folheto': return snapshotFile(deps, SNAPSHOT.folheto, BASE.flyer);
+    case 'folheto-publicado.pdf': return publishedPdf(deps);
+    case 'config': return publicResponse(200, JSON.stringify({ ...BASE.config, contentMode: 'server' }), STATIC_CACHE);
+    case 'legal': return publicResponse(200, JSON.stringify(legal(deps)), STATIC_CACHE);
+    default: return json(404, { error: 'Pedido indisponível.' });
+  }
+}

@@ -14,6 +14,8 @@ import threading
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+from backend.files import data_file
+
 
 MAX_PDF_BYTES = 30 * 1024 * 1024
 MAX_PDF_PAGES = 40
@@ -67,10 +69,10 @@ def validate_slots(slots):
 class ContentRepository:
     def __init__(self, root, data_directory):
         self.root = Path(root).resolve()
-        self.base_stores = read_json(self.root / "data/lojas.json")
-        self.base_flyer = read_json(self.root / "data/folheto.json")
+        self.base_stores = read_json(data_file(self.root, "data/lojas.json"))
+        self.base_flyer = read_json(data_file(self.root, "data/folheto.json"))
         self.base_by_id = {store["id"]: store for store in self.base_stores}
-        self.service_ids = {item["id"] for item in read_json(self.root / "data/config.json").get("servicosCatalogo", [])}
+        self.service_ids = {item["id"] for item in read_json(data_file(self.root, "data/config.json")).get("servicosCatalogo", [])}
         directory = Path(data_directory).expanduser().resolve()
         if directory == self.root or directory.is_relative_to(self.root) and directory != self.root / ".runtime":
             raise ContentError("MH_DATA_DIR deve ficar fora da raiz pública ou em .runtime.")

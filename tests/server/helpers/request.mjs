@@ -1,6 +1,8 @@
 // Auxiliares de teste: pedidos Request e configurações de exemplo (valores de teste óbvios).
 export const DATABASE_URL = 'postgres://teste@localhost/teste';
 export const KEY = '0'.repeat(64);
+// Valores falsos com o prefixo dos tokens reais; nunca chegam a ser usados contra a Vercel.
+export const BLOB_TOKENS = { MH_BLOB_PRIVADO_READ_WRITE_TOKEN: 'vercel_blob_rw_privadoteste_x', MH_BLOB_PUBLICO_READ_WRITE_TOKEN: 'vercel_blob_rw_publicoteste_x' };
 
 export const prodEnv = {
   MH_ENV: 'production',
@@ -8,10 +10,11 @@ export const prodEnv = {
   DATABASE_URL,
   MH_HASH_KEY: KEY,
   MH_NEWSLETTER_KEY: '1'.repeat(64),
-  CRON_SECRET: 'c'.repeat(32)
+  CRON_SECRET: 'c'.repeat(32),
+  ...BLOB_TOKENS
 };
-export const previewEnv = { MH_ENV: 'preview', DATABASE_URL, MH_HASH_KEY: KEY, MH_NEWSLETTER_KEY: '1'.repeat(64), VERCEL_BRANCH_URL: 'mh-git-x.vercel.app' };
-export const devEnv = { MH_ENV: 'development', DATABASE_URL, MH_HASH_KEY: KEY, MH_NEWSLETTER_KEY: '1'.repeat(64) };
+export const previewEnv = { MH_ENV: 'preview', DATABASE_URL, MH_HASH_KEY: KEY, MH_NEWSLETTER_KEY: '1'.repeat(64), VERCEL_BRANCH_URL: 'mh-git-x.vercel.app', ...BLOB_TOKENS };
+export const devEnv = { MH_ENV: 'development', DATABASE_URL, MH_HASH_KEY: KEY, MH_NEWSLETTER_KEY: '1'.repeat(64), ...BLOB_TOKENS };
 
 export function req(method, path, { headers = {}, body } = {}) {
   return new Request(`https://marcohorizonte.pt${path}`, { method, headers, body });

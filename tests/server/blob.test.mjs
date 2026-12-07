@@ -1,0 +1,83 @@
+// server/blob.js: cada store usa sempre o seu token e o seu tipo de acesso (o privado nunca fica público).
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createBlobStores } from '../../server/blob.js';
+import { loadConfig } from '../../server/config.js';
+import { BLOB_TOKENS, prodEnv } from './helpers/request.mjs';
+
+const PRIVADO = BLOB_TOKENS.MH_BLOB_PRIVADO_READ_WRITE_TOKEN;
+const PUBLICO = BLOB_TOKENS.MH_BLOB_PUBLICO_READ_WRITE_TOKEN;
+
+function fakeSdk() {
+  const calls = [];
+  const pages = [
+    { blobs: [{ pathname: 'cv/a.pdf', url: 'u/a', size: 1, uploadedAt: new Date(0) }], hasMore: true, cursor: 'c1' },
+    { blobs: [{ pathname: 'cv/b.pdf', url: 'u/b', size: 2, uploadedAt: new Date(0) }], hasMore: false }
+  ];
+  return {
+    calls,
+    sdk: {
+      async put(pathname, body, options) { calls.push(['put', pathname, options]); return { url: `https://x/${pathname}`, pathname }; },
+      async get(pathname, options) {
+        calls.push(['get', pathname, options]);
+        if (pathname === 'falta.json') return null;
+        return { statusCode: 200, stream: new Response('{}').body, headers: new Headers(), blob: { contentType: 'application/json', size: 2, url: `https://x/${pathname}` } };
+      },
+      async del(target, options) { calls.push(['del', target, options]); },
+      async list(options) { calls.push(['list', options]); return pages[options.cursor ? 1 : 0]; }
+    }
+  };
+}
+
+const config = loadConfig(prodEnv);
+
+test('o store privado usa sempre access private e o token privado', async () => {
+  const { sdk, calls } = fakeSdk();
+  const { privado } = createBlobStores(config, sdk);
+  await privado.put('cv/x.pdf', Buffer.from('x'), { contentType: 'application/pdf', access: 'public', token: PUBLICO });
+  await privado.get('cv/x.pdf');
+  await privado.del('cv/x.pdf');
+  const [put, get, del] = calls;
+  assert.equal(put[2].access, 'private');
+  assert.equal(put[2].token, PRIVADO);
+  assert.equal(put[2].addRandomSuffix, false);
+  assert.equal(put[2].allowOverwrite, false);
+  assert.equal(get[2].access, 'private');
+  assert.equal(get[2].token, PRIVADO);
+  assert.equal(get[2].useCache, false);
+  assert.equal(del[2].token, PRIVADO);
+});
+
+test('o store público usa access public, o token público e passa as opções de cache', async () => {
+  const { sdk, calls } = fakeSdk();
+  const { publico } = createBlobStores(config, sdk);
+  const result = await publico.put('publicado/lojas.json', '[]', { contentType: 'application/json; charset=utf-8', allowOverwrite: true, cacheControlMaxAge: 60 });
+  assert.deepEqual(result, { url: 'https://x/publicado/lojas.json', pathname: 'publicado/lojas.json' });
+  const options = calls[0][2];
+  assert.equal(options.access, 'public');
+  assert.equal(options.token, PUBLICO);
+  assert.equal(options.addRandomSuffix, false, 'o snapshot fica sempre no mesmo caminho');
+  assert.equal(options.allowOverwrite, true);
+  assert.equal(options.cacheControlMaxAge, 60);
+  assert.equal(options.contentType, 'application/json; charset=utf-8');
+});
+
+test('get devolve null quando não existe e { stream, contentType, size, url } quando existe', async () => {
+  const { sdk } = fakeSdk();
+  const { publico } = createBlobStores(config, sdk);
+  assert.equal(await publico.get('falta.json'), null);
+  const found = await publico.get('publicado/lojas.json');
+  assert.equal(found.contentType, 'application/json');
+  assert.equal(found.size, 2);
+  assert.equal(await new Response(found.stream).text(), '{}');
+});
+
+test('list percorre todas as páginas com o prefixo pedido', async () => {
+  const { sdk, calls } = fakeSdk();
+  const { privado } = createBlobStores(config, sdk);
+  const all = await privado.list('cv/');
+  assert.deepEqual(all.map(item => item.pathname), ['cv/a.pdf', 'cv/b.pdf']);
+  assert.equal(calls[0][1].prefix, 'cv/');
+  assert.equal(calls[0][1].token, PRIVADO);
+  assert.equal(calls[1][1].cursor, 'c1');
+});

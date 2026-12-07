@@ -4,11 +4,12 @@ Documentação da reescrita do backend (de Python para uma função Node.js 24 n
 
 ## Índice
 
+- [ARQUITETURA.md](ARQUITETURA.md): a função única, as dependências e o fluxo publicar → snapshot → CDN do conteúdo das lojas.
 - [VARIAVEIS.md](VARIAVEIS.md): todas as variáveis de ambiente, por ambiente.
 - [DADOS.md](DADOS.md): inventário dos dados guardados, esquema da base de dados e como aplicar as migrações.
 - [REGISTO.md](REGISTO.md): registo das alterações feitas à mão nas consolas.
 
-Os restantes documentos (arquitetura, dados, operação, segurança) são acrescentados pelas tarefas seguintes.
+Os restantes documentos (operação, segurança) são acrescentados pelas tarefas seguintes.
 
 ## Estrutura do código
 
@@ -17,8 +18,11 @@ Os restantes documentos (arquitetura, dados, operação, segurança) são acresc
 - `server/config.js`: leitura e validação das variáveis; falha fechada com `ConfigError` (só o nome da variável).
 - `server/http.js`: JSON, leitura limitada do corpo, verificação de origem, cookie de sessão.
 - `server/db.js`: `createDb(pool)` (`query`, `transaction`) e `applyMigrations`.
+- `server/blob.js`: `createBlobStores(config)` → `{ privado, publico }` (`put`, `get`, `del`, `list`).
+- `server/content/`: lojas, dados públicos e snapshot (ver ARQUITETURA.md).
+- `conteudo/base/`: dados base das lojas, do folheto, da configuração e do legal (no Git, incluídos na função).
 - `db/migrations/`: esquema SQL versionado; `npm run db:migrate` aplica-o à mão (ver DADOS.md).
-- `vercel.json`: região `fra1`, rewrite de `/api/*`, rewrites do painel (`/painel`, `/painel/`, `/painel/index.html` e os 6 módulos `js/` e `css/` do painel) para a função, cabeçalhos de segurança. O painel vive em `privado/` e só a função o lê e o serve, e apenas com sessão (sem sessão: 303 para o login nas páginas, 401 nos módulos). Como na Vercel os ficheiros estáticos ganham aos rewrites, `public/` nunca pode ter ficheiros nesses caminhos (o teste `tests/server/vercel-json.test.mjs` verifica-o). `outputDirectory` é `public`, por isso `server/`, `privado/` e `db/` nunca são servidos como ficheiros estáticos.
+- `vercel.json`: região `fra1`, rewrite de `/api/*`, rewrites do painel (`/painel`, `/painel/`, `/painel/index.html` e os 6 módulos `js/` e `css/` do painel) e dos dados públicos (`/data/lojas.json`, `/data/folheto.json`, `/data/config.json`, `/data/legal.json`, `/data/folheto-publicado.pdf`) para a função, cabeçalhos de segurança. O painel vive em `privado/` e só a função o lê e o serve, e apenas com sessão (sem sessão: 303 para o login nas páginas, 401 nos módulos). Como na Vercel os ficheiros estáticos ganham aos rewrites, `public/` nunca pode ter ficheiros nesses caminhos (o teste `tests/server/vercel-json.test.mjs` verifica-o). `outputDirectory` é `public`, por isso `server/`, `privado/`, `conteudo/` e `db/` nunca são servidos como ficheiros estáticos.
 
 ## Como verificar um PR
 

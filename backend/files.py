@@ -73,6 +73,27 @@ def resource_root(root, relative):
     return Path(root).resolve().parent / "privado" if relative in PANEL_RESOURCES else root
 
 
+BASE_DATA = {"data/config.json", "data/lojas.json", "data/folheto.json", "data/legal.json"}
+
+
+def data_file(root, relative):
+    """Desde a Tarefa 5 os dados base vivem em `conteudo/base/` (ao lado de `public/`).
+
+    Uma raiz com o seu próprio `data/<nome>` (as raízes temporárias dos testes) continua a usá-lo."""
+    own = Path(root) / relative
+    if relative in BASE_DATA and not own.is_file():
+        return Path(root).resolve().parent / "conteudo" / "base" / Path(relative).name
+    return own
+
+
+def locate_resource(root, relative):
+    """Caminho real de um recurso permitido (painel em `privado/`, dados base em `conteudo/base/`), ou None."""
+    if relative in BASE_DATA:
+        path = data_file(root, relative)
+        return resolve_resource(path.parent, path.name)
+    return resolve_resource(resource_root(root, relative), relative)
+
+
 def resolve_resource(root, relative):
     root = Path(root).resolve()
     candidate = root.joinpath(relative)

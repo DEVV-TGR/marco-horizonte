@@ -6,7 +6,7 @@ const storage = new Map();
 let localWrites = 0;
 globalThis.localStorage = { getItem: key => storage.get(key) ?? null, setItem(key, value) { localWrites++; storage.set(key, value); }, removeItem: key => storage.delete(key) };
 const localContent = await import(`data:text/javascript;base64,${Buffer.from(fs.readFileSync('public/js/content-store.js')).toString('base64')}`);
-const stores = JSON.parse(fs.readFileSync('public/data/lojas.json'));
+const stores = JSON.parse(fs.readFileSync('conteudo/base/lojas.json'));
 const localPDF = { titulo: 'PDF local', inicio: '2026-10-01', fim: '2026-10-31', paginas: 2, nomeFicheiro: 'local.pdf', blob: new Blob(['%PDF-1.7\nretained']) };
 let localFlyerWrites = 0;
 const localFlyer = { readFlyer: async () => localPDF, saveFlyer: async () => { localFlyerWrites++; }, resetFlyer: async () => { localFlyerWrites++; } };

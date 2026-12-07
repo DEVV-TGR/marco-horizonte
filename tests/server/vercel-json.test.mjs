@@ -24,3 +24,16 @@ test('nenhum ficheiro de public/ existe num caminho reescrito para a função', 
   }
   assert.deepEqual(clashes, []);
 });
+
+test('os dados públicos de /data são servidos pela função (snapshot), e não como estáticos', () => {
+  const sources = new Set(vercel.rewrites.filter(rule => rule.destination === '/api/index').map(rule => rule.source));
+  for (const name of ['lojas.json', 'folheto.json', 'config.json', 'legal.json', 'folheto-publicado.pdf']) {
+    assert.ok(sources.has(`/data/${name}`), name);
+    assert.ok(!existsSync(`public/data/${name}`), `public/data/${name} não pode existir`);
+  }
+});
+
+test('a função inclui os dados base de conteudo/', () => {
+  assert.match(vercel.functions['api/index.js'].includeFiles, /conteudo/);
+  for (const name of ['lojas', 'folheto', 'config', 'legal']) assert.ok(existsSync(`conteudo/base/${name}.json`), name);
+});

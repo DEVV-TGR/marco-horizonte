@@ -54,6 +54,13 @@ function vercelHost(env, name) {
   return value === null ? null : origin(`https://${value}`, name, { httpsOnly: true });
 }
 
+// Tokens de leitura e escrita dos Blob stores: a Vercel cria-os sempre com este prefixo.
+function blobToken(env, name) {
+  const value = required(env, name);
+  if (!value.startsWith('vercel_blob_rw_')) throw new ConfigError(name);
+  return value;
+}
+
 function integer(env, name, fallback, { min, max }) {
   const value = optional(env, name);
   if (value === null) return fallback;
@@ -116,7 +123,11 @@ export function loadConfig(env) {
     hashKey: hexKey(env, 'MH_HASH_KEY'),
     newsletterKey: hexKey(env, 'MH_NEWSLETTER_KEY'),
     cronSecret: environment === 'production' ? secret(env, 'CRON_SECRET') : null,
+    blob: {
+      privadoToken: blobToken(env, 'MH_BLOB_PRIVADO_READ_WRITE_TOKEN'),
+      publicoToken: blobToken(env, 'MH_BLOB_PUBLICO_READ_WRITE_TOKEN')
+    },
     mail: mailSettings(env),
-    operator: { name: optional(env, 'MH_OPERATOR_NAME'), address: optional(env, 'MH_OPERATOR_ADDRESS') }
+    operator: { name: optional(env, 'MH_OPERATOR_NAME'), address: optional(env, 'MH_OPERATOR_ADDRESS'), privacyEmail: optional(env, 'MH_PRIVACY_EMAIL') }
   };
 }

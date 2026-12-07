@@ -107,3 +107,21 @@ test('correio: omissões, portas e limites', () => {
 test('modo smtp sem anfitrião, credenciais ou destinos não é erro de configuração', () => {
   assert.doesNotThrow(() => loadConfig({ ...prodEnv, MH_MAIL_MODE: 'smtp' }));
 });
+
+test('tokens do Blob (privado e público) obrigatórios em todos os ambientes, com o prefixo dos tokens da Vercel', () => {
+  for (const env of [prodEnv, previewEnv, devEnv]) {
+    for (const name of ['MH_BLOB_PRIVADO_READ_WRITE_TOKEN', 'MH_BLOB_PUBLICO_READ_WRITE_TOKEN']) {
+      assert.throws(() => loadConfig({ ...env, [name]: undefined }), variable(name));
+      assert.throws(() => loadConfig({ ...env, [name]: 'token-sem-prefixo' }), variable(name));
+    }
+  }
+  const { blob } = loadConfig(prodEnv);
+  assert.equal(blob.privadoToken, 'vercel_blob_rw_privadoteste_x');
+  assert.equal(blob.publicoToken, 'vercel_blob_rw_publicoteste_x');
+});
+
+test('o operador inclui o e-mail de privacidade de MH_PRIVACY_EMAIL', () => {
+  const config = loadConfig({ ...prodEnv, MH_OPERATOR_NAME: 'Empresa', MH_OPERATOR_ADDRESS: 'Rua 1', MH_PRIVACY_EMAIL: 'p@example.test' });
+  assert.deepEqual(config.operator, { name: 'Empresa', address: 'Rua 1', privacyEmail: 'p@example.test' });
+  assert.deepEqual(loadConfig(prodEnv).operator, { name: null, address: null, privacyEmail: null });
+});

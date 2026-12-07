@@ -1,7 +1,8 @@
 // Ponto de entrada da Vercel: liga as dependências ao router. As deps criam-se uma vez por instância.
-import { attachDatabasePool, waitUntil } from '@vercel/functions';
+import { addCacheTag, attachDatabasePool, dangerouslyDeleteByTag, waitUntil } from '@vercel/functions';
 import pg from 'pg';
 import { handle } from '../server/app.js';
+import { createBlobStores } from '../server/blob.js';
 import { loadConfig } from '../server/config.js';
 import { createDb } from '../server/db.js';
 
@@ -20,7 +21,10 @@ function createDeps() {
     // Texto fixo: a mensagem original pode conter o host ou o utilizador.
     pool.on('error', () => console.error('[mh] ligação inativa à base de dados terminada'));
     attachDatabasePool(pool);
-    return { config, db: createDb(pool), now: () => Date.now(), waitUntil };
+    // CDN: etiqueta nas respostas públicas com cache e purga imediata dessa etiqueta quando o painel publica.
+    // O conteúdo é pequeno e as visitas poucas, por isso apagar (em vez de marcar como antigo) não sobrecarrega a função.
+    const cdn = { addTag: tag => addCacheTag(tag), purgeTag: tag => dangerouslyDeleteByTag(tag) };
+    return { config, db: createDb(pool), blob: createBlobStores(config), cdn, now: () => Date.now(), waitUntil };
   } catch (error) {
     // Regista só o nome da variável, nunca o valor.
     console.error(`[mh] configuração inválida: ${error.variable ?? 'desconhecida'}`);

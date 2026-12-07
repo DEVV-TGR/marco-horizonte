@@ -23,7 +23,7 @@ class SharedContentTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.root = Path(self.temporary.name) / "site"
         self.root.mkdir()
-        shutil.copytree(SOURCE_ROOT / "public" / "data", self.root / "data")
+        shutil.copytree(SOURCE_ROOT / "conteudo" / "base", self.root / "data")
         (self.root / "index.html").write_text("<html><head></head><body>Public site</body></html>")
         (self.root / "mobile-preview.html").write_text('<iframe src="/site/"></iframe>')
         self.data = Path(self.temporary.name) / "private-state"

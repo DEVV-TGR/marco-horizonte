@@ -5,8 +5,8 @@ import vm from 'node:vm';
 const utilities=await import('data:text/javascript;base64,'+Buffer.from(fs.readFileSync('public/js/utils.js','utf8')).toString('base64'));
 const nearestSource=fs.readFileSync('public/js/nearest.js','utf8').replace(/^import .*\n/m,'');
 const {distanceKm}=await import('data:text/javascript;base64,'+Buffer.from(nearestSource).toString('base64'));
-const stores=JSON.parse(fs.readFileSync('public/data/lojas.json'));
-const config=JSON.parse(fs.readFileSync('public/data/config.json'));
+const stores=JSON.parse(fs.readFileSync('conteudo/base/lojas.json'));
+const config=JSON.parse(fs.readFileSync('conteudo/base/config.json'));
 const elements=new Map();
 function fixture(){
  const listeners=new Map(),classes=new Set();
@@ -238,7 +238,7 @@ assert.equal(vm.runInContext(`navigationHref('?pagina=lojas')`,context),'./#loja
 assert.equal(vm.runInContext(`navigationHref('?pagina=encontrar')`,context),'./#lojas');
 assert.deepEqual([...vm.runInContext('orderedNavigation().map(item=>navigationHref(item.href))',context)],['./#sobre','./#folheto','./#lojas','./#contactos','/trabalhe-connosco/']);
 
-context.archive = JSON.parse(fs.readFileSync('public/data/folheto.json')).demo;
+context.archive = JSON.parse(fs.readFileSync('conteudo/base/folheto.json')).demo;
 context.leafletActive = value => utilities.leafletActive(value, new Date('2026-12-02T12:00:00Z'));
 const archive = vm.runInContext('flyer={demo:archive}; currentFlyer()',context);
 assert.equal(archive.exemplo,true);

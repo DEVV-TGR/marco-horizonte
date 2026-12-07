@@ -21,7 +21,7 @@ from urllib.parse import quote, urlsplit
 from backend.communications import Communications, CommunicationError
 from backend.auth import AuthConfig, AuthState, COOKIE_NAME, SESSION_TTL, config_from_environment, safe_panel_redirect, password_record
 from backend.content import CONTENT_BODY_LIMIT, STORE_BODY_LIMIT, ContentError, ContentRepository, read_json
-from backend.files import PANEL_RESOURCES, allowed_resource, request_path, resolve_resource, resource_name, resource_root
+from backend.files import BASE_DATA, PANEL_RESOURCES, allowed_resource, data_file, locate_resource, request_path, resource_name
 
 BODY_LIMIT = 4096
 
@@ -152,7 +152,7 @@ class SiteHandler(SimpleHTTPRequestHandler):
         if not path:
             return False
         relative = resource_name(path)
-        return allowed_resource(relative, include_auth=True) and resolve_resource(resource_root(self.server.site_root, relative), relative) is not None
+        return allowed_resource(relative, include_auth=True) and locate_resource(self.server.site_root, relative) is not None
 
     def send_error(self, code, message=None, explain=None):
         if code == 404:
@@ -165,8 +165,10 @@ class SiteHandler(SimpleHTTPRequestHandler):
     def translate_path(self, path):
         request = request_path(path)
         relative = resource_name(request) if request else None
-        if relative in PANEL_RESOURCES:
-            return str(resource_root(self.server.site_root, relative) / relative)
+        if relative in PANEL_RESOURCES or relative in BASE_DATA:
+            located = locate_resource(self.server.site_root, relative)
+            if located:
+                return str(located)
         return super().translate_path(path)
 
     def list_directory(self, path):
@@ -176,7 +178,7 @@ class SiteHandler(SimpleHTTPRequestHandler):
     def _public_content(self, path):
         relative = resource_name(path)
         if relative == "data/legal.json":
-            legal = read_json(self.server.site_root / relative)
+            legal = read_json(data_file(self.server.site_root, relative))
             env = self.server.communications.env
             operator = {**legal.get("operator", {})}
             for field, variable in {"legalName": "MH_OPERATOR_NAME", "registeredAddress": "MH_OPERATOR_ADDRESS", "privacyEmail": "MH_PRIVACY_EMAIL"}.items():
@@ -185,10 +187,10 @@ class SiteHandler(SimpleHTTPRequestHandler):
             self._json(200, {**legal, "operator": operator})
             return True
         if relative == "data/config.json":
-            if resolve_resource(self.server.site_root, relative) is None:
+            if locate_resource(self.server.site_root, relative) is None:
                 self.send_error(404, "Not found")
                 return True
-            config = read_json(self.server.site_root / relative)
+            config = read_json(data_file(self.server.site_root, relative))
             self._json(200, {**config, "contentMode": self.server.content_mode})
             return True
         repository = self.server.content
