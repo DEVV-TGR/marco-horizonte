@@ -1,0 +1,39 @@
+# Variáveis de ambiente
+
+Só nomes: os valores nunca são escritos no repositório. As marcadas com † são criadas como **Sensitive** na Vercel. A função valida tudo no arranque; se algo falta ou é inválido, a API responde 503 «Serviço em configuração. Tente mais tarde.» e o registo mostra apenas o nome da variável.
+
+## Por ambiente
+
+| Variável | Production | Preview | Development (local) |
+|---|---|---|---|
+| `MH_ENV` | `production` | `preview` | `development` |
+| `MH_SITE_URL` | `https://marcohorizonte.pt` | não definir (usa `https://$VERCEL_BRANCH_URL`) | `http://localhost:3000` |
+| `DATABASE_URL` / `DATABASE_URL_UNPOOLED` † | ramo `main` (integração Neon) | ramo `preview` (manual) | ramo `dev` (manual) |
+| `MH_BLOB_PRIVADO_READ_WRITE_TOKEN` † | `mh-privado-producao` | `mh-privado-testes` | `mh-privado-testes` |
+| `MH_BLOB_PUBLICO_READ_WRITE_TOKEN` † | `mh-publico-producao` | `mh-publico-testes` | `mh-publico-testes` |
+| `MH_HASH_KEY` † | 64 hex, exclusivo | 64 hex, exclusivo | 64 hex |
+| `MH_NEWSLETTER_KEY` † | 64 hex, exclusivo, **nunca rodar** | 64 hex, exclusivo | 64 hex |
+| `CRON_SECRET` † | pelo menos 32 caracteres aleatórios | não definir | não definir |
+| `MH_MAIL_MODE` | `smtp` | `local` (`smtp` só no teste da Tarefa 13) | `local` |
+| `MH_SMTP_HOST` / `MH_SMTP_PORT` / `MH_SMTP_SECURITY` | `servidor.equiregis.eu` / `465` / `ssl` | iguais, quando em teste | não definir |
+| `MH_SMTP_USER` / `MH_SMTP_PASSWORD` † | caixa de suporte (a palavra-passe escreve-se diretamente na Vercel) | iguais, quando em teste | não definir |
+| `MH_MAIL_FROM` | `Marco Horizonte <suporte@marcohorizonte.pt>` | igual | não definir |
+| `MH_SMTP_HOURLY_LIMIT` | o limite indicado pela Equiregis (omissão `100`) | igual | não definir |
+| `MH_MESSAGES_EMAIL` / `MH_CAREERS_EMAIL` / `MH_TEST_EMAIL` | a pedir ao cliente | endereços internos da DevPlus | não definir |
+| `MH_OPERATOR_NAME` / `MH_OPERATOR_ADDRESS` / `MH_PRIVACY_EMAIL` | a pedir ao cliente | valores de teste | valores de teste |
+| `MH_LEGAL_READY` | `0` até à aprovação legal | `1` | `1` |
+
+## Regras de validação (`server/config.js`)
+
+- `MH_ENV` é obrigatória e tem de ser `production`, `preview` ou `development`.
+- `MH_HASH_KEY` e `MH_NEWSLETTER_KEY` são obrigatórias em **todos** os ambientes, com exatamente 64 caracteres hexadecimais. Não existem valores de demonstração.
+- `CRON_SECRET` só é obrigatória em produção.
+- Produção: `MH_SITE_URL` é obrigatória e tem de ser uma origem `https://…`; é a única origem aceite em pedidos.
+- Preview: `MH_SITE_URL` é opcional; sem ela usa-se `https://$VERCEL_BRANCH_URL`. As origens aceites são `MH_SITE_URL` (se existir), `https://$VERCEL_BRANCH_URL` e `https://$VERCEL_URL`.
+- Development: `MH_SITE_URL` por omissão `http://localhost:3000`.
+- `MH_LEGAL_READY=1` abre a parte legal dos formulários; qualquer outro valor mantém-na fechada.
+- Correio: `MH_MAIL_MODE` é `local` (omissão) ou `smtp`; `MH_SMTP_SECURITY` é `ssl` (omissão) ou `starttls`; `MH_SMTP_PORT` omite-se para 465 (`ssl`) ou 587 (`starttls`); `MH_SMTP_HOURLY_LIMIT` é um inteiro positivo (omissão 100). Anfitrião, utilizador, palavra-passe e destinos em falta não são erro de configuração: as tarefas de correio decidem se o envio está disponível.
+
+## Variáveis do servidor Python que deixam de existir
+
+`MH_SECURE_COOKIE`, `MH_ACCOUNTS_FILE`, `MH_CONTENT_MODE`, `MH_DATA_DIR`, `MH_ADMIN_USERNAME`, `MH_ADMIN_PASSWORD`, `PORT`. O `scripts/dev.mjs` continua a lançar o servidor Python até à Tarefa 12.
