@@ -16,16 +16,25 @@ function poolLike(pglite) {
     }
     return pglite.query(text, params);
   };
+  async function connect() {
+    const previous = tail;
+    let release;
+    tail = new Promise(resolve => { release = resolve; });
+    await previous;
+    let released = false;
+    return { query: run, release: () => { if (!released) { released = true; release(); } } };
+  }
   return {
-    query: run,
-    async connect() {
-      const previous = tail;
-      let release;
-      tail = new Promise(resolve => { release = resolve; });
-      await previous;
-      let released = false;
-      return { query: run, release: () => { if (!released) { released = true; release(); } } };
-    }
+    // Como num pool real, uma query avulsa usa a sua própria ligação: espera a vez e nunca corre dentro de uma transação alheia.
+    async query(text, params) {
+      const client = await connect();
+      try {
+        return await run(text, params);
+      } finally {
+        client.release();
+      }
+    },
+    connect
   };
 }
 

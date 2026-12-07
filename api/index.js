@@ -11,7 +11,12 @@ function createDeps() {
   try {
     const config = loadConfig(process.env);
     // O pool é preguiçoso: só liga à base de dados no primeiro pedido que a use (/api/saude nunca a usa).
-    const pool = new pg.Pool({ connectionString: config.databaseUrl });
+    // Serverless: poucas ligações por instância (cada instância é uma de muitas) e libertadas depressa,
+    // para não esgotar o limite do Neon nem manter a base acordada sem necessidade.
+    const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 3, idleTimeoutMillis: 10_000 });
+    // Uma ligação inativa cortada (rotina no Neon) emite 'error'; sem handler derrubaria a instância.
+    // Texto fixo: a mensagem original pode conter o host ou o utilizador.
+    pool.on('error', () => console.error('[mh] ligação inativa à base de dados terminada'));
     attachDatabasePool(pool);
     return { config, db: createDb(pool), now: () => Date.now(), waitUntil };
   } catch (error) {

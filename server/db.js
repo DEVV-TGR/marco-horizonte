@@ -17,6 +17,7 @@ function bound(runner, transaction) {
 export function createDb(pool) {
   const db = bound(pool, async fn => {
     const client = await pool.connect();
+    let broken;
     try {
       await client.query('BEGIN');
       // Dentro da transação não há BEGIN aninhado: corre-se fn(tx) diretamente.
@@ -25,13 +26,13 @@ export function createDb(pool) {
       try {
         result = await fn(tx);
       } catch (error) {
-        await client.query('ROLLBACK').catch(() => {});
+        await client.query('ROLLBACK').catch(rollbackError => { broken = rollbackError; });
         throw error;
       }
-      await client.query('COMMIT');
+      await client.query('COMMIT').catch(commitError => { broken = commitError; throw commitError; });
       return result;
     } finally {
-      client.release();
+      client.release(broken);
     }
   });
   return db;

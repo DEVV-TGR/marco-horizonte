@@ -79,3 +79,25 @@ test('db-migrate: mostra só host e base e confirma pelo host', async () => {
   assert.equal(confirmed(' ep-exemplo.eu-central-1.aws.neon.tech \n', target.host), true);
   assert.equal(confirmed('outro-host', target.host), false);
 });
+
+test('query avulsa espera por uma transação aberta e não vê a linha por confirmar', async () => {
+  const db = await createTestDb();
+  let inserted;
+  const open = new Promise(resolve => { inserted = resolve; });
+  let finish;
+  const hold = new Promise(resolve => { finish = resolve; });
+  const transaction = db.transaction(async tx => {
+    await tx.query("INSERT INTO store_overrides (id, value) VALUES ('a', '{}')");
+    inserted();
+    await hold;
+    throw new Error('rollback');
+  });
+  await open;
+  let settled = false;
+  const count = db.query('SELECT count(*)::int AS n FROM store_overrides').then(result => { settled = true; return result; });
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal(settled, false, 'a query avulsa não pode correr durante a transação');
+  finish();
+  await assert.rejects(transaction, /rollback/);
+  assert.equal((await count).rows[0].n, 0);
+});
