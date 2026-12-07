@@ -12,6 +12,13 @@ const LOGIN_BUCKET = 'login';
 const LOGIN_MAX = 5;
 const LOGIN_WINDOW_SECONDS = 60;
 const BODY_LIMIT = 4096;
+export const PASSWORD_MAX_LENGTH = 512;
+
+/** Caracteres como o len() do Python (pontos de código), não unidades UTF-16: um emoji conta 1. */
+export function characterCount(value) {
+  return [...value].length;
+}
+
 const BAD_CREDENTIALS = 'O utilizador ou a palavra-passe não estão corretos.';
 const NEEDS_LOGIN = 'É necessário iniciar sessão.';
 
@@ -116,8 +123,8 @@ async function login(request, { config, db, now }) {
   const retryAfter = await hit(db, LOGIN_BUCKET, key, { max: LOGIN_MAX, windowSeconds: LOGIN_WINDOW_SECONDS, now: now() });
   if (retryAfter) return json(429, { error: 'Demasiadas tentativas. Aguarde um minuto e tente novamente.' }, { retryAfter });
   const { email, password } = payload;
-  const valid = typeof email === 'string' && typeof password === 'string' && email.length <= 254 && password.length <= 512
-    && email.isWellFormed() && password.isWellFormed();
+  const valid = typeof email === 'string' && typeof password === 'string' && email.isWellFormed() && password.isWellFormed()
+    && characterCount(email) <= 254 && characterCount(password) <= PASSWORD_MAX_LENGTH;
   let account = null;
   const normalized = valid ? email.trim().toLowerCase() : '';
   if (valid) {
@@ -127,12 +134,17 @@ async function login(request, { config, db, now }) {
   // Conta inexistente ou inativa, e campos inválidos: custo igual, resposta igual.
   const ok = await verifyPassword(account?.password_hash ?? null, valid ? password : '');
   if (!valid || !ok) return json(401, { error: BAD_CREDENTIALS });
-  const token = await createSession(db, normalized, now(), account.password_hash);
-  // null: conta desativada ou palavra-passe alterada entre a verificação e a sessão. Erros reais propagam-se.
+  // Numa só transação, depois do PBKDF2: criar a sessão nova, apagar a anterior deste navegador (rotação)
+  // e recomeçar o contador deste IP. Se alguma falhar, nada muda e o erro propaga-se (500).
+  const token = await db.transaction(async tx => {
+    const created = await createSession(tx, normalized, now(), account.password_hash);
+    if (created === null) return null;
+    await endSession(tx, sessionToken(request));
+    await clear(tx, LOGIN_BUCKET, key);
+    return created;
+  });
+  // null: conta desativada ou palavra-passe alterada entre a verificação e a sessão.
   if (token === null) return json(401, { error: BAD_CREDENTIALS });
-  // Rotação: a sessão anterior deste navegador deixa de valer; o contador deste IP recomeça.
-  await endSession(db, sessionToken(request));
-  await clear(db, LOGIN_BUCKET, key);
   return json(200, { authenticated: true, redirect: safePanelRedirect(payload.next) }, { cookie: sessionCookie(token, config) });
 }
 

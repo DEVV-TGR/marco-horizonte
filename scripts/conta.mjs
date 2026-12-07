@@ -1,7 +1,7 @@
 // Gestão de contas do painel: imprime o SQL para colar na consola do Neon. Nunca liga a uma base de dados.
 // Uso: node scripts/conta.mjs adicionar <email>   |   node scripts/conta.mjs desativar <email>
 import { passwordRecord } from '../server/auth.js';
-import { MIN_PASSWORD_LENGTH, addAccountSql, deactivateAccountSql, normalizeEmail } from './conta-sql.mjs';
+import { addAccountSql, deactivateAccountSql, normalizeEmail, validateNewPassword } from './conta-sql.mjs';
 
 /** Lê uma linha do terminal sem eco (modo raw). */
 function readHidden(prompt) {
@@ -42,7 +42,7 @@ async function main([command, emailArgument]) {
     return;
   }
   const password = await readHidden('Palavra-passe: ');
-  if (password.length < MIN_PASSWORD_LENGTH) throw new Error(`A palavra-passe deve ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`);
+  validateNewPassword(password);
   if (password !== await readHidden('Repita a palavra-passe: ')) throw new Error('As palavras-passe não coincidem.');
   console.log(addAccountSql(email, await passwordRecord(password)));
 }

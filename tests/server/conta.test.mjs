@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addAccountSql, deactivateAccountSql, normalizeEmail, sqlString } from '../../scripts/conta-sql.mjs';
+import { addAccountSql, deactivateAccountSql, normalizeEmail, sqlString, validateNewPassword } from '../../scripts/conta-sql.mjs';
 
 const HASH = 'pbkdf2_sha256$600000$aa$bb';
 
@@ -25,4 +25,15 @@ test('adicionar imprime o INSERT … ON CONFLICT exato', () => {
 
 test('desativar imprime o UPDATE exato', () => {
   assert.equal(deactivateAccountSql('ANA@mh.pt'), "UPDATE accounts SET active = false, updated_at = now() WHERE email = 'ana@mh.pt';");
+});
+
+test('validateNewPassword: 12 a 512 caracteres contados como no Python (pontos de código)', () => {
+  assert.throws(() => validateNewPassword('a'.repeat(11)), /entre 12 e 512/);
+  assert.doesNotThrow(() => validateNewPassword('a'.repeat(12)));
+  assert.doesNotThrow(() => validateNewPassword('a'.repeat(512)));
+  assert.throws(() => validateNewPassword('a'.repeat(513)), /entre 12 e 512/);
+  // 300 emojis: 600 unidades UTF-16, mas 300 caracteres para o Python. Aceite.
+  assert.doesNotThrow(() => validateNewPassword('😀'.repeat(300)));
+  assert.throws(() => validateNewPassword('😀'.repeat(513)), /entre 12 e 512/);
+  assert.throws(() => validateNewPassword(`${'a'.repeat(12)}\uD800`), /inválida/);
 });
