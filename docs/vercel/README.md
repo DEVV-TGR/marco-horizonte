@@ -18,7 +18,7 @@ Os restantes documentos (arquitetura, dados, operação, segurança) são acresc
 - `server/http.js`: JSON, leitura limitada do corpo, verificação de origem, cookie de sessão.
 - `server/db.js`: `createDb(pool)` (`query`, `transaction`) e `applyMigrations`.
 - `db/migrations/`: esquema SQL versionado; `npm run db:migrate` aplica-o à mão (ver DADOS.md).
-- `vercel.json`: região `fra1`, rewrite de `/api/*`, cabeçalhos de segurança. `outputDirectory` é `public`, por isso `server/`, `privado/` e `db/` nunca são servidos como ficheiros estáticos.
+- `vercel.json`: região `fra1`, rewrite de `/api/*`, rewrites do painel (`/painel`, `/painel/`, `/painel/index.html` e os 6 módulos `js/` e `css/` do painel) para a função, cabeçalhos de segurança. O painel vive em `privado/` e só a função o lê e o serve, e apenas com sessão (sem sessão: 303 para o login nas páginas, 401 nos módulos). Como na Vercel os ficheiros estáticos ganham aos rewrites, `public/` nunca pode ter ficheiros nesses caminhos (o teste `tests/server/vercel-json.test.mjs` verifica-o). `outputDirectory` é `public`, por isso `server/`, `privado/` e `db/` nunca são servidos como ficheiros estáticos.
 
 ## Como verificar um PR
 
