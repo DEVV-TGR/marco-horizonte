@@ -2,8 +2,10 @@
   "outputDirectory": "public",
   "redirects": [
     { "source": "/painel", "destination": "/", "permanent": false },
-    { "source": "/painel/:path*", "destination": "/", "permanent": false },
+    { "source": "/painel/", "destination": "/", "permanent": false },
+    { "source": "/painel/(.*)", "destination": "/", "permanent": false },
     { "source": "/login", "destination": "/", "permanent": false },
-    { "source": "/login/:path*", "destination": "/", "permanent": false }
+    { "source": "/login/", "destination": "/", "permanent": false },
+    { "source": "/login/(.*)", "destination": "/", "permanent": false }
   ]
 }
