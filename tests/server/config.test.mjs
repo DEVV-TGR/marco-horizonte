@@ -55,6 +55,14 @@ test('produção exige CRON_SECRET e MH_SITE_URL https; fora dela o segredo é n
   assert.equal(loadConfig(previewEnv).cronSecret, null);
 });
 
+test('produção exige CRON_SECRET com pelo menos 32 caracteres (A6)', () => {
+  assert.throws(() => loadConfig({ ...prodEnv, CRON_SECRET: 'x' }), variable('CRON_SECRET'));
+  assert.throws(() => loadConfig({ ...prodEnv, CRON_SECRET: 'c'.repeat(31) }), variable('CRON_SECRET'));
+  assert.throws(() => loadConfig({ ...prodEnv, CRON_SECRET: ` ${'c'.repeat(30)} ` }), variable('CRON_SECRET'));
+  assert.equal(loadConfig({ ...prodEnv, CRON_SECRET: 'c'.repeat(32) }).cronSecret, 'c'.repeat(32));
+  assert.equal(loadConfig({ ...prodEnv, CRON_SECRET: 'f'.repeat(64) }).cronSecret, 'f'.repeat(64));
+});
+
 test('preview aceita a origem de VERCEL_BRANCH_URL e VERCEL_URL', () => {
   const c = loadConfig({ ...previewEnv, VERCEL_BRANCH_URL: 'mh-git-x.vercel.app', VERCEL_URL: 'mh-abc.vercel.app' });
   assert.deepEqual(c.allowedOrigins, ['https://mh-git-x.vercel.app', 'https://mh-abc.vercel.app']);
