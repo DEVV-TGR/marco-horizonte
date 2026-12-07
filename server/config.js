@@ -22,6 +22,15 @@ function required(env, name) {
   return value;
 }
 
+// A6: segredos partilhados (CRON_SECRET) têm pelo menos 32 caracteres; um valor curto falha fechado.
+const MIN_SECRET_LENGTH = 32;
+
+function secret(env, name) {
+  const value = required(env, name);
+  if (value.length < MIN_SECRET_LENGTH) throw new ConfigError(name);
+  return value;
+}
+
 function hexKey(env, name) {
   const value = required(env, name);
   if (!/^[0-9a-fA-F]{64}$/.test(value)) throw new ConfigError(name);
@@ -105,7 +114,7 @@ export function loadConfig(env) {
     legalReady: env.MH_LEGAL_READY === '1',
     hashKey: hexKey(env, 'MH_HASH_KEY'),
     newsletterKey: hexKey(env, 'MH_NEWSLETTER_KEY'),
-    cronSecret: environment === 'production' ? required(env, 'CRON_SECRET') : null,
+    cronSecret: environment === 'production' ? secret(env, 'CRON_SECRET') : null,
     mail: mailSettings(env),
     operator: { name: optional(env, 'MH_OPERATOR_NAME'), address: optional(env, 'MH_OPERATOR_ADDRESS') }
   };

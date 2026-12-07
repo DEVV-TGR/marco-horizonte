@@ -27,7 +27,7 @@ Só nomes: os valores nunca são escritos no repositório. As marcadas com † s
 
 - `MH_ENV` é obrigatória e tem de ser `production`, `preview` ou `development`.
 - `MH_HASH_KEY` e `MH_NEWSLETTER_KEY` são obrigatórias em **todos** os ambientes, com exatamente 64 caracteres hexadecimais. Não existem valores de demonstração.
-- `CRON_SECRET` só é obrigatória em produção.
+- `CRON_SECRET` só é obrigatória em produção, com pelo menos 32 caracteres; um valor mais curto dá 503 (falha fechada).
 - Produção: `MH_SITE_URL` é obrigatória e tem de ser uma origem `https://…`; é a única origem aceite em pedidos.
 - Preview: `MH_SITE_URL` é opcional; sem ela usa-se `https://$VERCEL_BRANCH_URL`. As origens aceites são `MH_SITE_URL` (se existir), `https://$VERCEL_BRANCH_URL` e `https://$VERCEL_URL`.
 - Development: `MH_SITE_URL` por omissão `http://localhost:3000`.
