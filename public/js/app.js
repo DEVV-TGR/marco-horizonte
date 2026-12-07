@@ -222,6 +222,7 @@ function formatDate(d) {
 function chapterLabel(number, label) {
   return `<div class="chapter-label"><span class="chapter-number">${number}</span><span>${e(label)}</span><i aria-hidden="true"></i></div>`;
 }
+const decorativeAsterisk = `<svg aria-hidden="true" focusable="false" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" style="vertical-align:middle"><path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19"/></svg>`;
 function infoTicker() {
   const labels = (t.faixa || []).map((label) =>
     String(label)
@@ -235,7 +236,7 @@ function infoTicker() {
     labels
       .map(
         (label) =>
-          `<span${copy ? ' aria-hidden="true"' : ""}>${e(label)}</span><i aria-hidden="true">✳</i>`,
+          `<span${copy ? ' aria-hidden="true"' : ""}>${e(label)}</span><i aria-hidden="true">${decorativeAsterisk}</i>`,
       )
       .join(""),
   ).join("");
@@ -324,7 +325,7 @@ function home() {
       <h3 id="careers-title">Envie uma candidatura<br>espontânea.</h3>
       <p>Gostamos de pessoas que gostam de pessoas. Envie o seu currículo e diga-nos em que lojas gostaria de trabalhar.</p>
       <div class="community-card-bottom"><a class="btn" href="/trabalhe-connosco/">Trabalhe connosco${icon("arrow")}</a><span>Nove lojas. Várias formas de fazer parte.</span></div>
-      <span class="community-spark" aria-hidden="true">✳</span>
+      <span class="community-spark" aria-hidden="true">${decorativeAsterisk}</span>
      </article>
     </div>
    </div>

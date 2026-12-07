@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "informationVersion": "2026-11-02",
-  "reviewedAt": "2026-11-02",
+  "informationVersion": "2026-12-02",
+  "reviewedAt": "2026-12-02",
   "status": "draft",
   "productionApproved": false,
   "operator": {
@@ -31,11 +31,21 @@
     "contractReviewed": false
   },
   "consumer": {
-    "complaintsPortal": "https://www.livroreclamacoes.pt/INICIO/",
+    "complaintsPortal": "https://www.livroreclamacoes.pt/Inicio/",
     "operatorRegistrationConfirmed": false,
     "operatorComplaintsURL": null,
-    "ralEntities": null,
-    "ralCompetenceConfirmed": false
+    "ralEntities": [
+      {
+        "name": "TRIAVE — Centro de Arbitragem de Conflitos de Consumo do Ave, Tâmega e Sousa",
+        "url": "https://www.triave.pt/",
+        "municipalities": [
+          "Lousada",
+          "Marco de Canaveses",
+          "Penafiel"
+        ]
+      }
+    ],
+    "ralCompetenceConfirmed": true
   },
   "productionRetention": {
     "accounts": null,
@@ -52,18 +62,14 @@
     "assetRightsConfirmed": false
   },
   "pendingFields": [
-    "Entidade jurídica responsável pelo site e por cada loja; eventual responsabilidade conjunta",
-    "Denominação social, NIF/NIPC, sede, registo comercial e contacto direto",
-    "Canal de exercício de direitos e eventual contacto do encarregado de proteção de dados",
-    "Alojamento, países de tratamento, subcontratantes, contratos e transferências",
-    "Papel efetivo e acesso da DevPlus, entidade jurídica e contrato aplicável",
-    "Registo das entidades no Livro de Reclamações Eletrónico e ligações confirmadas",
-    "Entidades RAL competentes, disponibilidade e vinculação, com respetivos sítios",
-    "Contas individuais autorizadas, revogação, retenção de logs e cópias de segurança",
-    "Avaliação de interesse legítimo, procedimentos de direitos e incidentes",
-    "Termos dos serviços de mapas e pesquisa; direitos das imagens, marca, folhetos e fontes",
-    "Revisão e aprovação dos formulários, bases de licitude e prazos propostos de conservação",
-    "Fornecedor SMTP, remetente verificado, contrato e eliminação das cópias recebidas por e-mail"
+    "Denominação social, NIPC, sede e registo comercial do operador do site e das lojas",
+    "E-mail público e contacto de privacidade que recebam mensagens e pedidos de direitos",
+    "Identidade e função de cada entidade que recebe dados e eventual encarregado de proteção de dados",
+    "Alojamento, envio SMTP, caixas de correio, manutenção e backups, incluindo contratos e países de tratamento",
+    "Garantias das transferências e condições de utilização de mapas e pesquisa de moradas",
+    "Aprovação das bases jurídicas, prazos de conservação e regras de acesso a pedidos e currículos",
+    "Registo atualizado das entidades no Livro de Reclamações Eletrónico e confirmação da informação RAL por operador",
+    "Direitos de utilização das fotografias e dos folhetos e validação no domínio definitivo"
   ],
   "communications": {
     "messagesRetentionDays": 180,
@@ -71,7 +77,12 @@
     "newsletterPendingHours": 48,
     "newsletterWithdrawnDays": 90,
     "mailHistoryDays": 7,
-    "testMessagesEmail": "mrpuple4@gmail.com",
-    "testCareersEmail": "mrpuple4@gmail.com"
-  }
+    "newsletterConfirmationHours": 24
+  },
+  "email": {
+    "provider": null,
+    "inboxRetention": null,
+    "contractReviewed": false
+  },
+  "transfersNotice": null
 }

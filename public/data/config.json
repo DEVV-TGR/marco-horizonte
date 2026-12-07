@@ -146,7 +146,6 @@
       "horario": "Horário",
       "telefone": "Telefone",
       "email": "E-mail",
-      "galeria": "A nossa loja",
       "dias": [
         "Domingo",
         "Segunda-feira",
@@ -271,7 +270,7 @@
   },
   "galeriaHorizonte": {
     "tipo": "galeria de fotografias",
-    "titulo": "O nosso horizonte em imagens",
+    "titulo": "Marco Horizonte em imagens",
     "anterior": "Fotografia anterior",
     "seguinte": "Fotografia seguinte",
     "pausar": "Pausar",
@@ -279,34 +278,85 @@
     "intervalo": 6000,
     "fotos": [
       {
-        "src": "assets/fruta-retocada-v3-1024.jpg",
-        "alt": "Tratamento ilustrativo de banca de fruta e legumes numa loja Marco Horizonte",
-        "legenda": "Cor e frescura à sua espera.",
-        "recorte": false,
-        "srcset": "assets/fruta-retocada-v3-640.jpg 640w, assets/fruta-retocada-v3-1024.jpg 1024w, assets/fruta-retocada-v3.jpg 1589w",
-        "sizes": "(min-width:1440px) 1290px, 90vw",
-        "width": 1589,
-        "height": 990
+        "src": "assets/galeria/equipa-marco-horizonte.webp",
+        "srcset": "assets/galeria/equipa-marco-horizonte-480.webp 480w, assets/galeria/equipa-marco-horizonte.webp 1440w",
+        "width": 1440,
+        "height": 1241,
+        "titulo": "A nossa equipa",
+        "alt": "Duas colaboradoras da Marco Horizonte junto à banca de fruta",
+        "legenda": "Colaboradoras junto à banca de fruta."
       },
       {
-        "src": "assets/interior-retocada-v3-1024.jpg",
-        "alt": "Tratamento ilustrativo de corredor de uma loja Marco Horizonte",
-        "legenda": "Perto de si, todos os dias.",
-        "recorte": false,
-        "srcset": "assets/interior-retocada-v3-640.jpg 640w, assets/interior-retocada-v3-1024.jpg 1024w, assets/interior-retocada-v3.jpg 1495w",
-        "sizes": "(min-width:1440px) 1290px, 90vw",
-        "width": 1495,
-        "height": 1052
+        "src": "assets/galeria/fruta-fresca.webp",
+        "srcset": "assets/galeria/fruta-fresca-480.webp 480w, assets/galeria/fruta-fresca.webp 890w",
+        "width": 890,
+        "height": 824,
+        "titulo": "Fruta fresca",
+        "alt": "Maçãs, peras e outras frutas expostas nas bancas do supermercado",
+        "legenda": "Fruta fresca nas bancas da loja."
       },
       {
-        "src": "assets/garrafeira-retocada-v3-1024.jpg",
-        "alt": "Tratamento ilustrativo de exposição de bebidas numa loja Marco Horizonte",
-        "legenda": "Escolhas para partilhar à mesa.",
-        "recorte": false,
-        "srcset": "assets/garrafeira-retocada-v3-640.jpg 640w, assets/garrafeira-retocada-v3-1024.jpg 1024w, assets/garrafeira-retocada-v3.jpg 1491w",
-        "sizes": "(min-width:1440px) 1290px, 90vw",
-        "width": 1491,
-        "height": 1055
+        "src": "assets/galeria/pastelaria-alpendurada.webp",
+        "srcset": "assets/galeria/pastelaria-alpendurada-480.webp 480w, assets/galeria/pastelaria-alpendurada.webp 1440w",
+        "width": 1440,
+        "height": 1254,
+        "titulo": "Pastelaria",
+        "alt": "Um croissant a ser servido num prato por uma colaboradora",
+        "legenda": "Pastelaria na loja de Alpendurada."
+      },
+      {
+        "src": "assets/galeria/garrafeira.webp",
+        "srcset": "assets/galeria/garrafeira-480.webp 480w, assets/galeria/garrafeira.webp 816w",
+        "width": 816,
+        "height": 628,
+        "titulo": "Garrafeira",
+        "alt": "Exposição de vinhos e bebidas na garrafeira da loja",
+        "legenda": "Vinhos e bebidas na garrafeira."
+      },
+      {
+        "src": "assets/galeria/padaria.webp",
+        "srcset": "assets/galeria/padaria-480.webp 480w, assets/galeria/padaria.webp 898w",
+        "width": 898,
+        "height": 821,
+        "titulo": "Padaria",
+        "alt": "Broas e pães rústicos na secção de padaria",
+        "legenda": "Broas e pães da nossa padaria."
+      },
+      {
+        "src": "assets/galeria/legumes.webp",
+        "srcset": "assets/galeria/legumes-480.webp 480w, assets/galeria/legumes.webp 894w",
+        "width": 894,
+        "height": 825,
+        "titulo": "Legumes frescos",
+        "alt": "Caixas de cenouras, tomates, couves e cebolas",
+        "legenda": "Legumes expostos nas bancas de frescos."
+      },
+      {
+        "src": "assets/galeria/equipa-frutaria.webp",
+        "srcset": "assets/galeria/equipa-frutaria-480.webp 480w, assets/galeria/equipa-frutaria.webp 884w",
+        "width": 884,
+        "height": 814,
+        "titulo": "Na frutaria",
+        "alt": "Colaboradora da Marco Horizonte a arrumar fruta numa banca",
+        "legenda": "A nossa equipa a preparar a frutaria."
+      },
+      {
+        "src": "assets/galeria/balcao-charcutaria.webp",
+        "srcset": "assets/galeria/balcao-charcutaria-480.webp 480w, assets/galeria/balcao-charcutaria.webp 894w",
+        "width": 894,
+        "height": 815,
+        "titulo": "Charcutaria",
+        "alt": "Colaboradora da Marco Horizonte a preparar um pedido no balcão de charcutaria",
+        "legenda": "Atendimento no balcão de charcutaria."
+      },
+      {
+        "src": "assets/galeria/interior-loja.webp",
+        "srcset": "assets/galeria/interior-loja-480.webp 480w, assets/galeria/interior-loja.webp 894w",
+        "width": 894,
+        "height": 821,
+        "titulo": "Dentro da loja",
+        "alt": "Cestos laranja empilhados junto às caixas do supermercado",
+        "legenda": "A zona das caixas de uma das nossas lojas."
       }
     ]
   },

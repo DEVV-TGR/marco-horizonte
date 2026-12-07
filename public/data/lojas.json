@@ -3,84 +3,60 @@
     "id": "1",
     "nome": "Lousada",
     "slug": "lousada",
-    "morada": "Av. Hans Isler 1 4620, Lousada",
+    "morada": "Av. Hans Isler, n.º 1, Cristelos, 4620-121 Lousada",
     "coordenadas": {
       "lat": 41.2685711,
       "lng": -8.2877785
     },
-    "telefone": "255 539 430",
+    "telefone": "255 139 284",
     "email": "[A PREENCHER]",
     "horario": {
       "fuso": "Europe/Lisbon",
       "semana": {
         "0": [
           [
-            "09:00",
-            "13:00"
+            "08:45",
+            "12:30"
           ],
           [
-            "14:30",
-            "20:30"
+            "14:00",
+            "20:00"
           ]
         ],
         "1": [
           [
-            "09:00",
-            "13:00"
-          ],
-          [
-            "14:30",
-            "20:30"
+            "08:45",
+            "20:00"
           ]
         ],
         "2": [
           [
-            "09:00",
-            "13:30"
-          ],
-          [
-            "14:30",
-            "20:30"
+            "08:45",
+            "20:00"
           ]
         ],
         "3": [
           [
-            "09:00",
-            "13:00"
-          ],
-          [
-            "14:30",
-            "20:30"
+            "08:45",
+            "20:00"
           ]
         ],
         "4": [
           [
-            "09:00",
-            "13:00"
-          ],
-          [
-            "14:30",
-            "20:30"
+            "08:45",
+            "20:00"
           ]
         ],
         "5": [
           [
-            "09:00",
-            "13:00"
-          ],
-          [
-            "14:30",
-            "20:30"
+            "08:45",
+            "20:00"
           ]
         ],
         "6": [
           [
-            "09:00",
-            "13:00"
-          ],
-          [
-            "14:30",
-            "20:30"
+            "08:45",
+            "20:00"
           ]
         ]
       },
@@ -90,22 +66,17 @@
     "servicos": [],
     "descricao": "A sua loja Marco Horizonte em Lousada.",
     "fotos": [],
-    "confirmada": false,
+    "confirmada": true,
     "servicosIntro": "Os serviços da loja de Lousada.",
     "fontes": [
       {
-        "nome": "Google · ficha pública e resultados locais",
-        "url": "https://www.google.com/search?q=Marco%20Horizonte%20Lousada%20horario%20telefone",
-        "campos": "Horário semanal e dados locais publicados; não confirmados pela marca."
-      },
-      {
         "nome": "Google Maps · localização indicada pela marca",
         "url": "https://www.google.com/maps/place/Marco+Horizonte/@41.2685711,-8.2877785,17z/data=!3m1!4b1!4m6!3m5!1s0xd24939d670f9195:0x1bde6d704d7ca3e6!8m2!3d41.2685711!4d-8.2877785!16s%2Fg%2F11h26vtrkh?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
-        "campos": "Pin e morada fornecidos pelo utilizador em 1 de outubro de 2026."
+        "campos": "Pin fornecido pelo utilizador em 1 de outubro de 2026. Morada postal, telefone e horário semanal atualizados com os dados fornecidos pela marca em 19 de novembro de 2026."
       }
     ],
-    "verificadoEm": "2026-10-01",
-    "notaDados": "Localização baseada no link Google Maps indicado pela marca. Horários públicos sujeitos a confirmação, sobretudo em feriados.",
+    "verificadoEm": "2026-11-19",
+    "notaDados": "Morada e telefone atualizados com os dados fornecidos pela marca em 19 de novembro de 2026. Horário semanal definido pela marca: de segunda a sábado das 08:45 às 20:00, sem pausa de almoço; ao domingo das 08:45 às 12:30 e das 14:00 às 20:00. Confirme eventuais alterações em feriados.",
     "mapsPesquisa": "https://www.google.com/maps/place/Marco+Horizonte/@41.2685711,-8.2877785,17z/data=!3m1!4b1!4m6!3m5!1s0xd24939d670f9195:0x1bde6d704d7ca3e6!8m2!3d41.2685711!4d-8.2877785!16s%2Fg%2F11h26vtrkh?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
     "mapsUrl": "https://www.google.com/maps/place/Marco+Horizonte/@41.2685711,-8.2877785,17z/data=!3m1!4b1!4m6!3m5!1s0xd24939d670f9195:0x1bde6d704d7ca3e6!8m2!3d41.2685711!4d-8.2877785!16s%2Fg%2F11h26vtrkh?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
     "coordenadasFonte": "Pin do Google Maps indicado pelo utilizador"
@@ -114,7 +85,7 @@
     "id": "2",
     "nome": "Alpendurada",
     "slug": "alpendurada",
-    "morada": "R. do Memorial, 4575-032 Alpendurada e Matos",
+    "morada": "Rua de Memorial, 235, 4575-032 Alpendurada e Matos",
     "coordenadas": {
       "lat": 41.090483,
       "lng": -8.2464844
@@ -126,7 +97,7 @@
       "semana": {
         "0": [
           [
-            "09:30",
+            "08:30",
             "12:30"
           ]
         ],
@@ -197,22 +168,17 @@
     "servicos": [],
     "descricao": "A sua loja Marco Horizonte em Alpendurada.",
     "fotos": [],
-    "confirmada": false,
+    "confirmada": true,
     "servicosIntro": "Os serviços da loja de Alpendurada.",
     "fontes": [
       {
-        "nome": "Google · ficha pública e resultados locais",
-        "url": "https://www.google.com/search?q=Marco%20Horizonte%20Alpendurada%20horario%20telefone",
-        "campos": "Horário semanal e dados locais publicados; não confirmados pela marca."
-      },
-      {
         "nome": "Google Maps · localização indicada pela marca",
         "url": "https://www.google.com/maps/place/Marco+Horizonte+Supermercados+Lda./@41.090483,-8.2464844,17z/data=!3m1!4b1!4m6!3m5!1s0xd249bbed05a3f57:0xe0f83f981d4f07ca!8m2!3d41.090483!4d-8.2464844!16s%2Fg%2F11f57p87kx?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
-        "campos": "Pin e morada fornecidos pelo utilizador em 1 de outubro de 2026."
+        "campos": "Pin fornecido pelo utilizador em 1 de outubro de 2026. Morada postal, telefone e horário semanal atualizados com os dados fornecidos pela marca em 19 de novembro de 2026."
       }
     ],
-    "verificadoEm": "2026-10-01",
-    "notaDados": "Localização baseada no link Google Maps indicado pela marca. Horários públicos sujeitos a confirmação, sobretudo em feriados.",
+    "verificadoEm": "2026-11-19",
+    "notaDados": "Morada e telefone atualizados com os dados fornecidos pela marca em 19 de novembro de 2026. Horário semanal definido pela marca: todos os dias das 08:30 às 12:30 e de segunda a sábado das 14:00 às 19:30. Confirme eventuais alterações em feriados.",
     "mapsPesquisa": "https://www.google.com/maps/place/Marco+Horizonte+Supermercados+Lda./@41.090483,-8.2464844,17z/data=!3m1!4b1!4m6!3m5!1s0xd249bbed05a3f57:0xe0f83f981d4f07ca!8m2!3d41.090483!4d-8.2464844!16s%2Fg%2F11f57p87kx?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
     "mapsUrl": "https://www.google.com/maps/place/Marco+Horizonte+Supermercados+Lda./@41.090483,-8.2464844,17z/data=!3m1!4b1!4m6!3m5!1s0xd249bbed05a3f57:0xe0f83f981d4f07ca!8m2!3d41.090483!4d-8.2464844!16s%2Fg%2F11f57p87kx?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
     "coordenadasFonte": "Pin do Google Maps indicado pelo utilizador"
@@ -221,7 +187,7 @@
     "id": "3",
     "nome": "Rio de Moinhos",
     "slug": "rio-moinhos",
-    "morada": "Av. Cans 399",
+    "morada": "Rua de Cans, 15, 4575-474 Rio de Moinhos",
     "coordenadas": {
       "lat": 41.1094919,
       "lng": -8.2653569
@@ -233,44 +199,68 @@
       "semana": {
         "0": [
           [
-            "09:00",
-            "13:00"
+            "08:30",
+            "12:30"
           ]
         ],
         "1": [
           [
             "08:30",
-            "20:00"
+            "12:30"
+          ],
+          [
+            "14:00",
+            "19:30"
           ]
         ],
         "2": [
           [
             "08:30",
-            "20:00"
+            "12:30"
+          ],
+          [
+            "14:00",
+            "19:30"
           ]
         ],
         "3": [
           [
             "08:30",
-            "20:00"
+            "12:30"
+          ],
+          [
+            "14:00",
+            "19:30"
           ]
         ],
         "4": [
           [
             "08:30",
-            "20:00"
+            "12:30"
+          ],
+          [
+            "14:00",
+            "19:30"
           ]
         ],
         "5": [
           [
             "08:30",
-            "20:00"
+            "12:30"
+          ],
+          [
+            "14:00",
+            "19:30"
           ]
         ],
         "6": [
           [
             "08:30",
-            "20:00"
+            "12:30"
+          ],
+          [
+            "14:00",
+            "19:30"
           ]
         ]
       },
@@ -280,22 +270,17 @@
     "servicos": [],
     "descricao": "A sua loja Marco Horizonte em Rio Moinhos.",
     "fotos": [],
-    "confirmada": false,
+    "confirmada": true,
     "servicosIntro": "Os serviços da loja de Rio Moinhos.",
     "fontes": [
       {
-        "nome": "Google · ficha pública e resultados locais",
-        "url": "https://www.google.com/search?q=Marco%20Horizonte%20Rio%20Moinhos%20horario%20telefone",
-        "campos": "Horário semanal e dados locais publicados; não confirmados pela marca. Telefone encontrado nos resultados das Páginas Amarelas."
-      },
-      {
         "nome": "Google Maps · localização indicada pela marca",
         "url": "https://www.google.com/maps/place/Marco+Horizonte/@41.1094919,-8.2653569,17z/data=!3m1!4b1!4m6!3m5!1s0xd249aff5488aaf3:0xa0edcf4ad0aec16c!8m2!3d41.1094919!4d-8.2653569!16s%2Fg%2F11dxb4l9yn?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
-        "campos": "Pin e morada fornecidos pelo utilizador em 1 de outubro de 2026."
+        "campos": "Pin fornecido pelo utilizador em 1 de outubro de 2026. Morada postal, telefone e horário semanal atualizados com os dados fornecidos pela marca em 19 de novembro de 2026."
       }
     ],
-    "verificadoEm": "2026-10-01",
-    "notaDados": "Localização baseada no link Google Maps indicado pela marca. Horários públicos sujeitos a confirmação, sobretudo em feriados.",
+    "verificadoEm": "2026-11-19",
+    "notaDados": "Morada e telefone atualizados com os dados fornecidos pela marca em 19 de novembro de 2026. Horário semanal definido pela marca: todos os dias das 08:30 às 12:30 e de segunda a sábado das 14:00 às 19:30. Confirme eventuais alterações em feriados.",
     "mapsPesquisa": "https://www.google.com/maps/place/Marco+Horizonte/@41.1094919,-8.2653569,17z/data=!3m1!4b1!4m6!3m5!1s0xd249aff5488aaf3:0xa0edcf4ad0aec16c!8m2!3d41.1094919!4d-8.2653569!16s%2Fg%2F11dxb4l9yn?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
     "mapsUrl": "https://www.google.com/maps/place/Marco+Horizonte/@41.1094919,-8.2653569,17z/data=!3m1!4b1!4m6!3m5!1s0xd249aff5488aaf3:0xa0edcf4ad0aec16c!8m2!3d41.1094919!4d-8.2653569!16s%2Fg%2F11dxb4l9yn?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
     "coordenadasFonte": "Pin do Google Maps indicado pelo utilizador"
@@ -304,55 +289,79 @@
     "id": "4",
     "nome": "Rio Mau",
     "slug": "rio-mau",
-    "morada": "[A PREENCHER]",
+    "morada": "Av. Marginal, 1114, 4575-627 Rio Mau, Penafiel",
     "coordenadas": {
       "lat": 41.051987,
       "lng": -8.365503
     },
-    "telefone": "[A PREENCHER]",
+    "telefone": "255 677 588",
     "email": "[A PREENCHER]",
     "horario": {
       "fuso": "Europe/Lisbon",
       "semana": {
         "0": [
           [
-            "09:00",
-            "13:00"
+            "08:30",
+            "12:30"
           ]
         ],
         "1": [
           [
-            "09:00",
+            "08:30",
+            "12:30"
+          ],
+          [
+            "14:00",
             "19:30"
           ]
         ],
         "2": [
           [
-            "09:00",
+            "08:30",
+            "12:30"
+          ],
+          [
+            "14:00",
             "19:30"
           ]
         ],
         "3": [
           [
-            "09:00",
+            "08:30",
+            "12:30"
+          ],
+          [
+            "14:00",
             "19:30"
           ]
         ],
         "4": [
           [
-            "09:00",
+            "08:30",
+            "12:30"
+          ],
+          [
+            "14:00",
             "19:30"
           ]
         ],
         "5": [
           [
-            "09:00",
+            "08:30",
+            "12:30"
+          ],
+          [
+            "14:00",
             "19:30"
           ]
         ],
         "6": [
           [
-            "09:00",
+            "08:30",
+            "12:30"
+          ],
+          [
+            "14:00",
             "19:30"
           ]
         ]
@@ -363,22 +372,17 @@
     "servicos": [],
     "descricao": "A sua loja Marco Horizonte em Rio Mau.",
     "fotos": [],
-    "confirmada": false,
+    "confirmada": true,
     "servicosIntro": "Os serviços da loja de Rio Mau.",
     "fontes": [
       {
-        "nome": "Google · ficha pública e resultados locais",
-        "url": "https://www.google.com/search?q=Marco%20Horizonte%20Rio%20Mau%20horario%20telefone",
-        "campos": "Horário semanal e dados locais publicados; não confirmados pela marca."
-      },
-      {
         "nome": "Google Maps · localização indicada pela marca",
         "url": "https://www.google.com/maps/search/41.051987,+-8.365503",
-        "campos": "Pin e morada fornecidos pelo utilizador em 1 de outubro de 2026."
+        "campos": "Pin fornecido pelo utilizador em 1 de outubro de 2026. Morada postal, telefone e horário semanal atualizados com os dados fornecidos pela marca em 19 de novembro de 2026."
       }
     ],
-    "verificadoEm": "2026-10-01",
-    "notaDados": "Localização baseada no link Google Maps indicado pela marca. Horários públicos sujeitos a confirmação, sobretudo em feriados. O link fornecido indica coordenadas exatas; a morada postal ainda está por preencher.",
+    "verificadoEm": "2026-11-19",
+    "notaDados": "Morada e telefone atualizados com os dados fornecidos pela marca em 19 de novembro de 2026. Horário semanal definido pela marca: todos os dias das 08:30 às 12:30 e de segunda a sábado das 14:00 às 19:30. Confirme eventuais alterações em feriados.",
     "mapsPesquisa": "https://www.google.com/maps/search/41.051987,+-8.365503",
     "mapsUrl": "https://www.google.com/maps/search/41.051987,+-8.365503",
     "coordenadasFonte": "Pin do Google Maps indicado pelo utilizador"
@@ -387,12 +391,12 @@
     "id": "5",
     "nome": "Mercearia da Cidade",
     "slug": "mercearia-da-cidade",
-    "morada": "Av. Dr. Francisco Sá Carneiro 116, 4630-286 Marco de Canaveses",
+    "morada": "Rua Dr. Francisco Sá Carneiro, 116, 4630-205 Marco de Canaveses",
     "coordenadas": {
       "lat": 41.1854224,
       "lng": -8.1487247
     },
-    "telefone": "255 531 231",
+    "telefone": "255 172 280",
     "email": "[A PREENCHER]",
     "horario": {
       "fuso": "Europe/Lisbon",
@@ -400,38 +404,38 @@
         "0": [],
         "1": [
           [
-            "09:00",
-            "20:00"
+            "08:00",
+            "19:30"
           ]
         ],
         "2": [
           [
-            "09:00",
-            "20:00"
+            "08:00",
+            "19:30"
           ]
         ],
         "3": [
           [
-            "09:00",
-            "20:00"
+            "08:00",
+            "19:30"
           ]
         ],
         "4": [
           [
-            "09:00",
-            "20:00"
+            "08:00",
+            "19:30"
           ]
         ],
         "5": [
           [
-            "09:00",
-            "20:00"
+            "08:00",
+            "19:30"
           ]
         ],
         "6": [
           [
-            "09:00",
-            "20:00"
+            "08:00",
+            "19:30"
           ]
         ]
       },
@@ -441,27 +445,17 @@
     "servicos": [],
     "descricao": "A sua loja Marco Horizonte em Mercearia da Cidade.",
     "fotos": [],
-    "confirmada": false,
+    "confirmada": true,
     "servicosIntro": "Os serviços da loja de Mercearia da Cidade.",
     "fontes": [
       {
-        "nome": "Google · ficha pública e resultados locais",
-        "url": "https://www.google.com/search?q=Marco%20Horizonte%20Mercearia%20da%20Cidade%20horario%20telefone",
-        "campos": "Horário semanal e dados locais publicados; não confirmados pela marca."
-      },
-      {
-        "nome": "Município · estabelecimentos aderentes (2023)",
-        "url": "https://marcoinvest.pt/wp-content/uploads/2023/10/Marcoense-Como-Nos-2023_Estabelecimentos-Aderentes-1.pdf",
-        "campos": "Morada da loja (registo de 2023)."
-      },
-      {
         "nome": "Google Maps · localização indicada pela marca",
         "url": "https://www.google.com/maps/place/Mercearia+Da+Cidade,+Lda/@41.1854224,-8.1487247,17z/data=!3m1!4b1!4m6!3m5!1s0xd2497cf1e47ed65:0x6ca7db37429f04ef!8m2!3d41.1854224!4d-8.1487247!16s%2Fg%2F11bbrmnp06?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
-        "campos": "Pin e morada fornecidos pelo utilizador em 1 de outubro de 2026."
+        "campos": "Pin fornecido pelo utilizador em 1 de outubro de 2026. Morada postal, telefone e horário semanal atualizados com os dados fornecidos pela marca em 19 de novembro de 2026."
       }
     ],
-    "verificadoEm": "2026-10-01",
-    "notaDados": "Localização baseada no link Google Maps indicado pela marca. Horários públicos sujeitos a confirmação, sobretudo em feriados.",
+    "verificadoEm": "2026-11-19",
+    "notaDados": "Morada e telefone atualizados com os dados fornecidos pela marca em 19 de novembro de 2026. Horário semanal definido pela marca: de segunda a sábado das 08:00 às 19:30, sem pausa de almoço; encerrada ao domingo. Confirme eventuais alterações em feriados.",
     "mapsPesquisa": "https://www.google.com/maps/place/Mercearia+Da+Cidade,+Lda/@41.1854224,-8.1487247,17z/data=!3m1!4b1!4m6!3m5!1s0xd2497cf1e47ed65:0x6ca7db37429f04ef!8m2!3d41.1854224!4d-8.1487247!16s%2Fg%2F11bbrmnp06?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
     "mapsUrl": "https://www.google.com/maps/place/Mercearia+Da+Cidade,+Lda/@41.1854224,-8.1487247,17z/data=!3m1!4b1!4m6!3m5!1s0xd2497cf1e47ed65:0x6ca7db37429f04ef!8m2!3d41.1854224!4d-8.1487247!16s%2Fg%2F11bbrmnp06?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
     "coordenadasFonte": "Pin do Google Maps indicado pelo utilizador"
@@ -470,12 +464,12 @@
     "id": "6",
     "nome": "Sobretâmega",
     "slug": "sobretamega",
-    "morada": "R. de Sobretâmega 316, 4635",
+    "morada": "Rua de Sobretâmega, n.º 302, 4635-385 Sobretâmega, Marco de Canaveses",
     "coordenadas": {
       "lat": 41.2019328,
       "lng": -8.1630577
     },
-    "telefone": "[A PREENCHER]",
+    "telefone": "255 172 264",
     "email": "[A PREENCHER]",
     "horario": {
       "fuso": "Europe/Lisbon",
@@ -553,27 +547,17 @@
     "servicos": [],
     "descricao": "A sua loja Marco Horizonte em Sobretâmega.",
     "fotos": [],
-    "confirmada": false,
+    "confirmada": true,
     "servicosIntro": "Os serviços da loja de Sobretâmega.",
     "fontes": [
       {
-        "nome": "Google · ficha pública e resultados locais",
-        "url": "https://www.google.com/search?q=Marco%20Horizonte%20Sobret%C3%A2mega%20horario%20telefone",
-        "campos": "Horário semanal e dados locais publicados; não confirmados pela marca."
-      },
-      {
-        "nome": "Município · estabelecimentos aderentes (2023)",
-        "url": "https://marcoinvest.pt/wp-content/uploads/2023/10/Marcoense-Como-Nos-2023_Estabelecimentos-Aderentes-1.pdf",
-        "campos": "Morada da loja (registo de 2023)."
-      },
-      {
         "nome": "Google Maps · localização indicada pela marca",
         "url": "https://www.google.com/maps/place/Marco+Horizonte/@41.2019328,-8.1630577,17z/data=!3m1!4b1!4m6!3m5!1s0xd249700125733c5:0x4cb95f25ed521529!8m2!3d41.2019328!4d-8.1630577!16s%2Fg%2F11yvmsfc4q?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
-        "campos": "Pin e morada fornecidos pelo utilizador em 1 de outubro de 2026."
+        "campos": "Pin fornecido pelo utilizador em 1 de outubro de 2026. Morada postal, telefone e horário semanal atualizados com os dados fornecidos pela marca em 19 de novembro de 2026."
       }
     ],
-    "verificadoEm": "2026-10-01",
-    "notaDados": "Localização baseada no link Google Maps indicado pela marca. Horários públicos sujeitos a confirmação, sobretudo em feriados.",
+    "verificadoEm": "2026-11-19",
+    "notaDados": "Morada e telefone atualizados com os dados fornecidos pela marca em 19 de novembro de 2026. Horário semanal definido pela marca: todos os dias das 08:30 às 12:30 e de segunda a sábado das 14:00 às 19:30. Confirme eventuais alterações em feriados.",
     "mapsPesquisa": "https://www.google.com/maps/place/Marco+Horizonte/@41.2019328,-8.1630577,17z/data=!3m1!4b1!4m6!3m5!1s0xd249700125733c5:0x4cb95f25ed521529!8m2!3d41.2019328!4d-8.1630577!16s%2Fg%2F11yvmsfc4q?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
     "mapsUrl": "https://www.google.com/maps/place/Marco+Horizonte/@41.2019328,-8.1630577,17z/data=!3m1!4b1!4m6!3m5!1s0xd249700125733c5:0x4cb95f25ed521529!8m2!3d41.2019328!4d-8.1630577!16s%2Fg%2F11yvmsfc4q?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
     "coordenadasFonte": "Pin do Google Maps indicado pelo utilizador"
@@ -582,7 +566,7 @@
     "id": "7",
     "nome": "Boelhe",
     "slug": "boelhe",
-    "morada": "N312 4, Boelhe",
+    "morada": "Rua do Calvário, n.º 112, 4575-087 Boelhe",
     "coordenadas": {
       "lat": 41.1322053,
       "lng": -8.2430958
@@ -592,41 +576,70 @@
     "horario": {
       "fuso": "Europe/Lisbon",
       "semana": {
-        "0": [],
+        "0": [
+          [
+            "08:30",
+            "12:30"
+          ]
+        ],
         "1": [
           [
-            "08:00",
-            "20:00"
+            "08:30",
+            "12:30"
+          ],
+          [
+            "14:00",
+            "19:30"
           ]
         ],
         "2": [
           [
-            "08:00",
-            "20:00"
+            "08:30",
+            "12:30"
+          ],
+          [
+            "14:00",
+            "19:30"
           ]
         ],
         "3": [
           [
-            "08:00",
-            "20:00"
+            "08:30",
+            "12:30"
+          ],
+          [
+            "14:00",
+            "19:30"
           ]
         ],
         "4": [
           [
-            "08:00",
-            "20:00"
+            "08:30",
+            "12:30"
+          ],
+          [
+            "14:00",
+            "19:30"
           ]
         ],
         "5": [
           [
-            "08:00",
-            "20:00"
+            "08:30",
+            "12:30"
+          ],
+          [
+            "14:00",
+            "19:30"
           ]
         ],
         "6": [
           [
-            "08:00",
-            "20:00"
+            "08:30",
+            "12:30"
+          ],
+          [
+            "14:00",
+            "19:30"
           ]
         ]
       },
@@ -636,27 +649,17 @@
     "servicos": [],
     "descricao": "A sua loja Marco Horizonte em Boelhe.",
     "fotos": [],
-    "confirmada": false,
+    "confirmada": true,
     "servicosIntro": "Os serviços da loja de Boelhe.",
     "fontes": [
       {
-        "nome": "Google · ficha pública e resultados locais",
-        "url": "https://www.google.com/search?q=Marco%20Horizonte%20Boelhe%20horario%20telefone",
-        "campos": "Horário semanal e dados locais publicados; não confirmados pela marca."
-      },
-      {
-        "nome": "Marco Horizonte · publicação oficial de Boelhe",
-        "url": "https://www.instagram.com/p/DFxj3NgMcZh/",
-        "campos": "Morada, telefone e coordenadas GPS (7 de fevereiro de 2025)."
-      },
-      {
         "nome": "Google Maps · localização indicada pela marca",
         "url": "https://www.google.com/maps/place/Supermarket+Horizonte,+Boelhe/@41.1322053,-8.2430958,17z/data=!3m1!4b1!4m6!3m5!1s0xd249a134b79cd3f:0x781ccc20630166c4!8m2!3d41.1322053!4d-8.2430958!16s%2Fg%2F11c1xh5fxs?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
-        "campos": "Pin e morada fornecidos pelo utilizador em 1 de outubro de 2026."
+        "campos": "Pin fornecido pelo utilizador em 1 de outubro de 2026. Morada postal, telefone e horário semanal atualizados com os dados fornecidos pela marca em 19 de novembro de 2026."
       }
     ],
-    "verificadoEm": "2026-10-01",
-    "notaDados": "Localização baseada no link Google Maps indicado pela marca. Horários públicos sujeitos a confirmação, sobretudo em feriados.",
+    "verificadoEm": "2026-11-19",
+    "notaDados": "Morada e telefone atualizados com os dados fornecidos pela marca em 19 de novembro de 2026. Horário semanal definido pela marca: todos os dias das 08:30 às 12:30 e de segunda a sábado das 14:00 às 19:30. Confirme eventuais alterações em feriados.",
     "mapsPesquisa": "https://www.google.com/maps/place/Supermarket+Horizonte,+Boelhe/@41.1322053,-8.2430958,17z/data=!3m1!4b1!4m6!3m5!1s0xd249a134b79cd3f:0x781ccc20630166c4!8m2!3d41.1322053!4d-8.2430958!16s%2Fg%2F11c1xh5fxs?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
     "mapsUrl": "https://www.google.com/maps/place/Supermarket+Horizonte,+Boelhe/@41.1322053,-8.2430958,17z/data=!3m1!4b1!4m6!3m5!1s0xd249a134b79cd3f:0x781ccc20630166c4!8m2!3d41.1322053!4d-8.2430958!16s%2Fg%2F11c1xh5fxs?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
     "coordenadasFonte": "Pin do Google Maps indicado pelo utilizador"
@@ -665,7 +668,7 @@
     "id": "8",
     "nome": "Livração",
     "slug": "livracao",
-    "morada": "N312",
+    "morada": "Praceta da Livração, 78, Livração, 4635-518 Toutosa",
     "coordenadas": {
       "lat": 41.2209633,
       "lng": -8.1448285
@@ -748,27 +751,17 @@
     "servicos": [],
     "descricao": "A sua loja Marco Horizonte em Livração.",
     "fotos": [],
-    "confirmada": false,
+    "confirmada": true,
     "servicosIntro": "Os serviços da loja de Livração.",
     "fontes": [
       {
-        "nome": "Google · ficha pública e resultados locais",
-        "url": "https://www.google.com/search?q=Marco%20Horizonte%20Livra%C3%A7%C3%A3o%20horario%20telefone",
-        "campos": "Horário semanal e dados locais publicados; não confirmados pela marca. Telefone encontrado nos resultados das Páginas Amarelas."
-      },
-      {
-        "nome": "Município · estabelecimentos aderentes (2023)",
-        "url": "https://marcoinvest.pt/wp-content/uploads/2023/10/Marcoense-Como-Nos-2023_Estabelecimentos-Aderentes-1.pdf",
-        "campos": "Morada da loja (registo de 2023)."
-      },
-      {
         "nome": "Google Maps · localização indicada pela marca",
         "url": "https://www.google.com/maps/place/Marco+Horizonte-+Livra%C3%A7%C3%A3o/@41.2209633,-8.1448285,17z/data=!3m1!4b1!4m6!3m5!1s0xd2497d5684d05ff:0x4878a9c5fe122730!8m2!3d41.2209633!4d-8.1448285!16s%2Fg%2F11h3lf1zy1?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
-        "campos": "Pin e morada fornecidos pelo utilizador em 1 de outubro de 2026."
+        "campos": "Pin fornecido pelo utilizador em 1 de outubro de 2026. Morada postal, telefone e horário semanal atualizados com os dados fornecidos pela marca em 19 de novembro de 2026."
       }
     ],
-    "verificadoEm": "2026-10-01",
-    "notaDados": "Localização baseada no link Google Maps indicado pela marca. Horários públicos sujeitos a confirmação, sobretudo em feriados.",
+    "verificadoEm": "2026-11-19",
+    "notaDados": "Morada e telefone atualizados com os dados fornecidos pela marca em 19 de novembro de 2026. Horário semanal definido pela marca: todos os dias das 08:30 às 12:30 e de segunda a sábado das 14:00 às 19:30. Confirme eventuais alterações em feriados.",
     "mapsPesquisa": "https://www.google.com/maps/place/Marco+Horizonte-+Livra%C3%A7%C3%A3o/@41.2209633,-8.1448285,17z/data=!3m1!4b1!4m6!3m5!1s0xd2497d5684d05ff:0x4878a9c5fe122730!8m2!3d41.2209633!4d-8.1448285!16s%2Fg%2F11h3lf1zy1?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
     "mapsUrl": "https://www.google.com/maps/place/Marco+Horizonte-+Livra%C3%A7%C3%A3o/@41.2209633,-8.1448285,17z/data=!3m1!4b1!4m6!3m5!1s0xd2497d5684d05ff:0x4878a9c5fe122730!8m2!3d41.2209633!4d-8.1448285!16s%2Fg%2F11h3lf1zy1?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
     "coordenadasFonte": "Pin do Google Maps indicado pelo utilizador"
@@ -777,7 +770,7 @@
     "id": "9",
     "nome": "Vila Boa de Quires",
     "slug": "vila-boa-de-quires",
-    "morada": "Vila Boa de Quires, Marco de Canaveses",
+    "morada": "Rua S. Sebastião, n.º 103, 4635-751 Vila Boa de Quires",
     "coordenadas": {
       "lat": 41.1997414,
       "lng": -8.1975734
@@ -787,13 +780,72 @@
     "horario": {
       "fuso": "Europe/Lisbon",
       "semana": {
-        "0": null,
-        "1": null,
-        "2": null,
-        "3": null,
-        "4": null,
-        "5": null,
-        "6": null
+        "0": [
+          [
+            "08:30",
+            "12:30"
+          ]
+        ],
+        "1": [
+          [
+            "08:30",
+            "12:30"
+          ],
+          [
+            "14:00",
+            "19:30"
+          ]
+        ],
+        "2": [
+          [
+            "08:30",
+            "12:30"
+          ],
+          [
+            "14:00",
+            "19:30"
+          ]
+        ],
+        "3": [
+          [
+            "08:30",
+            "12:30"
+          ],
+          [
+            "14:00",
+            "19:30"
+          ]
+        ],
+        "4": [
+          [
+            "08:30",
+            "12:30"
+          ],
+          [
+            "14:00",
+            "19:30"
+          ]
+        ],
+        "5": [
+          [
+            "08:30",
+            "12:30"
+          ],
+          [
+            "14:00",
+            "19:30"
+          ]
+        ],
+        "6": [
+          [
+            "08:30",
+            "12:30"
+          ],
+          [
+            "14:00",
+            "19:30"
+          ]
+        ]
       },
       "excecoes": {},
       "feriadosConfirmados": false
@@ -801,30 +853,19 @@
     "servicos": [],
     "descricao": "A sua loja Marco Horizonte em Vila Boa de Quires.",
     "fotos": [],
-    "confirmada": false,
+    "confirmada": true,
     "servicosIntro": "Os serviços da loja de Vila Boa de Quires.",
     "fontes": [
       {
-        "nome": "Google · ficha pública e resultados locais",
-        "url": "https://www.google.com/search?q=Marco%20Horizonte%20Vila%20Boa%20de%20Quires%20horario%20telefone",
-        "campos": "Telefone nos resultados das Páginas Amarelas. Horário Google excluído por localização inconsistente."
-      },
-      {
-        "nome": "Município · estabelecimentos aderentes (2023)",
-        "url": "https://marcoinvest.pt/wp-content/uploads/2023/10/Marcoense-Como-Nos-2023_Estabelecimentos-Aderentes-1.pdf",
-        "campos": "Morada da loja (registo de 2023)."
-      },
-      {
         "nome": "Google Maps · localização indicada pela marca",
         "url": "https://www.google.com/maps/place/Marco+Horizonte/@41.1997414,-8.1975734,17z/data=!3m1!4b1!4m6!3m5!1s0xd2496e870d59fd9:0x92a0efafeaf6ee99!8m2!3d41.1997414!4d-8.1975734!16s%2Fg%2F11c6cpkbty?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
-        "campos": "Pin e morada fornecidos pelo utilizador em 1 de outubro de 2026."
+        "campos": "Pin fornecido pelo utilizador em 1 de outubro de 2026. Morada postal, telefone e horário semanal atualizados com os dados fornecidos pela marca em 19 de novembro de 2026."
       }
     ],
-    "verificadoEm": "2026-10-01",
-    "notaDados": "O ponto no mapa foi fornecido pela marca. A anterior morada postal indicava Vila do Conde, em desacordo com este ponto, e foi retirada da apresentação. Aguarda confirmação da rua e do código postal. Horário semanal por confirmar.",
+    "verificadoEm": "2026-11-19",
+    "notaDados": "Morada e telefone atualizados com os dados fornecidos pela marca em 19 de novembro de 2026. Horário semanal definido pela marca: todos os dias das 08:30 às 12:30 e de segunda a sábado das 14:00 às 19:30. Confirme eventuais alterações em feriados.",
     "mapsPesquisa": "https://www.google.com/maps/place/Marco+Horizonte/@41.1997414,-8.1975734,17z/data=!3m1!4b1!4m6!3m5!1s0xd2496e870d59fd9:0x92a0efafeaf6ee99!8m2!3d41.1997414!4d-8.1975734!16s%2Fg%2F11c6cpkbty?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
     "mapsUrl": "https://www.google.com/maps/place/Marco+Horizonte/@41.1997414,-8.1975734,17z/data=!3m1!4b1!4m6!3m5!1s0xd2496e870d59fd9:0x92a0efafeaf6ee99!8m2!3d41.1997414!4d-8.1975734!16s%2Fg%2F11c6cpkbty?entry=ttu&g_ep=EgoyMDI2MDkyOC4wIKXMDSoASAFQAw%3D%3D",
-    "coordenadasFonte": "Pin do Google Maps indicado pelo utilizador",
-    "moradaPendente": "Morada postal por confirmar. As direções usam o ponto da loja fornecido pela marca."
+    "coordenadasFonte": "Pin do Google Maps indicado pelo utilizador"
   }
 ]

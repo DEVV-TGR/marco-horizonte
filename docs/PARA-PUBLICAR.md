@@ -1,6 +1,20 @@
-# O que falta para publicar o Marco Horizonte
+# Checklist para o lançamento definitivo do Marco Horizonte
 
 A estrutura, os formulários e a gestão local estão implementados. A preparação para produção depende dos dados reais da empresa, da configuração de serviços externos e da validação no alojamento definitivo.
+
+## Checklist de lançamento
+
+O site foi publicado temporariamente em `marcohorizonte.pt`. A revisão de 5 de dezembro foi feita a partir do repositório, pois o domínio não estava acessível a partir do ambiente de revisão.
+
+- [x] Corrigir no código os asteriscos decorativos da faixa inicial, da secção de comunidade, da newsletter e da página 404.
+- [ ] Publicar a correção no alojamento atual e confirmar os quatro símbolos em Safari no iPhone e Chrome no Android.
+- [ ] Confirmar as nove lojas, os horários normais e de feriados, os contactos, os mapas e os serviços. Aprovar as imagens e publicar o folheto atual com datas e lojas abrangidas.
+- [ ] Aprovar a informação legal e de privacidade com os dados reais das entidades, os fornecedores, os prazos de conservação e os canais de reclamação. O ficheiro legal local ainda está em rascunho.
+- [ ] Confirmar HTTPS e redirecionamentos para o domínio final, configurar o backend Python em produção e testar as contas do painel e o restauro das bases e da chave da newsletter.
+- [ ] Configurar SMTP e testar a entrega dos contactos e avisos de candidatura, a confirmação e o cancelamento da newsletter e o envio de uma campanha de teste. Confirmar no painel o acesso e a eliminação de currículos com dados de teste.
+- [ ] Percorrer os fluxos públicos e do painel no domínio final em telemóvel e computador. Incluir menus, pesquisa de lojas, mapa, PDF, formulários, navegação por teclado, expiração da sessão e página 404.
+- [ ] Depois de aprovar a publicação definitiva, rever títulos, descrições, URLs canónicas, sitemap e robots. Remover `noindex` das páginas públicas que devem aparecer nas pesquisas.
+- [ ] Definir quem mantém horários e folhetos atualizados, acompanha falhas de envio e gere incidentes e backups.
 
 ## 1. Ativar e validar os e-mails reais
 
