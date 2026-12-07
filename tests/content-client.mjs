@@ -36,7 +36,7 @@ const context = vm.createContext({
     throw new Error(`Unexpected request: ${path}`);
   }
 });
-vm.runInContext(fs.readFileSync('public/js/content-client.js', 'utf8').replace(/^import .*\n/gm, '').replace(/export /g, ''), context);
+vm.runInContext(fs.readFileSync('privado/js/content-client.js', 'utf8').replace(/^import .*\n/gm, '').replace(/export /g, ''), context);
 const local = context.createContentClient('local', stores);
 await local.loadStores();
 await local.saveStore({ ...stores[0], nome: 'Loja local' });

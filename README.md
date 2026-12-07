@@ -20,6 +20,7 @@ Se a porta estiver ocupada, o comando escolhe outra e mostra o endereço. Pode f
 
 ```text
 public/                 Única raiz pública: páginas, css, js, assets e dados públicos
+privado/                Painel (HTML, JS e CSS), servido só com sessão
 backend/                HTTP, autenticação, conteúdos e comunicações
 scripts/                Arranque e verificações
 .runtime/               SQLite, currículos e fila de e-mail privados (ignorado no Git)

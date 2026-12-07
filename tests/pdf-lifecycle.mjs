@@ -71,7 +71,7 @@ function environment(file, library) {
   assert.equal(env.urls.size, 0);
 }
 
-for (const file of ['public/js/flyer-preview.js', 'public/js/panel-pdf-preview.js']) {
+for (const file of ['public/js/flyer-preview.js', 'privado/js/panel-pdf-preview.js']) {
   const pending = deferred(); let taskDestroyed = 0, pdfDestroyed = 0, pageCalls = 0;
   const env = environment(file, async () => ({ getDocument: () => ({ promise: pending.promise, destroy() { taskDestroyed++; } }) }));
   const target = fixture(), flyer = { titulo: 'Teste', blob: new Blob(['%PDF-']) };

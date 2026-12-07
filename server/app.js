@@ -1,18 +1,22 @@
 // Router: encaminha por método e caminho. As tarefas seguintes acrescentam linhas a `routes`.
 import { authRoutes } from './auth.js';
 import { HttpError, json } from './http.js';
+import { painelRoutes } from './painel.js';
 
 /**
  * @typedef {(request: Request, deps: object, params: Record<string, string>) => Promise<Response> | Response} Handler
- * Padrões: texto exato, com segmentos `:nome`, ou RegExp (grupos nomeados viram params).
- * @type {Array<[string, string | RegExp, Handler]>}
+ * Padrões: texto exato, com segmentos `:nome`, RegExp (grupos nomeados viram params) ou função (pathname → params | null).
+ * HEAD usa as rotas GET e devolve só o estado e os cabeçalhos.
+ * @type {Array<[string, string | RegExp | ((pathname: string) => Record<string, string> | null), Handler]>}
  */
 export const routes = [
   ['GET', '/api/saude', () => json(200, { ok: true })],
-  ...authRoutes
+  ...authRoutes,
+  ...painelRoutes
 ];
 
 function match(pattern, pathname) {
+  if (typeof pattern === 'function') return pattern(pathname);
   if (pattern instanceof RegExp) {
     const found = pathname.match(pattern);
     return found ? { ...found.groups } : null;
@@ -36,7 +40,13 @@ function fail(route, status, message) {
   return json(status, { error: message });
 }
 
+/** Ponto de entrada. Um HEAD nunca leva corpo, seja qual for a resposta (incluindo 503, 404 e erros). */
 export async function handle(request, deps, table = routes) {
+  const response = await dispatch(request, deps, table);
+  return request.method === 'HEAD' ? new Response(null, { status: response.status, headers: response.headers }) : response;
+}
+
+async function dispatch(request, deps, table) {
   if (deps.configError) return json(503, { error: 'Serviço em configuração. Tente mais tarde.' });
   let pathname;
   try {
@@ -44,8 +54,9 @@ export async function handle(request, deps, table = routes) {
   } catch {
     return json(404, { error: 'Pedido indisponível.' });
   }
+  const wanted = request.method === 'HEAD' ? 'GET' : request.method;
   for (const [method, pattern, handler] of table) {
-    if (method !== request.method) continue;
+    if (method !== wanted) continue;
     let params;
     try {
       params = match(pattern, pathname);
@@ -53,7 +64,7 @@ export async function handle(request, deps, table = routes) {
       params = null;
     }
     if (!params) continue;
-    const route = `${method} ${pattern}`;
+    const route = `${method} ${typeof pattern === 'function' ? 'painel' : pattern}`;
     try {
       const response = await handler(request, deps, params);
       if (response.status >= 500) console.error(`[mh] ${route} ${response.status}`);
