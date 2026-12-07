@@ -3,10 +3,12 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
-// Environment values provided by the host always take precedence over .env.
+// Environment values provided by the host always take precedence over .env. Empty values are ignored.
 if (existsSync(`${root}.env`)) for (const line of readFileSync(`${root}.env`, 'utf8').split(/\r?\n/)) {
   const match = line.match(/^\s*([A-Z][A-Z0-9_]*)\s*=\s*(.*?)\s*$/);
-  if (match && process.env[match[1]] === undefined) process.env[match[1]] = match[2].replace(/^(['"])(.*)\1$/, '$2');
+  if (!match || process.env[match[1]] !== undefined) continue;
+  const value = match[2].replace(/^(['"])(.*)\1$/, '$2');
+  if (value !== '') process.env[match[1]] = value;
 }
 const production = process.argv.includes('--production');
 const portIndex = process.argv.indexOf('--port');
