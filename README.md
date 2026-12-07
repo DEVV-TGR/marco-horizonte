@@ -4,7 +4,7 @@ Site e painel das nove lojas. HTML/CSS e módulos JavaScript no navegador; Pytho
 
 ## Correr localmente
 
-Requisitos: Node.js 20+ e Python 3.9+.
+Requisitos: Node.js 24.x (ver `engines`) e Python 3.9+.
 
 ```sh
 npm run dev
@@ -14,7 +14,7 @@ Abra http://127.0.0.1:8011. Painel: http://127.0.0.1:8011/painel/.
 Conta local de demonstração: `adminlogin` / `123456`.
 Se a porta estiver ocupada, o comando escolhe outra e mostra o endereço. Pode fixar a porta: `npm run dev -- --port 8013`.
 
-Não é necessário executar `npm install`. O comando carrega `.env`, inicia o servidor e usa conteúdo partilhado por defeito: o que guardar no painel fica visível no site. Atualize a página pública após guardar.
+`npm run dev` não precisa de `npm install`, mas `npm test` precisa de `npm ci` (dependências da função da Vercel). O comando carrega `.env`, inicia o servidor e usa conteúdo partilhado por defeito: o que guardar no painel fica visível no site. Atualize a página pública após guardar.
 
 ## Estrutura
 
