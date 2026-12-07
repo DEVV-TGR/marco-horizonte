@@ -98,3 +98,18 @@ test('HEAD funciona em qualquer rota GET e não em rotas só POST', async () => 
   assert.equal(await saude.text(), '');
   assert.equal((await handle(req('HEAD', '/api/auth/login'), deps)).status, 404);
 });
+
+test('HEAD nunca tem corpo: também em 503, 404 e erros do handler', async () => {
+  const empty = async (response, status) => {
+    assert.equal(response.status, status);
+    assert.equal(await response.text(), '');
+  };
+  await empty(await handle(req('HEAD', '/api/saude'), { ...deps, configError: true }), 503);
+  await empty(await handle(req('HEAD', '/api/desconhecida'), deps), 404);
+  await empty(await handle(req('HEAD', '/api/auth/login'), deps), 404);
+  const original = console.error;
+  console.error = () => {};
+  try {
+    await empty(await handle(req('HEAD', '/rebenta'), deps, [['GET', '/rebenta', () => { throw new Error('x'); }]]), 500);
+  } finally { console.error = original; }
+});

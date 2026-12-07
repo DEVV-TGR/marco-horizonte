@@ -40,7 +40,13 @@ function fail(route, status, message) {
   return json(status, { error: message });
 }
 
+/** Ponto de entrada. Um HEAD nunca leva corpo, seja qual for a resposta (incluindo 503, 404 e erros). */
 export async function handle(request, deps, table = routes) {
+  const response = await dispatch(request, deps, table);
+  return request.method === 'HEAD' ? new Response(null, { status: response.status, headers: response.headers }) : response;
+}
+
+async function dispatch(request, deps, table) {
   if (deps.configError) return json(503, { error: 'Serviço em configuração. Tente mais tarde.' });
   let pathname;
   try {
@@ -48,8 +54,7 @@ export async function handle(request, deps, table = routes) {
   } catch {
     return json(404, { error: 'Pedido indisponível.' });
   }
-  const head = request.method === 'HEAD';
-  const wanted = head ? 'GET' : request.method;
+  const wanted = request.method === 'HEAD' ? 'GET' : request.method;
   for (const [method, pattern, handler] of table) {
     if (method !== wanted) continue;
     let params;
@@ -63,7 +68,7 @@ export async function handle(request, deps, table = routes) {
     try {
       const response = await handler(request, deps, params);
       if (response.status >= 500) console.error(`[mh] ${route} ${response.status}`);
-      return head ? new Response(null, { status: response.status, headers: response.headers }) : response;
+      return response;
     } catch (error) {
       if (error instanceof HttpError) return json(error.status, { error: error.message });
       return fail(route, 500, 'Não foi possível concluir o pedido. Tente novamente.');
