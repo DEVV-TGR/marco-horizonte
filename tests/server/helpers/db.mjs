@@ -5,6 +5,18 @@ import { applyMigrations, createDb } from '../../../server/db.js';
 
 export const MIGRATIONS_DIR = 'db/migrations';
 
+// Tipos como o pg por omissão: int8 (OID 20) e numeric (OID 1700) em texto, bytea em Buffer.
+// O PGlite devolve number e Uint8Array; sem isto os testes passariam com tipos que a produção não tem.
+const PG_PARSERS = {
+  20: value => value,
+  1700: value => value,
+  17: value => Buffer.from(value.slice(2), 'hex')
+};
+
+export function createPglite() {
+  return new PGlite({ parsers: PG_PARSERS });
+}
+
 /** Adaptador com `query` e `connect()` → { query, release }. O PGlite tem uma só ligação: serializa-se o acesso. */
 function poolLike(pglite) {
   let tail = Promise.resolve();
@@ -39,7 +51,7 @@ function poolLike(pglite) {
 }
 
 export async function createEmptyPglite() {
-  return createDb(poolLike(new PGlite()));
+  return createDb(poolLike(createPglite()));
 }
 
 export async function createTestDb() {
