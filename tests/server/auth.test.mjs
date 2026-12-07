@@ -300,10 +300,7 @@ test('login: palavra-passe mudada a meio → 401; falha da base de dados → 500
   assert.equal(r.status, 401);
   assert.deepEqual(await r.json(), { error: BAD });
   await db.query('UPDATE accounts SET password_hash = $1', [RECORD]);
-  const broken = { ...db, query: async (text, params) => {
-    if (text.startsWith('INSERT INTO sessions')) throw new Error('base de dados em baixo');
-    return db.query(text, params);
-  } };
+  const broken = failing(db, 'INSERT INTO sessions');
   const original = console.error;
   const logged = [];
   console.error = (...args) => logged.push(args.join(' '));
@@ -315,4 +312,49 @@ test('login: palavra-passe mudada a meio → 401; falha da base de dados → 500
   assert.equal(failed.headers.get('set-cookie'), null);
   assert.ok(logged.some(line => line.includes('POST /api/auth/login 500')));
   assert.ok(logged.every(line => !line.includes(EMAIL) && !line.includes('em baixo')));
+});
+
+test('login conta caracteres como o Python: 512 emojis entram, 513 não', async () => {
+  const { db, login } = await setup();
+  const longa = '😀'.repeat(512);
+  await db.query('UPDATE accounts SET password_hash = $1', [await passwordRecord(longa)]);
+  assert.equal((await login({ email: EMAIL, password: longa })).status, 200);
+  const demasiado = '😀'.repeat(513);
+  await db.query('UPDATE accounts SET password_hash = $1', [await passwordRecord(demasiado)]);
+  assert.equal((await login({ email: EMAIL, password: demasiado })).status, 401);
+});
+
+/** Envolve a base de dados para falhar numa query, também dentro de transações. */
+function failing(db, prefix) {
+  const wrap = runner => ({
+    ...runner,
+    async query(text, params) {
+      if (text.trimStart().startsWith(prefix)) throw new Error('base de dados em baixo');
+      return runner.query(text, params);
+    }
+  });
+  return { ...wrap(db), transaction: fn => db.transaction(tx => fn(wrap(tx))) };
+}
+
+test('login: se a rotação falhar a meio, nada muda (sessão anterior e contador ficam)', async () => {
+  const { db, deps, login, session, cookieOf } = await setup();
+  const first = cookieOf(await login());
+  await login({ email: EMAIL, password: 'errada-errada' }, { cookie: first });
+  const before = (await db.query('SELECT count(*)::int AS n FROM rate_limits')).rows[0].n;
+  const original = console.error;
+  console.error = () => {};
+  let failed;
+  try {
+    failed = await handle(new Request('https://marcohorizonte.pt/api/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'https://marcohorizonte.pt', 'x-real-ip': '203.0.113.9', cookie: first },
+      body: JSON.stringify({ email: EMAIL, password: PASSWORD })
+    }), { ...deps, db: failing(db, 'DELETE FROM rate_limits') });
+  } finally { console.error = original; }
+  assert.equal(failed.status, 500);
+  assert.equal(failed.headers.get('set-cookie'), null);
+  assert.equal((await session(first)).status, 200);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM sessions')).rows[0].n, 1);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM rate_limits')).rows[0].n, before);
+  assert.ok(before > 0);
 });

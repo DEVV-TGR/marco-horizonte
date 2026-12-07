@@ -92,6 +92,59 @@ test('db-migrate: mostra só host e base e confirma pelo host', async () => {
   assert.equal(confirmed('outro-host', target.host), false);
 });
 
+test('db-migrate: falha mostra texto fixo e só códigos permitidos, nunca o utilizador', async () => {
+  const { failureMessage } = await import('../../scripts/db-migrate.mjs');
+  const auth = Object.assign(new Error('password authentication failed for user "utilizador_sintetico"'), { code: '28P01' });
+  const text = failureMessage(auth);
+  assert.ok(!text.includes('utilizador_sintetico'));
+  assert.match(text, /código 28P01/);
+  const network = Object.assign(new Error('connect ECONNREFUSED utilizador_sintetico'), { code: 'ECONNREFUSED' });
+  assert.match(failureMessage(network), /código ECONNREFUSED/);
+  assert.ok(!failureMessage(network).includes('utilizador_sintetico'));
+  // Código fora do formato permitido: não sai.
+  const odd = Object.assign(new Error('x'), { code: 'utilizador_sintetico' });
+  assert.ok(!failureMessage(odd).includes('utilizador_sintetico'));
+  assert.ok(!failureMessage(odd).includes('código'));
+});
+
+test('db-migrate (CLI): erro de autenticação com o utilizador não chega ao terminal', async () => {
+  const { spawn } = await import('node:child_process');
+  const { createServer } = await import('node:net');
+  const { fileURLToPath } = await import('node:url');
+  // Servidor falso: responde à mensagem inicial com o ErrorResponse que o Postgres manda numa
+  // palavra-passe errada, cuja mensagem inclui o nome do utilizador.
+  const field = (type, text) => Buffer.concat([Buffer.from(type), Buffer.from(`${text}\0`)]);
+  const fields = Buffer.concat([
+    field('S', 'FATAL'), field('C', '28P01'),
+    field('M', 'password authentication failed for user "utilizador_sintetico"'), Buffer.from([0])
+  ]);
+  const length = Buffer.alloc(4);
+  length.writeInt32BE(fields.length + 4);
+  const errorResponse = Buffer.concat([Buffer.from('E'), length, fields]);
+  const server = createServer(socket => socket.once('data', () => socket.end(errorResponse)));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  try {
+    const script = fileURLToPath(new URL('../../scripts/db-migrate.mjs', import.meta.url));
+    const child = spawn(process.execPath, [script], {
+      env: { PATH: process.env.PATH, DATABASE_URL_UNPOOLED: `postgres://utilizador_sintetico:segredo_sintetico@127.0.0.1:${port}/mh` },
+      stdio: ['pipe', 'pipe', 'pipe']
+    });
+    let output = '';
+    child.stdout.on('data', chunk => { output += chunk; });
+    child.stderr.on('data', chunk => { output += chunk; });
+    child.stdin.end('127.0.0.1\n');
+    const code = await new Promise(resolve => child.on('close', resolve));
+    assert.equal(code, 1, output);
+    assert.match(output, /Falhou a aplicação das migrações/);
+    assert.match(output, /28P01/);
+    assert.ok(!output.includes('utilizador_sintetico'), output);
+    assert.ok(!output.includes('segredo_sintetico'), output);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
 test('query avulsa espera por uma transação aberta e não vê a linha por confirmar', async () => {
   const db = await createTestDb();
   let inserted;
