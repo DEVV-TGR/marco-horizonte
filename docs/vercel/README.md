@@ -5,6 +5,7 @@ Documentação da reescrita do backend (de Python para uma função Node.js 24 n
 ## Índice
 
 - [VARIAVEIS.md](VARIAVEIS.md): todas as variáveis de ambiente, por ambiente.
+- [DADOS.md](DADOS.md): inventário dos dados guardados, esquema da base de dados e como aplicar as migrações.
 - [REGISTO.md](REGISTO.md): registo das alterações feitas à mão nas consolas.
 
 Os restantes documentos (arquitetura, dados, operação, segurança) são acrescentados pelas tarefas seguintes.
@@ -15,6 +16,8 @@ Os restantes documentos (arquitetura, dados, operação, segurança) são acresc
 - `server/app.js`: router (tabela `[método, padrão, handler]`) e respostas de erro.
 - `server/config.js`: leitura e validação das variáveis; falha fechada com `ConfigError` (só o nome da variável).
 - `server/http.js`: JSON, leitura limitada do corpo, verificação de origem, cookie de sessão.
+- `server/db.js`: `createDb(pool)` (`query`, `transaction`) e `applyMigrations`.
+- `db/migrations/`: esquema SQL versionado; `npm run db:migrate` aplica-o à mão (ver DADOS.md).
 - `vercel.json`: região `fra1`, rewrite de `/api/*`, cabeçalhos de segurança. `outputDirectory` é `public`, por isso `server/`, `privado/` e `db/` nunca são servidos como ficheiros estáticos.
 
 ## Como verificar um PR

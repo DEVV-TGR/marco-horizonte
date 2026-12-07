@@ -26,6 +26,7 @@ Só nomes: os valores nunca são escritos no repositório. As marcadas com † s
 ## Regras de validação (`server/config.js`)
 
 - `MH_ENV` é obrigatória e tem de ser `production`, `preview` ou `development`.
+- `DATABASE_URL` (URL com *pooler*) é obrigatória em **todos** os ambientes; sem ela a API responde 503. `DATABASE_URL_UNPOOLED` só é lida pelo `scripts/db-migrate.mjs`, nunca pela função.
 - `MH_HASH_KEY` e `MH_NEWSLETTER_KEY` são obrigatórias em **todos** os ambientes, com exatamente 64 caracteres hexadecimais. Não existem valores de demonstração.
 - `CRON_SECRET` só é obrigatória em produção.
 - Produção: `MH_SITE_URL` é obrigatória e tem de ser uma origem `https://…`; é a única origem aceite em pedidos.

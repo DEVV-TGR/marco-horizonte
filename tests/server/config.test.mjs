@@ -20,6 +20,14 @@ test('a mensagem do erro não contém o valor da variável', () => {
   }
 });
 
+test('DATABASE_URL é obrigatória em todos os ambientes', () => {
+  for (const env of [prodEnv, previewEnv, devEnv]) {
+    assert.throws(() => loadConfig({ ...env, DATABASE_URL: undefined }), variable('DATABASE_URL'));
+    assert.throws(() => loadConfig({ ...env, DATABASE_URL: '  ' }), variable('DATABASE_URL'));
+  }
+  assert.equal(loadConfig(devEnv).databaseUrl, 'postgres://teste@localhost/teste');
+});
+
 test('MH_ENV obrigatório e dentro dos valores conhecidos', () => {
   assert.throws(() => loadConfig({ ...prodEnv, MH_ENV: undefined }), variable('MH_ENV'));
   assert.throws(() => loadConfig({ ...prodEnv, MH_ENV: 'staging' }), variable('MH_ENV'));

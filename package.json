@@ -11,9 +11,14 @@
     "dev": "node scripts/dev.mjs",
     "start": "node scripts/dev.mjs --production",
     "check": "node scripts/check.mjs",
-    "test": "node scripts/test.mjs"
+    "test": "node scripts/test.mjs",
+    "db:migrate": "node scripts/db-migrate.mjs"
   },
   "dependencies": {
-    "@vercel/functions": "^3.12.1"
+    "@vercel/functions": "^3.12.1",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.2"
   }
 }
