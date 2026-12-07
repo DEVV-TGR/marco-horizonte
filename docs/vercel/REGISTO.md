@@ -2,7 +2,7 @@
 
 Toda a alteração feita à mão numa consola (Vercel, Neon, GitHub, DNS) fica aqui, com data, quem fez, o quê e onde. Nunca se escrevem valores de variáveis, palavras-passe ou tokens: só nomes.
 
-As entradas da Fase 0 e da Parte B (criação do projeto Neon, dos Blob stores, da ligação ao Git, das variáveis na Vercel) são acrescentadas por quem faz o trabalho nas consolas. Pendente da Fase 0: 0.6 (chaves `MH_HASH_KEY`, `MH_NEWSLETTER_KEY`, `CRON_SECRET`).
+As entradas da Fase 0 e da Parte B (criação do projeto Neon, dos Blob stores, da ligação ao Git, das variáveis na Vercel) são acrescentadas por quem faz o trabalho nas consolas. Fase 0: 0.3 a 0.8 feitos; 0.1 e 0.2 (pedidos à Equiregis e ao cliente) e 0.9 (opcional) por fazer.
 
 | Data | Quem | O quê | Onde |
 |---|---|---|---|
@@ -14,3 +14,5 @@ As entradas da Fase 0 e da Parte B (criação do projeto Neon, dos Blob stores, 
 | 2026-12-07 | Tomás | **0.4** `DATABASE_URL` (com pooler) e `DATABASE_URL_UNPOOLED` do ramo `dev` → ambiente **Development**, tipo Config (a Vercel não permite Secret em Development). A palavra-passe do `neondb_owner` do ramo `dev` apareceu numa captura de ecrã: repor em Neon → dev → Roles e atualizar as duas variáveis. | Vercel → marco-horizonte → Environment Variables |
 | 2026-12-07 | Claude (pedido pelo Tomás) | **0.5** Criados 4 Blob stores em Frankfurt (`fra1`), a partir de Storage da equipa (sem ligação automática): `mh-privado-producao` e `mh-privado-testes` (Private), `mh-publico-producao` e `mh-publico-testes` (Public). | Vercel → Storage |
 | 2026-12-07 | Claude (pedido pelo Tomás) | **0.5** Ligados ao projeto `marco-horizonte` com «Add a read-write token»: `*-producao` só em **Production** (Sensitive); `*-testes` em **Preview** e **Development** (sem Sensitive: a Vercel não o permite com Development). Prefixos `MH_BLOB_PRIVADO` e `MH_BLOB_PUBLICO`; cada ligação cria `<prefixo>_READ_WRITE_TOKEN`, `_STORE_ID` e `_WEBHOOK_PUBLIC_KEY` (só o token é usado pelo código). | Vercel → Storage → cada store → Connect Project |
+| 2026-12-07 | Claude (pedido pelo Tomás) | `MH_ENV` = `production` / `preview` / `development`, um por ambiente, tipo Config (não é segredo). | Vercel → marco-horizonte → Environment Variables |
+| 2026-12-07 | Tomás (verificado por Claude, só nomes) | **0.6** `MH_HASH_KEY` e `MH_NEWSLETTER_KEY` com valores diferentes em Production, Preview e Development (Secret em Production e Preview; Config em Development, porque a Vercel não permite Secret aí). `CRON_SECRET` só em Production, Secret. Gerados com `openssl rand -hex 32` e colados diretamente na Vercel. | Vercel → marco-horizonte → Environment Variables |
