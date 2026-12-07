@@ -68,6 +68,11 @@ def allowed_resource(relative, include_auth=False):
     return False
 
 
+def resource_root(root, relative):
+    """Os recursos do painel vivem em `privado/` (ao lado de `public/`); os restantes em `root`."""
+    return Path(root).resolve().parent / "privado" if relative in PANEL_RESOURCES else root
+
+
 def resolve_resource(root, relative):
     root = Path(root).resolve()
     candidate = root.joinpath(relative)

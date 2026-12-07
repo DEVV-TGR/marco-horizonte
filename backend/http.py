@@ -21,7 +21,7 @@ from urllib.parse import quote, urlsplit
 from backend.communications import Communications, CommunicationError
 from backend.auth import AuthConfig, AuthState, COOKIE_NAME, SESSION_TTL, config_from_environment, safe_panel_redirect, password_record
 from backend.content import CONTENT_BODY_LIMIT, STORE_BODY_LIMIT, ContentError, ContentRepository, read_json
-from backend.files import PANEL_RESOURCES, allowed_resource, request_path, resolve_resource, resource_name
+from backend.files import PANEL_RESOURCES, allowed_resource, request_path, resolve_resource, resource_name, resource_root
 
 BODY_LIMIT = 4096
 
@@ -152,7 +152,7 @@ class SiteHandler(SimpleHTTPRequestHandler):
         if not path:
             return False
         relative = resource_name(path)
-        return allowed_resource(relative, include_auth=True) and resolve_resource(self.server.site_root, relative) is not None
+        return allowed_resource(relative, include_auth=True) and resolve_resource(resource_root(self.server.site_root, relative), relative) is not None
 
     def send_error(self, code, message=None, explain=None):
         if code == 404:
@@ -161,6 +161,13 @@ class SiteHandler(SimpleHTTPRequestHandler):
                 self._bytes(404, page.read_bytes(), "text/html; charset=utf-8")
                 return
         super().send_error(code, message, explain)
+
+    def translate_path(self, path):
+        request = request_path(path)
+        relative = resource_name(request) if request else None
+        if relative in PANEL_RESOURCES:
+            return str(resource_root(self.server.site_root, relative) / relative)
+        return super().translate_path(path)
 
     def list_directory(self, path):
         self.send_error(404, "Not found")

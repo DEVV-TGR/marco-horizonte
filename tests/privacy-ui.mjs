@@ -19,7 +19,7 @@ const storage={getItem:key=>backing.get(key)??null,setItem:(key,value)=>backing.
 let favorites=createFavorites(storage);assert.equal(favorites.has('1'),true);favorites.toggle('2');favorites=createFavorites(storage);assert.equal(favorites.has('2'),true);favorites.clear();assert.equal(backing.get('mh-favorites'),'[]');
 backing.set('mh-favorites','{"future":true}');favorites=createFavorites(storage);assert.equal(favorites.toggle('1').saved,false);assert.equal(backing.get('mh-favorites'),'{"future":true}','Unknown content is never overwritten');
 favorites=createFavorites({getItem:()=>null,setItem(){throw Error('QuotaExceededError');}});assert.equal(favorites.toggle('1').saved,false);assert.equal(favorites.has('1'),true,'Fallback is explicitly limited to the current visit');
-for(const file of ['public/index.html','public/login/index.html','public/painel/index.html'])assert.doesNotMatch(fs.readFileSync(file,'utf8'),/https:\/\/fonts\.(googleapis|gstatic)/);
+for(const file of ['public/index.html','public/login/index.html','privado/painel/index.html'])assert.doesNotMatch(fs.readFileSync(file,'utf8'),/https:\/\/fonts\.(googleapis|gstatic)/);
 const vendor=JSON.parse(fs.readFileSync('public/assets/vendor/manifest.json'));
 for(const entry of vendor)assert.ok(fs.existsSync('public/assets/vendor/'+entry.file));
 console.log('Contactos reais/formatação/custo/fallback, direções sem origem, favoritas antigas/corrupção/quota e assets locais: PASS');

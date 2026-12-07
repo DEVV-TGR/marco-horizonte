@@ -4,7 +4,18 @@
   "functions": {
     "api/index.js": { "maxDuration": 300, "includeFiles": "{conteudo,privado,db}/**" }
   },
-  "rewrites": [{ "source": "/api/(.*)", "destination": "/api/index" }],
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index" },
+    { "source": "/painel", "destination": "/api/index" },
+    { "source": "/painel/", "destination": "/api/index" },
+    { "source": "/painel/index.html", "destination": "/api/index" },
+    { "source": "/js/panel.js", "destination": "/api/index" },
+    { "source": "/js/content-client.js", "destination": "/api/index" },
+    { "source": "/js/panel-pdf-preview.js", "destination": "/api/index" },
+    { "source": "/js/panel-communications.js", "destination": "/api/index" },
+    { "source": "/css/panel.css", "destination": "/api/index" },
+    { "source": "/css/panel-communications.css", "destination": "/api/index" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
