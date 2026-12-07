@@ -1,0 +1,9 @@
+{
+  "outputDirectory": "public",
+  "regions": ["fra1"],
+  "rewrites": [
+    { "source": "/api/saude", "destination": "/api/spike?s=s1" },
+    { "source": "/data/lojas.json", "destination": "/api/spike?s=s4" },
+    { "source": "/data/nao-existe.json", "destination": "/api/spike?s=s4" }
+  ]
+}
