@@ -3,9 +3,10 @@
 // de tests/test_communications.py e acrescenta os casos do plano (Review Focus 1 e 2).
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import test from 'node:test';
 import { handle } from '../../server/app.js';
-import { createTransport, dispatch, dispatchSoon, enqueue, markUncertain, smtpConfigured } from '../../server/communications/mail.js';
+import { createTransport, deliveryUncertain, dispatch, dispatchSoon, enqueue, markUncertain, SendError, smtpConfigured } from '../../server/communications/mail.js';
 import { loadConfig } from '../../server/config.js';
 import { createTestDb } from './helpers/db.mjs';
 import { createFakeBlob } from './helpers/fake-blob.mjs';
@@ -83,7 +84,8 @@ test('envio com sucesso: sent, MIME apagado, envelope com o endereço do remeten
 test('falha SMTP → failed com a mensagem genérica, sem detalhes do servidor, e nunca repetido automaticamente', async () => {
   const { deps, transport, queue, row } = await setup();
   const id = await queue();
-  transport.failWith = new Error('535 5.7.8 autenticação falhou para suporte@marcohorizonte.pt em servidor.equiregis.eu');
+  // Recusa do servidor (com código SMTP): de certeza não foi aceite. A mensagem do erro nunca vai para os logs.
+  transport.failWith = Object.assign(new SendError(false), { message: '535 5.7.8 autenticação falhou para suporte@marcohorizonte.pt em servidor.equiregis.eu' });
   const logged = [];
   const original = { log: console.log, error: console.error, warn: console.warn };
   for (const level of Object.keys(original)) console[level] = (...args) => logged.push(args.join(' '));
@@ -177,9 +179,30 @@ test('a campanha passa a sent quando todos saem, ou a failed se algum falhou', a
   const state = async id => (await db.query('SELECT state FROM campaigns WHERE id = $1', [id])).rows[0].state;
   assert.equal(await state(ok.campaignId), 'sent');
   await campaignFor(db, deps, { campaignId: 'b'.repeat(32), email: 'tres@example.test' });
-  transport.failWith = new Error('recusado');
+  transport.failWith = new SendError(false);
   await dispatch(deps);
   assert.equal(await state('b'.repeat(32)), 'failed');
+});
+
+test('ligação perdida a meio da transmissão → uncertain (pode ter sido aceite) e nunca repetido', async () => {
+  const { deps, transport, queue, row } = await setup();
+  const id = await queue();
+  transport.failWith = new SendError(true);
+  assert.deepEqual(await dispatch(deps), { sent: 0, failed: 1 });
+  const uncertain = await row(id);
+  assert.equal(uncertain.state, 'uncertain');
+  assert.equal(uncertain.error, UNCERTAIN);
+  transport.failWith = null;
+  assert.deepEqual(await dispatch(deps), { sent: 0, failed: 0 });
+  assert.equal(transport.sent.length, 0);
+});
+
+test('exceção inesperada do transporte (sem SendError) → uncertain, por precaução', async () => {
+  const { deps, transport, queue, row } = await setup();
+  const id = await queue();
+  transport.failWith = new TypeError('algo correu mal');
+  await dispatch(deps);
+  assert.equal((await row(id)).state, 'uncertain');
 });
 
 test('sending antigo passa a uncertain (há mais de 15 min) e nunca é repetido', async () => {
@@ -267,26 +290,147 @@ test('confirmação da newsletter em modo SMTP sai logo a seguir ao pedido', asy
   assert.deepEqual(transport.sent.map(m => m.to), ['nova@example.test']);
 });
 
-test('createTransport: SSL → secure; STARTTLS → requireTLS; timeout de 12 s; login só com utilizador; modo local → null', () => {
+/**
+ * Ligação SMTP falsa com a interface da SMTPConnection do nodemailer. `script` diz o que acontece em cada fase:
+ * um erro (no callback, ou emitido como evento 'error' do socket) ou nada (sucesso).
+ */
+function fakeConnection(script = {}) {
   const calls = [];
   const factory = options => {
-    calls.push(options);
-    return { sendMail: async message => calls.push(message) };
+    const smtp = new EventEmitter();
+    calls.push(['options', options]);
+    const step = (name, callback, ...args) => {
+      calls.push([name, ...args]);
+      const outcome = script[name];
+      if (outcome?.event) return setImmediate(() => smtp.emit('error', outcome.event));
+      setImmediate(() => callback(outcome ?? null));
+    };
+    smtp.connect = callback => step('connect', callback);
+    smtp.login = (auth, callback) => step('login', callback, auth);
+    smtp.send = (envelope, raw, callback) => step('send', callback, envelope, Buffer.from(raw));
+    smtp.quit = () => calls.push(['quit']);
+    smtp.close = () => calls.push(['close']);
+    return smtp;
   };
+  return { factory, calls };
+}
+
+const smtpError = (code, responseCode) => Object.assign(new Error('detalhes do servidor'), { code, ...(responseCode ? { responseCode } : {}) });
+
+test('createTransport: SSL → secure; STARTTLS → requireTLS; timeout de 12 s; login só com utilizador; modo local → null', async () => {
+  const { factory, calls } = fakeConnection();
   assert.equal(createTransport(loadConfig(devEnv), factory), null);
   assert.equal(createTransport(loadConfig({ ...SMTP_ENV, MH_SMTP_HOST: '' }), factory), null);
-  createTransport(loadConfig({ ...SMTP_ENV, MH_SMTP_SECURITY: 'ssl', MH_SMTP_USER: 'suporte@marcohorizonte.pt', MH_SMTP_PASSWORD: 'x' }), factory);
-  assert.deepEqual(calls[0], {
-    host: 'smtp.example.test', port: 465, secure: true, requireTLS: false,
-    auth: { user: 'suporte@marcohorizonte.pt', pass: 'x' },
-    connectionTimeout: 12_000, greetingTimeout: 12_000, socketTimeout: 12_000, logger: false
-  });
+  const ssl = createTransport(loadConfig({ ...SMTP_ENV, MH_SMTP_SECURITY: 'ssl', MH_SMTP_USER: 'suporte@marcohorizonte.pt', MH_SMTP_PASSWORD: 'x' }), factory);
+  await ssl.send({ from: 'a@x.pt', to: 'b@x.pt', raw: Buffer.from('mime') });
+  assert.deepEqual(calls, [
+    ['options', { host: 'smtp.example.test', port: 465, secure: true, requireTLS: false, connectionTimeout: 12_000, greetingTimeout: 12_000, socketTimeout: 12_000, logger: false }],
+    ['connect'],
+    ['login', { user: 'suporte@marcohorizonte.pt', pass: 'x' }],
+    ['send', { from: 'a@x.pt', to: ['b@x.pt'] }, Buffer.from('mime')],
+    ['quit']
+  ]);
+  calls.length = 0;
   const starttls = createTransport(loadConfig({ ...SMTP_ENV, MH_SMTP_SECURITY: 'starttls' }), factory);
-  assert.equal(calls[1].port, 587);
-  assert.equal(calls[1].secure, false);
-  assert.equal(calls[1].requireTLS, true);
-  assert.equal(calls[1].auth, undefined);
-  return starttls.send({ from: 'a@x.pt', to: 'b@x.pt', raw: Buffer.from('mime') }).then(() => {
-    assert.deepEqual(calls[2], { envelope: { from: 'a@x.pt', to: ['b@x.pt'] }, raw: Buffer.from('mime') });
+  await starttls.send({ from: 'a@x.pt', to: 'b@x.pt', raw: Buffer.from('mime') });
+  assert.equal(calls[0][1].port, 587);
+  assert.equal(calls[0][1].secure, false);
+  assert.equal(calls[0][1].requireTLS, true);
+  assert.deepEqual(calls.map(([name]) => name), ['options', 'connect', 'send', 'quit'], 'sem utilizador não há login');
+});
+
+test('createTransport distingue «não foi aceite» (failed) de «pode ter sido aceite» (uncertain)', async () => {
+  const cases = [
+    ['servidor recusa a ligação', { connect: smtpError('ECONNECTION') }, false],
+    ['timeout a ligar', { connect: smtpError('ETIMEDOUT') }, false],
+    ['autenticação recusada (535)', { login: smtpError('EAUTH', 535) }, false],
+    ['socket cai durante a autenticação', { login: { event: smtpError('ECONNECTION') } }, false],
+    ['destinatário recusado (550)', { send: smtpError('EENVELOPE', 550) }, false],
+    ['mensagem recusada no fim do DATA (554)', { send: smtpError('EMESSAGE', 554) }, false],
+    ['recusa temporária (451)', { send: smtpError('EMESSAGE', 451) }, false],
+    ['timeout depois de enviar os dados, sem resposta', { send: smtpError('ETIMEDOUT') }, true],
+    ['ligação fechada a meio da transmissão (evento do socket)', { send: { event: smtpError('ECONNECTION') } }, true],
+    ['resposta inesperada sem código', { send: smtpError('EPROTOCOL') }, true]
+  ];
+  for (const [name, script, uncertain] of cases) {
+    const { factory, calls } = fakeConnection(script);
+    const transport = createTransport(loadConfig({ ...SMTP_ENV, MH_SMTP_USER: 'suporte@marcohorizonte.pt', MH_SMTP_PASSWORD: 'x' }), factory);
+    await assert.rejects(transport.send({ from: 'a@x.pt', to: 'b@x.pt', raw: Buffer.from('mime') }), error => {
+      assert.ok(error instanceof SendError, name);
+      assert.equal(error.uncertain, uncertain, name);
+      assert.ok(!error.message.includes('detalhes do servidor'), `${name}: o erro do servidor não passa`);
+      return true;
+    });
+    assert.equal(calls.at(-1)[0], 'close', `${name}: a ligação é fechada`);
+  }
+});
+
+test('deliveryUncertain: só incerto depois de começar a transmitir e sem código SMTP de recusa', () => {
+  assert.equal(deliveryUncertain('connect', smtpError('ETIMEDOUT')), false);
+  assert.equal(deliveryUncertain('login', smtpError('ECONNECTION')), false);
+  assert.equal(deliveryUncertain('transmit', smtpError('ETIMEDOUT')), true);
+  assert.equal(deliveryUncertain('transmit', smtpError('EMESSAGE', 552)), false);
+  assert.equal(deliveryUncertain('transmit', smtpError('EENVELOPE')), false, 'validação local, nada saiu');
+  assert.equal(deliveryUncertain('transmit', undefined), true);
+});
+
+/**
+ * Servidor SMTP mínimo em 127.0.0.1 (sem TLS), para provar a classificação com a ligação real do nodemailer.
+ * `mode`: 'ok' (aceita), 'rcpt550' (recusa o destinatário), 'dropAfterData' (recebe a mensagem inteira e fecha
+ * a ligação sem responder ao ponto final: o caso em que a mensagem pode ter sido aceite).
+ */
+async function localSmtp(mode) {
+  const { createServer } = await import('node:net');
+  const server = createServer(socket => {
+    let data = false;
+    let buffer = '';
+    socket.write('220 teste ESMTP\r\n');
+    socket.on('data', chunk => {
+      buffer += chunk.toString('latin1');
+      let index;
+      while ((index = data ? buffer.indexOf('\r\n.\r\n') : buffer.indexOf('\r\n')) >= 0) {
+        if (data) {
+          buffer = buffer.slice(index + 5);
+          data = false;
+          if (mode === 'dropAfterData') return socket.destroy();
+          socket.write('250 2.0.0 aceite\r\n');
+          continue;
+        }
+        const line = buffer.slice(0, index);
+        buffer = buffer.slice(index + 2);
+        const command = line.slice(0, 4).toUpperCase();
+        if (command === 'EHLO' || command === 'HELO') socket.write('250 teste\r\n');
+        else if (command === 'MAIL') socket.write('250 2.1.0 ok\r\n');
+        else if (command === 'RCPT') socket.write(mode === 'rcpt550' ? '550 5.1.1 utilizador desconhecido\r\n' : '250 2.1.5 ok\r\n');
+        else if (command === 'DATA') { data = true; socket.write('354 continue\r\n'); }
+        else if (command === 'QUIT') { socket.write('221 adeus\r\n'); socket.end(); }
+        else if (command === 'RSET') socket.write('250 ok\r\n');
+        else socket.write('502 não implementado\r\n');
+      }
+    });
+    socket.on('error', () => {});
   });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  return { port: server.address().port, close: () => new Promise(resolve => server.close(resolve)) };
+}
+
+test('createTransport com a ligação SMTP real do nodemailer: aceite, recusado (550) e queda depois dos dados', async () => {
+  const { default: SMTPConnection } = await import('nodemailer/lib/smtp-connection');
+  const send = async mode => {
+    const server = await localSmtp(mode);
+    // Só nos testes: sem TLS e na porta do servidor local; o resto das opções é o de produção.
+    const factory = options => new SMTPConnection({ ...options, host: '127.0.0.1', port: server.port, secure: false, requireTLS: false, ignoreTLS: true, socketTimeout: 2000 });
+    try {
+      await createTransport(loadConfig(SMTP_ENV), factory).send({ from: 'a@x.pt', to: 'b@x.pt', raw: Buffer.from('Subject: t\r\n\r\ncorpo\r\n') });
+      return 'sent';
+    } catch (error) {
+      assert.ok(error instanceof SendError);
+      return error.uncertain ? 'uncertain' : 'failed';
+    } finally {
+      await server.close();
+    }
+  };
+  assert.equal(await send('ok'), 'sent');
+  assert.equal(await send('rcpt550'), 'failed');
+  assert.equal(await send('dropAfterData'), 'uncertain');
 });
