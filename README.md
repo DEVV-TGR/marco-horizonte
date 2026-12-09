@@ -1,20 +1,35 @@
 # Marco Horizonte
 
-Site e painel das nove lojas. HTML/CSS e módulos JavaScript no navegador; Python e SQLite no servidor. Sem dependências npm ou Python externas.
+Site e painel das nove lojas. HTML/CSS e módulos JavaScript no navegador; no servidor, uma função Node.js na Vercel com Postgres (Neon) e Blob (reescrita em curso, ver `docs/vercel/`).
 
 ## Correr localmente
 
-Requisitos: Node.js 24.x (ver `engines`) e Python 3.9+.
+O arranque local é a mesma função da Vercel que corre na preview e em produção (`vercel dev`), ligada ao ramo `dev` do Neon e aos Blob stores de testes. O servidor Python (`server.py`) já não serve o painel nem os formulários: fica só para os testes Python até ser removido (Tarefa 12).
+
+Requisitos: Node.js 24.x (ver `engines`) e a CLI da Vercel.
+
+Primeira vez (uma só vez por computador):
+
+```sh
+npm ci
+npm i -g vercel
+vercel login
+vercel link        # equipa dev-plus1, projeto marco-horizonte
+```
+
+Depois, sempre:
 
 ```sh
 npm run dev
 ```
 
-Abra http://127.0.0.1:8011. Painel: http://127.0.0.1:8011/painel/.
-Conta local de demonstração: `adminlogin` / `123456`.
-Se a porta estiver ocupada, o comando escolhe outra e mostra o endereço. Pode fixar a porta: `npm run dev -- --port 8013`.
+Abra http://localhost:3000 (use `localhost`, não `127.0.0.1`: é a única origem que o servidor aceita em Development). Painel: http://localhost:3000/painel/. Use o Chrome ou o Firefox: o cookie da sessão é `Secure`, e estes browsers aceitam-no em `localhost`.
 
-`npm run dev` não precisa de `npm install`, mas `npm test` precisa de `npm ci` (dependências da função da Vercel). O comando carrega `.env`, inicia o servidor e usa conteúdo partilhado por defeito: o que guardar no painel fica visível no site. Atualize a página pública após guardar.
+- As variáveis vêm do ambiente **Development** da Vercel; o `vercel dev` lê-as sozinho e nenhum valor fica no repositório. Para as ter também num ficheiro (por exemplo para `npm run db:migrate`): `vercel env pull .env.local --environment=development` (o `.env.local` está no `.gitignore`).
+- Conta do painel: as contas são por ramo do Neon. Para entrar localmente é preciso uma conta no ramo `dev`, criada com `node scripts/conta.mjs adicionar <email>` e o SQL gerado colado no SQL Editor do Neon, no ramo `dev` (ver `docs/vercel/REGISTO.md`).
+- O correio fica em modo `local`: nada sai por e-mail; as mensagens aparecem na caixa de saída do painel.
+
+`npm test` precisa de `npm ci` e ainda corre os testes Python (Python 3.9+) até à Tarefa 12.
 
 ## Estrutura
 
@@ -62,7 +77,7 @@ A página de contactos reúne o atendimento em loja, o formulário e o e-mail ge
 
 Faltam dados reais da entidade, NIF, registo, sede, contactos de privacidade, entidades das lojas, registos no Livro de Reclamações, alojamento e contratos de fornecedores. Consulte `public/data/legal.json` e [o guia das comunicações](docs/COMUNICACOES.md). Não use dados reais no ambiente de teste.
 
-`npm start` exige as salvaguardas de produção já existentes: contas individuais fora da raiz pública e HTTPS com cookie Secure. Os novos formulários ficam bloqueados em produção até configurar SMTP com destinatários explícitos, origem HTTPS, identidade e contacto de privacidade, definir `MH_LEGAL_READY=1` e aprovar o documento em `public/data/legal.json` (`status: "approved"`, `productionApproved: true`) após completar os dados e rever o texto. Não publique apenas alterando estas flags.
+O servidor Python antigo (até à Tarefa 12, sem `npm start`) exige as salvaguardas de produção já existentes: contas individuais fora da raiz pública e HTTPS com cookie Secure. Os novos formulários ficam bloqueados em produção até configurar SMTP com destinatários explícitos, origem HTTPS, identidade e contacto de privacidade, definir `MH_LEGAL_READY=1` e aprovar o documento em `public/data/legal.json` (`status: "approved"`, `productionApproved: true`) após completar os dados e rever o texto. Não publique apenas alterando estas flags.
 
 Coloque um proxy HTTPS à frente do servidor, preserve o Host e defina `MH_SECURE_COOKIE=1`. Em produção, use uma pasta privada de dados (`MH_DATA_DIR`) e faça cópias das duas bases SQLite e de `newsletter.key`. O servidor não é um serviço de envio de e-mail em massa; para listas grandes, adote um fornecedor com filas, limites e gestão de devoluções.
 

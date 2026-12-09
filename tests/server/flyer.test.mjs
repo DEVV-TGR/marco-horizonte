@@ -109,8 +109,8 @@ test('publicar um folheto: valida, copia para folhetos/, apaga o pendente, grava
   assert.deepEqual(blob.publico.files.get(pdf).body, PDF);
   assert.equal(blob.publico.files.get(pdf).contentType, 'application/pdf');
   assert.deepEqual(await getFlyer(db), expected);
-  assert.deepEqual(blob.privado.json(SNAPSHOT.folheto), { ...BASE.flyer, ...expected });
-  assert.deepEqual(blob.privado.json(SNAPSHOT.pdf), { url: blob.publico.files.get(pdf).url });
+  assert.deepEqual(blob.privado.json(SNAPSHOT)?.folheto, { ...BASE.flyer, ...expected });
+  assert.deepEqual(blob.privado.json(SNAPSHOT)?.pdf, { url: blob.publico.files.get(pdf).url });
   assert.deepEqual(cdn.purged, ['mh-conteudo-production']);
   const redirect = await call('GET', '/data/folheto-publicado.pdf', { auth: false });
   assert.equal(redirect.status, 302);
@@ -124,7 +124,7 @@ test('PDF com /JavaScript é recusado e o pendente é apagado; o folheto publica
   assert.equal((await publish()).status, 200);
   const anterior = await getFlyer(db);
   const [anteriorPdf] = published();
-  const snapshot = blob.privado.json(SNAPSHOT.folheto);
+  const snapshot = blob.privado.json(SNAPSHOT)?.folheto;
   const pendente = await upload(PDF.toString('latin1').replace('/Catalog', '/Catalog /OpenAction /JavaScript'));
   const r = await call('PUT', '/api/flyer', { body: { flyer: { ...FLYER, titulo: 'Novo' }, pathname: pendente } });
   assert.equal(r.status, 400);
@@ -133,7 +133,7 @@ test('PDF com /JavaScript é recusado e o pendente é apagado; o folheto publica
   assert.deepEqual(pending(), []);
   assert.deepEqual(await getFlyer(db), anterior);
   assert.deepEqual(published(), [anteriorPdf]);
-  assert.deepEqual(blob.privado.json(SNAPSHOT.folheto), snapshot);
+  assert.deepEqual(blob.privado.json(SNAPSHOT)?.folheto, snapshot);
 });
 
 test('cada ação ativa do PDF é recusada; /Pages e /JSON não são confundidos', async () => {
@@ -220,7 +220,7 @@ test('substituir o folheto apaga o PDF anterior do Blob', async () => {
   assert.notEqual(atual[0], primeiro);
   assert.equal(blob.publico.has(primeiro), false);
   assert.equal((await getFlyer(db)).titulo, 'Segundo');
-  assert.deepEqual(blob.privado.json(SNAPSHOT.pdf), { url: blob.publico.files.get(atual[0]).url });
+  assert.deepEqual(blob.privado.json(SNAPSHOT)?.pdf, { url: blob.publico.files.get(atual[0]).url });
 });
 
 test('DELETE /api/flyer repõe o exemplo e apaga o PDF', async () => {
@@ -231,8 +231,8 @@ test('DELETE /api/flyer repõe o exemplo e apaga o PDF', async () => {
   assert.deepEqual(await response.json(), { flyer: null });
   assert.equal(await getFlyer(db), null);
   assert.deepEqual(published(), []);
-  assert.deepEqual(blob.privado.json(SNAPSHOT.folheto), BASE.flyer);
-  assert.deepEqual(blob.privado.json(SNAPSHOT.pdf), { url: null });
+  assert.deepEqual(blob.privado.json(SNAPSHOT)?.folheto, BASE.flyer);
+  assert.deepEqual(blob.privado.json(SNAPSHOT)?.pdf, { url: null });
   assert.equal((await call('GET', '/data/folheto-publicado.pdf', { auth: false })).status, 404);
   // Repor sem folheto publicado também funciona.
   assert.equal((await call('DELETE', '/api/flyer', { body: {} })).status, 200);
@@ -277,7 +277,7 @@ test('falha a publicar o snapshot: 503, o folheto fica gravado e o PDF anterior 
   assert.equal(published().length, 2);
   // A gravação seguinte publica; o PDF órfão fica para a limpeza do cron (Tarefa 11).
   assert.equal((await call('PUT', '/api/content', { body: { store: structuredClone(BASE.stores[0]) } })).status, 200);
-  assert.equal(blob.privado.json(SNAPSHOT.folheto).titulo, 'Segundo');
+  assert.equal(blob.privado.json(SNAPSHOT)?.folheto.titulo, 'Segundo');
 });
 
 test('falha na purga da CDN: o PDF anterior é mantido (a cache ainda pode apontar para ele)', async (t) => {
@@ -323,8 +323,8 @@ test('importação com folheto grava as lojas e o folheto juntos', async () => {
   assert.equal(body.flyer.titulo, FLYER.titulo);
   assert.equal((await getFlyer(db)).titulo, FLYER.titulo);
   assert.equal(published().length, 1);
-  assert.equal(blob.privado.json(SNAPSHOT.lojas)[0].nome, 'Importada');
-  assert.equal(blob.privado.json(SNAPSHOT.folheto).titulo, FLYER.titulo);
+  assert.equal(blob.privado.json(SNAPSHOT)?.lojas[0].nome, 'Importada');
+  assert.equal(blob.privado.json(SNAPSHOT)?.folheto.titulo, FLYER.titulo);
 });
 
 test('importação com PDF inválido não altera nada e apaga o pendente', async () => {

@@ -2,7 +2,7 @@
 // Cada gravação do painel regrava o JSON que o site lê; a CDN guarda as respostas 60 s e a publicação
 // apaga essa cache pela etiqueta, para o painel e o site verem logo a alteração.
 //
-//   painel → PUT /api/content → Postgres (commit) → publishSnapshot → Blob privado (publicado/*.json)
+//   painel → PUT /api/content → Postgres (commit) → publishSnapshot → Blob privado (publicado/conteudo.json)
 //                                                                  → apaga a cache da CDN (etiqueta)
 //   site → GET /data/lojas.json → CDN (60 s) → função → Blob privado, lido sem cache (sem base de dados)
 //
@@ -14,12 +14,10 @@ import { json } from '../http.js';
 import { BASE } from './base.js';
 import { getContent, inFlyerOrder, mergeStores } from './repository.js';
 
-export const SNAPSHOT = Object.freeze({
-  lojas: 'publicado/lojas.json',
-  folheto: 'publicado/folheto.json',
-  // Ponteiro para o PDF publicado ({ url } ou { url: null }); o PDF em si é gravado pela Tarefa 6, no store público.
-  pdf: 'publicado/folheto-pdf.json'
-});
+// Um só ficheiro com tudo o que o site lê: { lojas, folheto, pdf: { url } }. Um put no mesmo caminho troca o
+// ficheiro inteiro, por isso o site vê sempre uma publicação completa (nunca lojas de uma e folheto de outra,
+// nem os metadados novos do folheto com o PDF antigo). O PDF em si é gravado pela Tarefa 6, no store público.
+export const SNAPSHOT = 'publicado/conteudo.json';
 
 export const PUBLIC_CACHE = 'public, s-maxage=60, stale-while-revalidate=300';
 const STATIC_CACHE = 'public, s-maxage=300';
@@ -37,7 +35,7 @@ const snapshotOptions = { contentType: JSON_TYPE, allowOverwrite: true, cacheCon
  * Regrava o snapshot (no Blob privado, ver o topo) a partir da base de dados. Corre DEPOIS do commit da gravação.
  * As publicações correm uma de cada vez (advisory lock): cada uma lê o estado depois do seu commit e escreve-o
  * antes de a seguinte ler, por isso a última a escrever tem sempre o estado mais recente.
- * Lança se a escrita no Blob falhar; a purga da CDN é só registada se falhar (a cache expira em 60 s).
+ * Uma única escrita no Blob: se falhar, o snapshot anterior fica inteiro. Lança nesse caso; a purga da CDN é só registada se falhar (a cache expira em 60 s).
  * @returns {Promise<{ purged: boolean }>} se a cache da CDN foi apagada (quem apaga ficheiros antigos precisa de saber)
  */
 export async function publishSnapshot(deps) {
@@ -46,9 +44,12 @@ export async function publishSnapshot(deps) {
     const { stores } = await getContent(tx);
     const { rows } = await tx.query('SELECT metadata, blob_url FROM flyer WHERE id = 1');
     const flyer = rows[0] ?? null;
-    await deps.blob.privado.put(SNAPSHOT.lojas, JSON.stringify(mergeStores(stores)), snapshotOptions);
-    await deps.blob.privado.put(SNAPSHOT.folheto, JSON.stringify({ ...BASE.flyer, ...(flyer ? inFlyerOrder(flyer.metadata) : {}) }), snapshotOptions);
-    await deps.blob.privado.put(SNAPSHOT.pdf, JSON.stringify({ url: flyer?.blob_url ?? null }), snapshotOptions);
+    const snapshot = {
+      lojas: mergeStores(stores),
+      folheto: { ...BASE.flyer, ...(flyer ? inFlyerOrder(flyer.metadata) : {}) },
+      pdf: { url: flyer?.blob_url ?? null }
+    };
+    await deps.blob.privado.put(SNAPSHOT, JSON.stringify(snapshot), snapshotOptions);
   });
   try {
     await deps.cdn.purgeTag(cacheTag(deps.config));
@@ -73,23 +74,28 @@ async function tag(deps) {
 
 const unavailable = () => json(503, { error: 'Conteúdo temporariamente indisponível. Tente novamente dentro de momentos.' });
 
-async function snapshotFile(deps, pathname, fallback) {
-  let file;
+/** O snapshot publicado ({ lojas, folheto, pdf }), ou null se ainda não houve publicação. Lança se o Blob falhar. */
+async function readSnapshot(deps) {
+  const file = await deps.blob.privado.get(SNAPSHOT);
+  return file ? new Response(file.stream).json() : null;
+}
+
+async function snapshotPart(deps, part, fallback) {
+  let snapshot;
   try {
-    file = await deps.blob.privado.get(pathname);
+    snapshot = await readSnapshot(deps);
   } catch {
     console.error('[mh] leitura do snapshot falhou');
     return unavailable();
   }
   await tag(deps);
-  return publicResponse(200, file ? file.stream : JSON.stringify(fallback), PUBLIC_CACHE);
+  return publicResponse(200, JSON.stringify(snapshot?.[part] ?? fallback), PUBLIC_CACHE);
 }
 
 async function publishedPdf(deps) {
   let pointer = null;
   try {
-    const file = await deps.blob.privado.get(SNAPSHOT.pdf);
-    if (file) pointer = await new Response(file.stream).json();
+    pointer = (await readSnapshot(deps))?.pdf ?? null;
   } catch {
     console.error('[mh] leitura do snapshot falhou');
     return unavailable();
@@ -117,8 +123,8 @@ function legal(deps) {
 /** Leituras públicas de /data/*. Nenhuma toca na base de dados. */
 export async function readPublic(name, deps) {
   switch (name) {
-    case 'lojas': return snapshotFile(deps, SNAPSHOT.lojas, BASE.stores);
-    case 'folheto': return snapshotFile(deps, SNAPSHOT.folheto, BASE.flyer);
+    case 'lojas': return snapshotPart(deps, 'lojas', BASE.stores);
+    case 'folheto': return snapshotPart(deps, 'folheto', BASE.flyer);
     case 'folheto-publicado.pdf': return publishedPdf(deps);
     case 'config': return publicResponse(200, JSON.stringify({ ...BASE.config, contentMode: 'server' }), STATIC_CACHE);
     case 'legal': return publicResponse(200, JSON.stringify(legal(deps)), STATIC_CACHE);
