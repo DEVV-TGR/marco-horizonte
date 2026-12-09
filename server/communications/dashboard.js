@@ -103,11 +103,24 @@ async function setStatus(deps, data) {
   return { message: 'Estado atualizado.' };
 }
 
-/** Só um envio `failed` volta à fila: `uncertain` exige confirmar com o fornecedor (Review Focus 2). */
+/**
+ * Só um envio `failed` volta à fila: `uncertain` exige confirmar com o fornecedor (Review Focus 2).
+ * Se for de uma campanha, a campanha volta a «em fila» na mesma transação; o dispatch volta a fechá-la (sent, ou
+ * failed se este ou outro envio falhar). Sem isto ficava failed mesmo depois de o retry sair (revisão do PR #11).
+ */
 async function retry(deps, data) {
   const id = submissionId(data);
-  const { rows } = await deps.db.query("UPDATE mail SET state = 'queued', error = NULL WHERE id = $1 AND state = 'failed' RETURNING id", [id]);
-  if (rows.length === 0) throw new CommunicationError('Só é possível repetir um envio que falhou.');
+  const retried = await deps.db.transaction(async tx => {
+    const { rows } = await tx.query(
+      "UPDATE mail SET state = 'queued', error = NULL WHERE id = $1 AND state = 'failed' RETURNING campaign_id, subscriber_id",
+      [id]
+    );
+    if (rows.length === 0) return false;
+    const { campaign_id: campaignId, subscriber_id: subscriberId } = rows[0];
+    if (campaignId && subscriberId) await tx.query("UPDATE campaigns SET state = 'queued' WHERE id = $1 AND state = 'failed'", [campaignId]);
+    return true;
+  });
+  if (!retried) throw new CommunicationError('Só é possível repetir um envio que falhou.');
   dispatchSoon(deps, [id]);
   return { message: 'Envio colocado novamente em fila.' };
 }

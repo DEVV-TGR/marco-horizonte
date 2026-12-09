@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { handle } from '../../server/app.js';
 import { createSession, passwordRecord } from '../../server/auth.js';
-import { readText } from '../../server/communications/mail.js';
+import { markUncertain, readText, SendError, settleCampaigns } from '../../server/communications/mail.js';
 import { unsubscribeToken } from '../../server/communications/newsletter.js';
 import { loadConfig } from '../../server/config.js';
 import { createTestDb } from './helpers/db.mjs';
@@ -277,7 +277,7 @@ test('um teste que falhou não marca a campanha como falhada', async () => {
   const { db, post, transport, pending } = await setup({ ...devEnv, ...SMTP, MH_TEST_EMAIL: 'teste-interno@example.test' });
   await subscriber(db, 1);
   const id = await draft(post);
-  transport.failWith = new Error('recusado');
+  transport.failWith = new SendError(false);
   await post('/api/communications/test', { id });
   await Promise.all(pending);
   transport.failWith = null;
@@ -422,4 +422,118 @@ test('pedido com sessão mas de outra origem → 403, sem alterar nada', async (
   }), deps);
   assert.equal(response.status, 403);
   assert.equal((await db.query('SELECT count(*)::int AS n FROM campaigns')).rows[0].n, 0);
+});
+
+// Revisão do PR #11: o estado da campanha acompanha sempre a fila (retry, cancelamento e envio incerto).
+
+/** Campanha `queued` com um envio em fila para cada subscritor (como o sendCampaign a deixa, sem o dispatch). */
+async function queuedCampaign(db, deps, subscriberIds, id = hex(70)) {
+  const { enqueue } = await import('../../server/communications/mail.js');
+  await db.query("INSERT INTO campaigns (id, subject, body, flyer, state) VALUES ($1, 'Novidades', 'Texto', false, 'queued')", [id]);
+  const mailIds = [];
+  for (const subscriberId of subscriberIds) {
+    const { rows: [{ email }] } = await db.query('SELECT email FROM subscribers WHERE id = $1', [subscriberId]);
+    mailIds.push(await db.transaction(tx => enqueue(tx, deps, { recipient: email, subject: 'Novidades', body: 'Texto', campaignId: id, subscriberId })));
+  }
+  return { id, mailIds };
+}
+
+const campaignState = async (db, id = hex(70)) => (await db.query('SELECT state FROM campaigns WHERE id = $1', [id])).rows[0].state;
+
+test('campanha failed → retry do último envio falhado → sent', async () => {
+  const { db, deps, post, transport, pending } = await setup({ ...devEnv, ...SMTP });
+  const { dispatch } = await import('../../server/communications/mail.js');
+  const { mailIds: [mailId] } = await queuedCampaign(db, deps, [await subscriber(db, 1)]);
+  transport.failWith = new SendError(false);
+  await dispatch(deps);
+  assert.equal(await campaignState(db), 'failed');
+  transport.failWith = null;
+  assert.equal((await post('/api/communications/retry', { id: mailId })).status, 200);
+  // A campanha volta a «em fila» na mesma transação do retry, antes de o envio sair.
+  await Promise.all(pending);
+  assert.deepEqual(transport.sent.map(m => m.to), ['pessoa1@example.test']);
+  assert.equal(await campaignState(db), 'sent');
+});
+
+test('retry de um envio quando outro da mesma campanha continua falhado → a campanha fica failed', async () => {
+  const { db, deps, post, transport, pending } = await setup({ ...devEnv, ...SMTP });
+  const { dispatch } = await import('../../server/communications/mail.js');
+  const { mailIds: [first] } = await queuedCampaign(db, deps, [await subscriber(db, 1), await subscriber(db, 2)]);
+  transport.failWith = new SendError(false);
+  await dispatch(deps);
+  assert.equal(await campaignState(db), 'failed');
+  transport.failWith = null;
+  await post('/api/communications/retry', { id: first });
+  await Promise.all(pending);
+  assert.equal(await campaignState(db), 'failed');
+});
+
+test('retry de um teste (sem subscritor) não reabre a campanha', async () => {
+  const { db, deps, post, pending } = await setup({ ...devEnv, ...SMTP });
+  const { enqueue } = await import('../../server/communications/mail.js');
+  await db.query("INSERT INTO campaigns (id, subject, body, flyer, state) VALUES ($1, 'Novidades', 'Texto', false, 'failed')", [hex(70)]);
+  const testId = await db.transaction(tx => enqueue(tx, deps, { recipient: 'interno@example.test', subject: '[TESTE] Novidades', body: 'Texto', campaignId: hex(70) }));
+  await db.query("UPDATE mail SET state = 'failed' WHERE id = $1", [testId]);
+  await post('/api/communications/retry', { id: testId });
+  await Promise.all(pending);
+  assert.equal(await campaignState(db), 'failed');
+});
+
+test('o último destinatário cancela a subscrição antes do envio → a campanha fecha logo (não fica em fila)', async () => {
+  const { db, deps } = await setup({ ...devEnv, ...SMTP });
+  const { createHash } = await import('node:crypto');
+  const subscriberId = await subscriber(db, 1);
+  const token = unsubscribeToken(deps.config, subscriberId);
+  await db.query('UPDATE subscribers SET unsubscribe_token_hash = $2 WHERE id = $1', [subscriberId, createHash('sha256').update(token).digest('hex')]);
+  await queuedCampaign(db, deps, [subscriberId]);
+  const response = await handle(new Request(`${ORIGIN}/api/newsletter/action`, {
+    method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN, 'x-real-ip': '198.51.100.21' },
+    body: JSON.stringify({ action: 'unsubscribe', token })
+  }), deps);
+  assert.equal(response.status, 200);
+  assert.deepEqual((await db.query('SELECT state FROM mail')).rows, [{ state: 'cancelled' }]);
+  assert.equal(await campaignState(db), 'sent');
+});
+
+test('o último destinatário deixou de estar ativo e o dispatch cancela o envio → a campanha fecha', async () => {
+  const { db, deps, transport } = await setup({ ...devEnv, ...SMTP });
+  const { dispatch } = await import('../../server/communications/mail.js');
+  const keep = await subscriber(db, 1);
+  const gone = await subscriber(db, 2);
+  await queuedCampaign(db, deps, [keep, gone]);
+  await db.query("UPDATE subscribers SET status = 'unsubscribed' WHERE id = $1", [gone]);
+  await dispatch(deps);
+  assert.deepEqual(transport.sent.map(m => m.to), ['pessoa1@example.test']);
+  assert.deepEqual((await db.query('SELECT state FROM mail ORDER BY state')).rows.map(r => r.state), ['cancelled', 'sent']);
+  assert.equal(await campaignState(db), 'sent');
+});
+
+test('o último envio fica uncertain (no envio ou pelo markUncertain) → a campanha fecha como failed', async () => {
+  const lost = await setup({ ...devEnv, ...SMTP });
+  const { dispatch } = await import('../../server/communications/mail.js');
+  await queuedCampaign(lost.db, lost.deps, [await subscriber(lost.db, 1)]);
+  lost.transport.failWith = new SendError(true);
+  await dispatch(lost.deps);
+  assert.equal(await campaignState(lost.db), 'failed');
+
+  const interrupted = await setup({ ...devEnv, ...SMTP });
+  const { mailIds: [mailId] } = await queuedCampaign(interrupted.db, interrupted.deps, [await subscriber(interrupted.db, 1)]);
+  // A função morreu a meio do envio: a linha ficou em sending e a campanha em fila.
+  await interrupted.db.query("UPDATE mail SET state = 'sending', sending_since = to_timestamp($2::float8 / 1000.0) WHERE id = $1", [mailId, NOW - 16 * 60 * 1000]);
+  assert.equal(await campaignState(interrupted.db), 'queued');
+  assert.equal(await markUncertain(interrupted.db, NOW), 1);
+  assert.equal(await campaignState(interrupted.db), 'failed');
+});
+
+test('settleCampaigns fecha campanhas em fila sem nada pendente e não mexe nas outras', async () => {
+  const { db } = await setup();
+  const states = { [hex(71)]: 'queued', [hex(72)]: 'queued', [hex(73)]: 'draft', [hex(74)]: 'local', [hex(75)]: 'failed' };
+  for (const [id, state] of Object.entries(states)) {
+    await db.query("INSERT INTO campaigns (id, subject, body, flyer, state) VALUES ($1, 'S', 'B', false, $2)", [id, state]);
+  }
+  const sub = await subscriber(db, 1);
+  await db.query("INSERT INTO mail (id, recipient, subject, state, campaign_id, subscriber_id) VALUES ($1, 'x@example.test', 'S', 'queued', $2, $3)", [hex(81), hex(72), sub]);
+  await settleCampaigns(db);
+  const after = Object.fromEntries((await db.query('SELECT id, state FROM campaigns')).rows.map(r => [r.id, r.state]));
+  assert.deepEqual(after, { [hex(71)]: 'sent', [hex(72)]: 'queued', [hex(73)]: 'draft', [hex(74)]: 'local', [hex(75)]: 'failed' });
 });

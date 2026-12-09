@@ -169,11 +169,12 @@ dispatch, uma mensagem de cada vez:
                    («O servidor SMTP não confirmou a entrega…», MIME fica para repetir à mão)
      | uncertain — pode ter sido aceite: ligação perdida ou timeout depois de começar a transmitir, sem resposta
                    («Envio interrompido; confirmar entrega antes de repetir.»; nunca repetido)
-  4. campanha sem mais nada em fila → sent, ou failed se algum falhou
+  4. settleCampaigns: campanha queued sem mais nada em fila ou a sair → sent, ou failed se algum ficou failed/uncertain
 ```
 
 - **Cada mensagem sai uma só vez:** é reclamada (`queued` → `sending`) e o commit acontece **antes** do envio. Dois `dispatch` ao mesmo tempo (o `waitUntil` e o cron) nunca pegam na mesma.
 - **Falha de envio, `failed` ou `uncertain`** (revisão do PR #10): o `createTransport` usa a ligação SMTP do nodemailer diretamente, e não o `sendMail`, para saber em que fase falhou (`deliveryUncertain`). Se a ligação cair depois de o servidor receber os dados, mas antes do «250» final, a mensagem pode já ter sido aceite; repeti-la duplicaria a entrega. Por isso só fica `failed` (e repetível no painel) o que de certeza não saiu, e uma queda antes do DATA também fica `uncertain`, porque não se distingue de uma depois. Qualquer exceção inesperada do transporte também fica `uncertain`. O teste `createTransport com a ligação SMTP real do nodemailer…` prova-o com um servidor SMTP local.
+- **Estado das campanhas** (revisão do PR #11): `settleCampaigns` corre em todas as transições terminais de um envio de campanha: depois de cada envio, quando o destinatário já não está ativo (no `dispatch` e ao cancelar a subscrição), no `markUncertain` e no cron. Assim, a campanha nunca fica `queued` para sempre. Repetir um envio `failed` de uma campanha volta a pôr a campanha `queued` na mesma transação, e o `dispatch` volta a fechá-la (`sent`, ou `failed` se outro continuar falhado). Os testes (sem subscritor) não mexem no estado.
 - **Função interrompida a meio:** a linha fica em `sending`; passados 15 min, `markUncertain` (chamado pelo cron) passa-a a `uncertain` com «Envio interrompido; confirmar entrega antes de repetir.». **Nunca** é repetida automaticamente, nem um `failed`; um `uncertain` também não pode ser repetido pelo painel.
 - **Só envia com `smtpConfigured`** (`MH_MAIL_MODE=smtp`, `MH_SMTP_HOST`, `MH_MAIL_FROM`). Em modo `local` nada sai, nem linhas que estejam em `queued`. A abertura dos formulários ao público continua a exigir `ready` (decisão D9).
 - **Logs:** só «[mh] envio SMTP falhou» ou «[mh] envio em segundo plano falhou»; nunca o erro do servidor (pode ter endereços, o utilizador ou o host).
