@@ -1,6 +1,7 @@
 // Cron de hora a hora (Tarefa 11): GET /api/cron/hourly, chamado pela Vercel com `Authorization: Bearer $CRON_SECRET`.
 //
-//   markUncertain (sending há > 15 min → uncertain) → dispatch (o que ficou em fila, até 200 / 240 s) → purge
+//   markUncertain (sending há > 15 min → uncertain) → dispatch (o que ficou em fila, até 200 / 240 s)
+//   → settleCampaigns (rede de segurança: nenhuma campanha fica em fila sem envios pendentes) → purge
 //
 // Cada passo, e cada regra da limpeza, corre mesmo que o anterior falhe: um SMTP em baixo nunca impede que os
 // dados pessoais sejam apagados a tempo. Se algum passo falhar a resposta é 500, para a Vercel marcar a execução
@@ -18,8 +19,8 @@
 //   PDF do folheto sem dono ................. não é o da base de dados nem o do snapshot, tem mais de 1 h,
 //                                             e o conteúdo não muda há 1 h (a CDN pode ainda servir o snapshot antigo)
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { dispatch, markUncertain } from './communications/mail.js';
-import { SNAPSHOT } from './content/publish.js';
+import { dispatch, markUncertain, settleCampaigns } from './communications/mail.js';
+import { readSnapshot } from './content/publish.js';
 import { json } from './http.js';
 
 const SECOND = 1000;
@@ -126,9 +127,8 @@ async function purgeOrphanCvs(deps, now) {
 
 /** Caminho no Blob público do PDF para que o snapshot publicado aponta, ou null. Lança se não o conseguir ler. */
 async function publishedFlyer(deps) {
-  const file = await deps.blob.privado.get(SNAPSHOT.pdf);
-  if (!file) return null;
-  const { url } = JSON.parse(await new Response(file.stream).text());
+  // A mesma leitura que serve /data/folheto-publicado.pdf: o PDF que o site está mesmo a mostrar.
+  const url = (await readSnapshot(deps))?.pdf?.url;
   return url ? decodeURIComponent(new URL(url).pathname.slice(1)) : null;
 }
 
@@ -200,6 +200,12 @@ export async function runHourly(deps) {
   } catch {
     console.error('[mh] cron: envio da fila falhou');
     result.errors.push('dispatch');
+  }
+  try {
+    await settleCampaigns(deps.db);
+  } catch {
+    console.error('[mh] cron: fecho das campanhas falhou');
+    result.errors.push('campaigns');
   }
   const { errors, ...purged } = await purge(deps, deps.now());
   result.purged = purged;

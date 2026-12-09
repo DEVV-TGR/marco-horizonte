@@ -7,10 +7,10 @@ import test from 'node:test';
 import { handle } from '../../server/app.js';
 import { enqueue } from '../../server/communications/mail.js';
 import { loadConfig } from '../../server/config.js';
-import { SNAPSHOT } from '../../server/content/publish.js';
+import { publishSnapshot, SNAPSHOT } from '../../server/content/publish.js';
 import { purge, runHourly } from '../../server/maintenance.js';
 import { createTestDb } from './helpers/db.mjs';
-import { createFakeBlob } from './helpers/fake-blob.mjs';
+import { createFakeBlob, createFakeCdn } from './helpers/fake-blob.mjs';
 import { createFakeTransport } from './helpers/fake-transport.mjs';
 import { devEnv, prodEnv, req } from './helpers/request.mjs';
 
@@ -205,14 +205,14 @@ test('CV sem pedido (envio que falhou a meio) é apagado depois de 1 h; os CV co
   await upload(deps, setNow, 'privado', `cv/${hex(1)}.pdf`, NOW - 10 * DAY);
   await upload(deps, setNow, 'privado', `cv/${hex(2)}.pdf`, NOW - HOUR - SECOND);
   await upload(deps, setNow, 'privado', `cv/${hex(3)}.pdf`, NOW - HOUR + SECOND);
-  await upload(deps, setNow, 'privado', SNAPSHOT.lojas, NOW - 10 * DAY, '[]');
+  await upload(deps, setNow, 'privado', SNAPSHOT, NOW - 10 * DAY, '{"lojas":[],"folheto":{},"pdf":{"url":null}}');
 
   const result = await purge(deps, NOW);
 
   assert.ok(deps.blob.privado.has(`cv/${hex(1)}.pdf`));
   assert.ok(!deps.blob.privado.has(`cv/${hex(2)}.pdf`));
   assert.ok(deps.blob.privado.has(`cv/${hex(3)}.pdf`), 'um CV acabado de carregar pode ainda estar à espera do INSERT');
-  assert.ok(deps.blob.privado.has(SNAPSHOT.lojas));
+  assert.ok(deps.blob.privado.has(SNAPSHOT));
   assert.equal(result.orphanCvs, 1);
 });
 
@@ -230,7 +230,7 @@ test('PDF do folheto sem dono é apagado; o da base de dados e o publicado no si
   );
   await db.query('UPDATE content_state SET updated_at = $1 WHERE id = 1', [ts(NOW - 2 * HOUR)]);
   // O snapshot ainda aponta para o PDF anterior (por exemplo, a publicação falhou).
-  await deps.blob.privado.put(SNAPSHOT.pdf, JSON.stringify({ url: `https://teste.public.blob.vercel-storage.com/${published}` }));
+  await deps.blob.privado.put(SNAPSHOT, JSON.stringify({ lojas: [], folheto: {}, pdf: { url: `https://teste.public.blob.vercel-storage.com/${published}` } }));
 
   const result = await purge(deps, NOW);
 
@@ -239,6 +239,28 @@ test('PDF do folheto sem dono é apagado; o da base de dados e o publicado no si
   assert.ok(!deps.blob.publico.has(orphan));
   assert.ok(deps.blob.publico.has(fresh), 'uma cópia acabada de fazer pode ainda estar à espera da base de dados');
   assert.equal(result.orphanFlyers, 1);
+});
+
+test('o PDF que o publishSnapshot publicou nunca é tratado como sem dono (o cron lê o mesmo snapshot que o site)', async () => {
+  const { db, deps, setNow } = await setup();
+  deps.cdn = createFakeCdn();
+  const published = 'folhetos/2-publicado.pdf';
+  const current = 'folhetos/5-atual.pdf';
+  for (const name of [published, current]) await upload(deps, setNow, 'publico', name, NOW - 10 * DAY);
+  await db.query(
+    "INSERT INTO flyer (id, metadata, blob_url, blob_pathname, updated_at) VALUES (1, '{}', $1, $2, $3)",
+    [`https://teste.public.blob.vercel-storage.com/${published}`, published, ts(NOW - 3 * HOUR)]
+  );
+  await publishSnapshot(deps);
+  // Depois, a base passou a outro PDF, mas a publicação seguinte falhou: o site continua a mostrar o publicado.
+  await db.query('UPDATE flyer SET blob_url = $1, blob_pathname = $2 WHERE id = 1', [`https://teste.public.blob.vercel-storage.com/${current}`, current]);
+  await db.query('UPDATE content_state SET updated_at = $1 WHERE id = 1', [ts(NOW - 2 * HOUR)]);
+
+  const result = await purge(deps, NOW);
+
+  assert.ok(deps.blob.publico.has(published), 'o PDF que o site mostra fica');
+  assert.ok(deps.blob.publico.has(current));
+  assert.equal(result.orphanFlyers, 0);
 });
 
 test('PDF do folheto sem dono só é apagado 1 h depois da última alteração ao conteúdo (cache da CDN)', async () => {
@@ -288,6 +310,16 @@ test('runHourly: sending antigo → uncertain, envia o que ficou em fila e depoi
   const states = Object.fromEntries((await db.query('SELECT id, state FROM mail')).rows.map(r => [r.id, r.state]));
   assert.deepEqual(states, { [hex(1)]: 'uncertain', [queued]: 'sent' });
   assert.deepEqual(await ids('mail', "state = 'sent'"), [queued]);
+});
+
+test('runHourly fecha campanhas em fila que já não têm envios pendentes (rede de segurança)', async () => {
+  const { db, deps } = await setup();
+  await db.query("INSERT INTO campaigns (id, subject, body, flyer, state) VALUES ($1, 'S', 'B', false, 'queued')", [hex(70)]);
+  await subscriber(db, hex(60), { status: 'active' });
+  await db.query("INSERT INTO mail (id, recipient, subject, state, campaign_id, subscriber_id) VALUES ($1, 'x@example.test', 'S', 'cancelled', $2, $3)", [hex(71), hex(70), hex(60)]);
+  const result = await runHourly(deps);
+  assert.deepEqual(result.errors, []);
+  assert.equal((await db.query('SELECT state FROM campaigns')).rows[0].state, 'sent');
 });
 
 test('runHourly: o envio falhar não impede as limpezas', async () => {

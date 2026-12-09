@@ -204,14 +204,15 @@ Todas as rotas exigem sessão (401 antes de ler o corpo); os POST exigem JSON da
 Vercel (só produção, minuto 0 de cada hora) ── GET /api/cron/hourly + Authorization: Bearer $CRON_SECRET
   1. markUncertain   sending há > 15 min → uncertain
   2. dispatch        o que ficou em fila, até 200 mensagens / 240 s, com o limite por hora
-  3. purge           uma regra de cada vez; uma regra que falhe não impede as outras
+  3. settleCampaigns rede de segurança: fecha as campanhas em fila sem envios pendentes
+  4. purge           uma regra de cada vez; uma regra que falhe não impede as outras
 → 200 com os totais, ou 500 com errors: [nomes dos passos que falharam]
 ```
 
 - **Autenticação:** comparação em tempo constante com `Bearer <CRON_SECRET>`. Sem `CRON_SECRET` (fora de produção) responde sempre 401, sem tocar na base de dados.
 - **Retenção:** a do Python (pedidos 180 dias, e-mails 7 dias exceto `queued`/`sending`, pendentes 24 h depois de expirarem, cancelados 90 dias), mais sessões e limites expirados, folhetos pendentes com mais de 24 h e os ficheiros que ficaram sem dono (CV sem pedido, PDF do folheto que já não é o atual nem o publicado). A tabela completa está em [OPERACAO.md](OPERACAO.md#cron-de-hora-a-hora-tarefa-11).
 - **Dados pessoais primeiro no Blob:** um pedido antigo só sai da base de dados depois de o CV ter sido apagado do Blob privado; se o Blob falhar, repete-se na hora seguinte.
-- **Na dúvida, um ficheiro fica:** os ficheiros sem dono só são apagados com mais de 1 h (o pedido que os gravou pode ainda estar a meio); um PDF do folheto também exige que o conteúdo não mude há 1 h (a CDN pode ainda servir o snapshot antigo) e que o ponteiro publicado tenha sido lido.
+- **Na dúvida, um ficheiro fica:** os ficheiros sem dono só são apagados com mais de 1 h (o pedido que os gravou pode ainda estar a meio); um PDF do folheto também exige que o conteúdo não mude há 1 h (a CDN pode ainda servir o snapshot antigo) e que o snapshot publicado (`publicado/conteudo.json`, parte `pdf`) tenha sido lido. O cron lê-o com o mesmo `readSnapshot` que serve `/data/folheto-publicado.pdf`, por isso nunca apaga o PDF que o site está a mostrar (teste `o PDF que o publishSnapshot publicou nunca é tratado como sem dono…`).
 
 ## Ficheiros
 
