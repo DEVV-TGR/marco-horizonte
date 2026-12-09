@@ -81,3 +81,24 @@ test('list percorre todas as páginas com o prefixo pedido', async () => {
   assert.equal(calls[0][1].token, PRIVADO);
   assert.equal(calls[1][1].cursor, 'c1');
 });
+
+// Fixa o comportamento do SDK que decidiu onde fica o snapshot (server/content/publish.js): com useCache:false,
+// o @vercel/blob só pede a origem (?cache=0) nos stores privados. Se uma versão nova mudar isto, este teste avisa.
+// O undici é o fetch que o @vercel/blob usa; o MockAgent apanha os pedidos sem rede.
+test('@vercel/blob: useCache:false só evita a cache nos stores privados (por isso o snapshot é privado)', async (t) => {
+  const { MockAgent, getGlobalDispatcher, setGlobalDispatcher } = await import('undici');
+  const { get } = await import('@vercel/blob');
+  const previous = getGlobalDispatcher();
+  const agent = new MockAgent();
+  agent.disableNetConnect();
+  setGlobalDispatcher(agent);
+  t.after(() => setGlobalDispatcher(previous));
+  const seen = new Set();
+  for (const access of ['private', 'public']) {
+    agent.get(`https://loja123.${access}.blob.vercel-storage.com`)
+      .intercept({ path: path => { seen.add(`${access} ${path}`); return true; } })
+      .reply(200, '{}', { headers: { 'content-type': 'application/json' } });
+    await get('publicado/lojas.json', { access, token: 'vercel_blob_rw_loja123_x', useCache: false });
+  }
+  assert.deepEqual([...seen], ['private /publicado/lojas.json?cache=0', 'public /publicado/lojas.json']);
+});

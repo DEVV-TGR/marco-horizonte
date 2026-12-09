@@ -34,7 +34,7 @@ painel ── PUT/DELETE /api/content, POST /api/content/import
           Postgres: store_overrides + content_state (uma transação)      ── falha → 503 «Não foi possível guardar…»
             │ 4. depois do commit
             ▼
-          publishSnapshot: lê a base e regrava no Blob público           ── falha → 503 «Não foi possível publicar…»
+          publishSnapshot: lê a base e regrava no Blob privado           ── falha → 503 «Não foi possível publicar…»
             ├─ publicado/lojas.json        (base de conteudo/base com as alterações por cima)    (os dados ficam gravados;
             ├─ publicado/folheto.json      (folheto da base com os metadados publicados)          a gravação seguinte
             └─ publicado/folheto-pdf.json  ({ url } do PDF publicado, ou { url: null })            volta a publicar)
@@ -43,12 +43,14 @@ painel ── PUT/DELETE /api/content, POST /api/content/import
 site ── GET /data/lojas.json ──► CDN da Vercel (s-maxage=60, stale-while-revalidate=300, etiqueta mh-conteudo-<ambiente>)
                                    │ só quando não tem cópia
                                    ▼
-                                 função → Blob público (publicado/lojas.json, sem cache do Blob)
+                                 função → Blob privado (publicado/lojas.json, lido sem cache: ?cache=0)
                                           sem snapshot → conteudo/base/lojas.json
                                           Blob em baixo → 503 sem cache
 ```
 
-- **Ficheiros do snapshot**: `put` com `allowOverwrite: true`, `addRandomSuffix: false` e `cacheControlMaxAge: 60`, sempre no Blob **público** (`mh-publico-*`). O store privado nunca recebe o snapshot.
+- **Ficheiros do snapshot**: `put` com `allowOverwrite: true`, `addRandomSuffix: false` e `cacheControlMaxAge: 60`, no Blob **privado** (`mh-privado-*`). Só a função os lê, e o site recebe-os por `/data/*`.
+- **Porque no store privado, se o conteúdo é público**: o `@vercel/blob` só respeita `useCache: false` em stores privados, onde acrescenta `?cache=0` e lê da origem. Num store público, um ficheiro regravado no mesmo caminho continua a ser servido **antigo** pela cache do Blob até 60 s depois. Foi o que se viu na preview do PR #6: o painel guardava e continuava a mostrar o nome antigo. `tests/server/blob.test.mjs` fixa este comportamento do SDK. O PDF do folheto (Tarefa 6) continua no store público, porque o site o abre pelo URL público.
+- **Releitura do painel depois de guardar**: o painel pede `/data/lojas.json?v=<updatedAt>`. Para a CDN é um endereço novo, por isso nunca devolve a cópia anterior, mesmo na fração de segundo em que a limpeza da cache ainda não chegou.
 - **Publicações ao mesmo tempo**: o `publishSnapshot` corre dentro de uma transação com `pg_advisory_xact_lock`. Cada publicação lê o estado **depois** do seu próprio commit e grava-o antes de a seguinte ler. Assim, a última a gravar tem sempre o estado mais recente, mesmo com duas pessoas a gravar ao mesmo tempo.
 - **Porque se apaga a cache**: depois de gravar, o painel volta a ler `/data/lojas.json`. Sem a purga, mostraria o valor antigo durante até 60 s. A etiqueta inclui o ambiente (`mh-conteudo-production`, `mh-conteudo-preview`), por isso uma preview nunca apaga a cache da produção.
 - **Ordem dos campos**: o `jsonb` não guarda a ordem das chaves. O repositório devolve cada loja pela ordem da base, para o JSON publicado ter a mesma forma que `conteudo/base/lojas.json`.

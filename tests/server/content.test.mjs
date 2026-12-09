@@ -73,7 +73,7 @@ test('loja inválida é recusada com 400 sem substituir o conteúdo válido nem 
   const { call, content, blob } = await setup();
   const store = copy(BASE.stores[0]);
   assert.equal((await call('PUT', '/api/content', { body: { store } })).status, 200);
-  const snapshot = blob.publico.json(SNAPSHOT.lojas);
+  const snapshot = blob.privado.json(SNAPSHOT.lojas);
   const invalid = [
     [{ ...store, id: 'unknown' }, 'A loja indicada não existe.'],
     [{ ...store, coordenadas: { lat: 1000, lng: 0 } }, 'Verifique as coordenadas da loja.'],
@@ -87,7 +87,7 @@ test('loja inválida é recusada com 400 sem substituir o conteúdo válido nem 
     assert.deepEqual(await response.json(), { error: message });
     assert.deepEqual((await content())[0], store);
   }
-  assert.deepEqual(blob.publico.json(SNAPSHOT.lojas), snapshot);
+  assert.deepEqual(blob.privado.json(SNAPSHOT.lojas), snapshot);
 });
 
 test('todas as lojas aceitam o campo moradaPendente enviado pelo painel', async () => {
@@ -97,7 +97,7 @@ test('todas as lojas aceitam o campo moradaPendente enviado pelo painel', async 
     store.moradaPendente = store.moradaPendente ?? '';
     store.nome += ' · teste local';
     assert.equal((await call('PUT', '/api/content', { body: { store } })).status, 200, store.id);
-    const published = blob.publico.json(SNAPSHOT.lojas).find(item => item.id === store.id);
+    const published = blob.privado.json(SNAPSHOT.lojas).find(item => item.id === store.id);
     assert.equal(published.nome, store.nome);
     assert.equal(published.moradaPendente, store.moradaPendente);
   }
@@ -118,7 +118,7 @@ test('importação inválida não apaga o trabalho anterior; importação vazia 
   assert.deepEqual(body.content.stores, []);
   assert.equal(body.flyer, null);
   assert.deepEqual(await content(), []);
-  assert.deepEqual(blob.publico.json(SNAPSHOT.lojas), BASE.stores);
+  assert.deepEqual(blob.privado.json(SNAPSHOT.lojas), BASE.stores);
 });
 
 test('importação substitui todas as alterações pelas lojas importadas', async () => {
@@ -127,8 +127,8 @@ test('importação substitui todas as alterações pelas lojas importadas', asyn
   const imported = { ...copy(BASE.stores[1]), nome: 'Importada' };
   assert.equal((await call('POST', '/api/content/import', { body: { stores: [imported], flyer: null } })).status, 200);
   assert.deepEqual((await content()).map(store => store.nome), ['Importada']);
-  assert.equal(blob.publico.json(SNAPSHOT.lojas)[0].nome, BASE.stores[0].nome);
-  assert.equal(blob.publico.json(SNAPSHOT.lojas)[1].nome, 'Importada');
+  assert.equal(blob.privado.json(SNAPSHOT.lojas)[0].nome, BASE.stores[0].nome);
+  assert.equal(blob.privado.json(SNAPSHOT.lojas)[1].nome, 'Importada');
 });
 
 test('importação com folheto é recusada até à Tarefa 6, sem alterar nada', async () => {
@@ -147,7 +147,7 @@ test('horários depois da meia-noite e exceções de feriados sobrevivem à publ
   store.horario.excecoes = { '2026-12-25': [], '2026-12-31': [['20:00', '01:00']], '2027-01-01': null };
   store.horario.feriadosConfirmados = true;
   assert.equal((await call('PUT', '/api/content', { body: { store } })).status, 200);
-  assert.deepEqual(blob.publico.json(SNAPSHOT.lojas)[0].horario, store.horario);
+  assert.deepEqual(blob.privado.json(SNAPSHOT.lojas)[0].horario, store.horario);
 
   const overlap = copy(store);
   overlap.horario.semana['5'] = [['22:00', '02:00'], ['01:00', '03:00']];
@@ -178,8 +178,8 @@ test('sem snapshot, /data/lojas.json e /data/folheto.json devolvem a base de con
 
 test('com snapshot, as leituras públicas devolvem o que está no Blob', async () => {
   const deps = depsWithoutDb();
-  await deps.blob.publico.put(SNAPSHOT.lojas, JSON.stringify([{ id: 'x', nome: 'Do snapshot' }]), { contentType: 'application/json' });
-  await deps.blob.publico.put(SNAPSHOT.folheto, JSON.stringify({ titulo: 'Folheto do snapshot' }), { contentType: 'application/json' });
+  await deps.blob.privado.put(SNAPSHOT.lojas, JSON.stringify([{ id: 'x', nome: 'Do snapshot' }]), { contentType: 'application/json' });
+  await deps.blob.privado.put(SNAPSHOT.folheto, JSON.stringify({ titulo: 'Folheto do snapshot' }), { contentType: 'application/json' });
   assert.deepEqual(await (await handle(req('GET', '/data/lojas.json'), deps)).json(), [{ id: 'x', nome: 'Do snapshot' }]);
   assert.deepEqual(await (await handle(req('GET', '/data/folheto.json'), deps)).json(), { titulo: 'Folheto do snapshot' });
 });
@@ -189,18 +189,20 @@ test('guardar uma loja regrava o snapshot com a alteração', async () => {
   const store = { ...copy(BASE.stores[2]), telefone: '+351 253 000 000' };
   const response = await call('PUT', '/api/content', { body: { store } });
   assert.equal(response.status, 200);
-  const snapshot = blob.publico.json(SNAPSHOT.lojas);
+  const snapshot = blob.privado.json(SNAPSHOT.lojas);
   assert.equal(snapshot.length, BASE.stores.length);
   assert.equal(snapshot[2].telefone, '+351 253 000 000');
   assert.deepEqual(snapshot[0], BASE.stores[0]);
   for (const name of [SNAPSHOT.lojas, SNAPSHOT.folheto]) {
-    const { options } = blob.publico.files.get(name);
+    const { options } = blob.privado.files.get(name);
     assert.equal(options.allowOverwrite, true, name);
     assert.equal(options.cacheControlMaxAge, 60, name);
     assert.equal(options.contentType, 'application/json; charset=utf-8', name);
   }
-  assert.deepEqual(blob.publico.json(SNAPSHOT.folheto), BASE.flyer);
-  assert.deepEqual([...blob.privado.files.keys()], [], 'o store privado nunca recebe o snapshot');
+  assert.deepEqual(blob.privado.json(SNAPSHOT.folheto), BASE.flyer);
+  // O SDK só lê sem cache nos stores privados: um snapshot no público seria servido antigo até 60 s (preview do PR #6).
+  assert.deepEqual([...blob.publico.files.keys()], [], 'o snapshot fica no store privado, lido sempre sem cache');
+  assert.equal(blob.privado.access, 'private');
   // O site lê o mesmo conteúdo que ficou no Blob.
   assert.deepEqual(await (await call('GET', '/data/lojas.json', { auth: false })).json(), snapshot);
 });
@@ -209,8 +211,8 @@ test('o snapshot mantém a ordem dos campos da base (o jsonb reordena-os)', asyn
   const { call, blob, content } = await setup();
   const store = { ...copy(BASE.stores[0]), nome: 'Ordem' };
   await call('PUT', '/api/content', { body: { store } });
-  assert.deepEqual(Object.keys(blob.publico.json(SNAPSHOT.lojas)[0]), Object.keys(BASE.stores[0]));
-  assert.deepEqual(Object.keys(blob.publico.json(SNAPSHOT.lojas)[0].horario), Object.keys(BASE.stores[0].horario));
+  assert.deepEqual(Object.keys(blob.privado.json(SNAPSHOT.lojas)[0]), Object.keys(BASE.stores[0]));
+  assert.deepEqual(Object.keys(blob.privado.json(SNAPSHOT.lojas)[0].horario), Object.keys(BASE.stores[0].horario));
   assert.deepEqual(Object.keys((await content())[0]), Object.keys(BASE.stores[0]));
 });
 
@@ -334,11 +336,11 @@ test('repor uma loja e repor todas regravam o snapshot', async () => {
   await call('PUT', '/api/content', { body: { store: { ...copy(BASE.stores[1]), nome: 'Alterada 1' } } });
   assert.equal((await call('DELETE', '/api/content', { body: { id: BASE.stores[0].id } })).status, 200);
   assert.deepEqual((await content()).map(store => store.nome), ['Alterada 1']);
-  assert.equal(blob.publico.json(SNAPSHOT.lojas)[0].nome, BASE.stores[0].nome);
-  assert.equal(blob.publico.json(SNAPSHOT.lojas)[1].nome, 'Alterada 1');
+  assert.equal(blob.privado.json(SNAPSHOT.lojas)[0].nome, BASE.stores[0].nome);
+  assert.equal(blob.privado.json(SNAPSHOT.lojas)[1].nome, 'Alterada 1');
   assert.equal((await call('DELETE', '/api/content', { body: { all: true } })).status, 200);
   assert.deepEqual(await content(), []);
-  assert.deepEqual(blob.publico.json(SNAPSHOT.lojas), BASE.stores);
+  assert.deepEqual(blob.privado.json(SNAPSHOT.lojas), BASE.stores);
   for (const body of [{}, { id: 'nao-existe' }, { all: 'true' }, { id: 7 }]) {
     const response = await call('DELETE', '/api/content', { body });
     assert.equal(response.status, 400, JSON.stringify(body));
@@ -349,15 +351,15 @@ test('repor uma loja e repor todas regravam o snapshot', async () => {
 test('falha ao escrever no Blob: 503, a base fica gravada e a gravação seguinte publica', async () => {
   const { call, content, blob } = await setup();
   const store = { ...copy(BASE.stores[0]), nome: 'Guardada sem publicar' };
-  blob.publico.failNext = 'put';
+  blob.privado.failNext = 'put';
   const failed = await call('PUT', '/api/content', { body: { store } });
   assert.equal(failed.status, 503);
   assert.deepEqual(await failed.json(), { error: PUBLISH_ERROR });
   assert.equal((await content())[0].nome, 'Guardada sem publicar');
-  assert.equal(blob.publico.json(SNAPSHOT.lojas), undefined);
+  assert.equal(blob.privado.json(SNAPSHOT.lojas), undefined);
   const other = { ...copy(BASE.stores[1]), nome: 'Outra' };
   assert.equal((await call('PUT', '/api/content', { body: { store: other } })).status, 200);
-  const snapshot = blob.publico.json(SNAPSHOT.lojas);
+  const snapshot = blob.privado.json(SNAPSHOT.lojas);
   assert.equal(snapshot[0].nome, 'Guardada sem publicar');
   assert.equal(snapshot[1].nome, 'Outra');
 });
@@ -390,13 +392,13 @@ test('erro da base de dados ao gravar → 503 com a mensagem atual e sem publica
   deps.db.transaction = realTransaction;
   assert.equal(response.status, 503);
   assert.deepEqual(await response.json(), { error: 'Não foi possível guardar o conteúdo. Os dados anteriores foram conservados.' });
-  assert.equal(blob.publico.json(SNAPSHOT.lojas), undefined);
+  assert.equal(blob.privado.json(SNAPSHOT.lojas), undefined);
 });
 
 test('Blob indisponível na leitura pública → 503 sem cache', async (t) => {
   t.mock.method(console, 'error', () => {});
   const deps = depsWithoutDb();
-  deps.blob.publico.failNext = 'get';
+  deps.blob.privado.failNext = 'get';
   const response = await handle(req('GET', '/data/lojas.json'), deps);
   assert.equal(response.status, 503);
   assert.equal(response.headers.get('cache-control'), 'no-store');

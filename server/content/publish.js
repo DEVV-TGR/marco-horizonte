@@ -1,10 +1,15 @@
-// Snapshot público (decisão D4): as páginas públicas nunca acordam a base de dados.
-// Cada gravação do painel regrava, no Blob público, o JSON que o site lê; a CDN guarda as respostas 60 s
-// e a publicação apaga essa cache pela etiqueta, para o painel e o site verem logo a alteração.
+// Snapshot do conteúdo publicado (decisão D4): as páginas públicas nunca acordam a base de dados.
+// Cada gravação do painel regrava o JSON que o site lê; a CDN guarda as respostas 60 s e a publicação
+// apaga essa cache pela etiqueta, para o painel e o site verem logo a alteração.
 //
-//   painel → PUT /api/content → Postgres (commit) → publishSnapshot → Blob público (publicado/*.json)
+//   painel → PUT /api/content → Postgres (commit) → publishSnapshot → Blob privado (publicado/*.json)
 //                                                                  → apaga a cache da CDN (etiqueta)
-//   site → GET /data/lojas.json → CDN (60 s) → função → Blob público (sem base de dados)
+//   site → GET /data/lojas.json → CDN (60 s) → função → Blob privado, lido sem cache (sem base de dados)
+//
+// Porque no store PRIVADO, se o conteúdo é público: o @vercel/blob só respeita `useCache: false` em
+// stores privados (acrescenta ?cache=0). Num store público, um ficheiro regravado no mesmo caminho continua
+// a ser servido antigo pela cache do Blob até 60 s depois (visto na preview do PR #6). Só a função lê
+// estes ficheiros; o site recebe-os por /data/*. O PDF do folheto (Tarefa 6) continua no store público.
 import { json } from '../http.js';
 import { BASE } from './base.js';
 import { getContent, mergeStores } from './repository.js';
@@ -12,7 +17,7 @@ import { getContent, mergeStores } from './repository.js';
 export const SNAPSHOT = Object.freeze({
   lojas: 'publicado/lojas.json',
   folheto: 'publicado/folheto.json',
-  // Ponteiro para o PDF publicado ({ url } ou { url: null }); o PDF em si é gravado pela Tarefa 6.
+  // Ponteiro para o PDF publicado ({ url } ou { url: null }); o PDF em si é gravado pela Tarefa 6, no store público.
   pdf: 'publicado/folheto-pdf.json'
 });
 
@@ -29,7 +34,7 @@ export const cacheTag = config => `mh-conteudo-${config.environment}`;
 const snapshotOptions = { contentType: JSON_TYPE, allowOverwrite: true, cacheControlMaxAge: 60 };
 
 /**
- * Regrava o snapshot a partir da base de dados. Corre DEPOIS do commit da gravação.
+ * Regrava o snapshot (no Blob privado, ver o topo) a partir da base de dados. Corre DEPOIS do commit da gravação.
  * As publicações correm uma de cada vez (advisory lock): cada uma lê o estado depois do seu commit e escreve-o
  * antes de a seguinte ler, por isso a última a escrever tem sempre o estado mais recente.
  * Lança se a escrita no Blob falhar; a purga da CDN é só registada se falhar (a cache expira em 60 s).
@@ -40,9 +45,9 @@ export async function publishSnapshot(deps) {
     const { stores } = await getContent(tx);
     const { rows } = await tx.query('SELECT metadata, blob_url FROM flyer WHERE id = 1');
     const flyer = rows[0] ?? null;
-    await deps.blob.publico.put(SNAPSHOT.lojas, JSON.stringify(mergeStores(stores)), snapshotOptions);
-    await deps.blob.publico.put(SNAPSHOT.folheto, JSON.stringify({ ...BASE.flyer, ...(flyer?.metadata ?? {}) }), snapshotOptions);
-    await deps.blob.publico.put(SNAPSHOT.pdf, JSON.stringify({ url: flyer?.blob_url ?? null }), snapshotOptions);
+    await deps.blob.privado.put(SNAPSHOT.lojas, JSON.stringify(mergeStores(stores)), snapshotOptions);
+    await deps.blob.privado.put(SNAPSHOT.folheto, JSON.stringify({ ...BASE.flyer, ...(flyer?.metadata ?? {}) }), snapshotOptions);
+    await deps.blob.privado.put(SNAPSHOT.pdf, JSON.stringify({ url: flyer?.blob_url ?? null }), snapshotOptions);
   });
   try {
     await deps.cdn.purgeTag(cacheTag(deps.config));
@@ -68,7 +73,7 @@ const unavailable = () => json(503, { error: 'Conteúdo temporariamente indispon
 async function snapshotFile(deps, pathname, fallback) {
   let file;
   try {
-    file = await deps.blob.publico.get(pathname);
+    file = await deps.blob.privado.get(pathname);
   } catch {
     console.error('[mh] leitura do snapshot falhou');
     return unavailable();
@@ -80,7 +85,7 @@ async function snapshotFile(deps, pathname, fallback) {
 async function publishedPdf(deps) {
   let pointer = null;
   try {
-    const file = await deps.blob.publico.get(SNAPSHOT.pdf);
+    const file = await deps.blob.privado.get(SNAPSHOT.pdf);
     if (file) pointer = await new Response(file.stream).json();
   } catch {
     console.error('[mh] leitura do snapshot falhou');

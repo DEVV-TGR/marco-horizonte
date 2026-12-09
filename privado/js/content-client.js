@@ -43,8 +43,12 @@ export function createContentClient(mode, baseStores, { signal } = {}) {
   const summary = () => { const value = readContent(); return { editedStores: Object.keys(value.stores).length, updatedAt: value.updatedAt }; };
   async function loadStores() {
     if (!shared) return localContent.applyStoreOverrides(baseStores);
-    const [value, response] = await Promise.all([api('/api/content'), fetch('/data/lojas.json', { credentials: 'same-origin', cache: 'no-store', signal })]);
-    if (!response.ok || value.mode !== 'server' || !Array.isArray(value.stores)) throw new Error('Não foi possível ler as lojas do servidor.');
+    // A data da última gravação vai no URL: para a CDN é um endereço novo, por isso logo depois de guardar
+    // nunca devolve a cópia anterior (a limpeza da cache demora uma fração de segundo a chegar).
+    const value = await api('/api/content');
+    if (value.mode !== 'server' || !Array.isArray(value.stores)) throw new Error('Não foi possível ler as lojas do servidor.');
+    const response = await fetch(`/data/lojas.json?v=${encodeURIComponent(value.updatedAt ?? 'base')}`, { credentials: 'same-origin', cache: 'no-store', signal });
+    if (!response.ok) throw new Error('Não foi possível ler as lojas do servidor.');
     snapshot = { stores: Object.fromEntries(value.stores.map(store => [store.id, store])), updatedAt: value.updatedAt };
     return response.json();
   }

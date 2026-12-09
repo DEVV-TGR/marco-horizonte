@@ -11,7 +11,7 @@ const localPDF = { titulo: 'PDF local', inicio: '2026-10-01', fim: '2026-10-31',
 let localFlyerWrites = 0;
 const localFlyer = { readFlyer: async () => localPDF, saveFlyer: async () => { localFlyerWrites++; }, resetFlyer: async () => { localFlyerWrites++; } };
 const calls = [];
-let authenticated = true, sharedStores = [], sharedPDF = null;
+let authenticated = true, sharedStores = [], sharedPDF = null, sharedVersion = 0;
 const response = (value, status = 200) => ({ ok: status < 400, status, json: async () => value });
 const context = vm.createContext({
   localContent, localFlyer, Blob, Uint8Array, AbortController, btoa, setTimeout, clearTimeout,
@@ -20,13 +20,13 @@ const context = vm.createContext({
     calls.push({ path, options });
     if (path.startsWith('/api/') && !authenticated) return response({ error: 'Sessão terminada.' }, 401);
     const body = options.body ? JSON.parse(options.body) : null;
-    if (path === '/api/content/import') { sharedStores = body.stores; sharedPDF = body.flyer; return response({ ok: true }); }
+    if (path === '/api/content/import') { sharedStores = body.stores; sharedPDF = body.flyer; sharedVersion++; return response({ ok: true }); }
     if (path === '/api/content') {
-      if (options.method === 'PUT') sharedStores = [...sharedStores.filter(store => store.id !== body.store.id), body.store];
-      if (options.method === 'DELETE') sharedStores = sharedStores.filter(store => store.id !== body.id);
-      return response({ mode: 'server', version: 1, stores: sharedStores, updatedAt: null });
+      if (options.method === 'PUT') { sharedStores = [...sharedStores.filter(store => store.id !== body.store.id), body.store]; sharedVersion++; }
+      if (options.method === 'DELETE') { sharedStores = sharedStores.filter(store => store.id !== body.id); sharedVersion++; }
+      return response({ mode: 'server', version: 1, stores: sharedStores, updatedAt: sharedVersion ? `2026-12-09T10:00:0${sharedVersion}.000Z` : null });
     }
-    if (path === '/data/lojas.json') return response(stores.map(store => ({ ...store, ...sharedStores.find(override => override.id === store.id) })));
+    if (path.startsWith('/data/lojas.json?v=')) return response(stores.map(store => ({ ...store, ...sharedStores.find(override => override.id === store.id) })));
     if (path === '/api/flyer') {
       if (options.method === 'PUT') sharedPDF = { ...body.flyer, caminho: 'data/folheto-publicado.pdf' };
       if (options.method === 'DELETE') sharedPDF = null;
@@ -47,8 +47,10 @@ const originalLocalBytes = storage.get(localContent.CONTENT_KEY), writesBeforeSe
 const shared = context.createContentClient('server', stores);
 await shared.loadStores();
 assert.equal(shared.summary().editedStores, 0);
+assert.equal(calls.at(-1).path, '/data/lojas.json?v=base', 'Sem gravações, o painel lê o snapshot com v=base.');
 await shared.saveStore({ ...stores[1], nome: 'Loja partilhada' });
 assert.equal((await shared.loadStores())[1].nome, 'Loja partilhada');
+assert.equal(calls.at(-1).path, `/data/lojas.json?v=${encodeURIComponent('2026-12-09T10:00:01.000Z')}`, 'Depois de guardar, o painel lê um URL novo para a CDN (data da última gravação).');
 assert.equal(shared.summary().editedStores, 1);
 assert.equal(localWrites, writesBeforeServer);
 const beforePrepare = calls.length;
