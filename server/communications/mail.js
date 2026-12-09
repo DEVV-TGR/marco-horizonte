@@ -1,14 +1,16 @@
 // Fila de e-mails: compor e gravar (Tarefa 8) e enviar por SMTP (Tarefa 9).
 // O MIME é composto na hora de pôr em fila, como no Python (enqueue), e fica em `mail.mime` até ser enviado.
 //
-// Estados de cada linha:  local (caixa de teste, nunca sai) · queued → sending → sent | failed
-//                         sending há mais de 15 min → uncertain (nunca repetido automaticamente)
+// Estados de cada linha:  local (caixa de teste, nunca sai) · queued → sending → sent | failed | uncertain
+//                         failed: de certeza não foi aceite (pode ser repetido à mão no painel)
+//                         uncertain: pode ter sido aceite (ligação perdida a meio da transmissão, ou
+//                         sending há mais de 15 min); nunca repetido, nem automaticamente nem pelo painel
 //                         campanha para quem cancelou entretanto → cancelled
 // Cada mensagem sai UMA só vez: é reclamada (queued → sending) numa transação antes de ir para o SMTP.
 // Se a função morrer a meio, fica em sending e o cron (Tarefa 11) passa-a a uncertain.
 import { randomBytes } from 'node:crypto';
-import nodemailer from 'nodemailer';
 import MailComposer from 'nodemailer/lib/mail-composer';
+import SMTPConnection from 'nodemailer/lib/smtp-connection';
 import { emailAddress } from './fields.js';
 
 // Valores do Python quando a variável não existe (modo local / testes).
@@ -89,27 +91,83 @@ function envelopeFrom(from) {
 }
 
 /**
- * Transporte SMTP (nodemailer) com a interface send({ from, to, raw }), ou null sem SMTP configurado.
- * TLS sempre: SSL direto (465) ou STARTTLS obrigatório (587); certificados verificados; 12 s de timeout.
- * `factory` só muda nos testes.
+ * Falha de envio. `uncertain` = a mensagem pode ter sido aceite pelo servidor: não se pode repetir sem confirmar.
+ * Nunca leva o erro do servidor (pode conter endereços, o utilizador ou o host).
  */
-export function createTransport(config, factory = options => nodemailer.createTransport(options)) {
+export class SendError extends Error {
+  constructor(uncertain) {
+    super(uncertain ? 'entrega por confirmar' : 'envio não aceite');
+    this.name = 'SendError';
+    this.uncertain = uncertain;
+  }
+}
+
+// Erros do nodemailer na fase de envio que são validações locais, antes de qualquer byte da mensagem sair.
+const LOCAL_SEND_ERRORS = new Set(['EENVELOPE', 'EMESSAGE', 'EREQUIRETLS', 'ESTREAM']);
+
+/**
+ * A mensagem pode ter sido aceite? Só quando a falha acontece depois de começar a transmissão (MAIL FROM em
+ * diante) SEM uma resposta do servidor: ligação perdida ou timeout a meio, ou depois do ponto final antes do «250».
+ * - Antes de transmitir (ligar, TLS, saudação, autenticação) → não foi aceite.
+ * - Resposta com código SMTP (4xx/5xx) em qualquer fase → o servidor recusou, não foi aceite.
+ * Uma queda antes do DATA também fica incerta: não se distingue de uma queda depois, e repetir duplicaria.
+ */
+export function deliveryUncertain(phase, error) {
+  if (phase !== 'transmit') return false;
+  if (typeof error?.responseCode === 'number' && error.responseCode >= 400) return false;
+  return !LOCAL_SEND_ERRORS.has(error?.code);
+}
+
+/**
+ * Transporte SMTP com a interface send({ from, to, raw }), ou null sem SMTP configurado. Uma ligação por mensagem.
+ * TLS sempre: SSL direto (465) ou STARTTLS obrigatório (587); certificados verificados; 12 s de timeout.
+ * Usa a ligação SMTP do nodemailer diretamente (e não o sendMail) para saber em que fase falhou: send() rejeita
+ * com SendError, com `uncertain` = deliveryUncertain(fase, erro). `factory` só muda nos testes.
+ */
+export function createTransport(config, factory = options => new SMTPConnection(options)) {
   if (!smtpConfigured(config)) return null;
   const { host, port, security, user, password } = config.mail;
-  const transporter = factory({
+  const options = {
     host,
     port,
     secure: security === 'ssl',
     requireTLS: security === 'starttls',
-    ...(user ? { auth: { user, pass: password ?? '' } } : {}),
     connectionTimeout: SMTP_TIMEOUT_MS,
     greetingTimeout: SMTP_TIMEOUT_MS,
     socketTimeout: SMTP_TIMEOUT_MS,
     logger: false
-  });
+  };
+  const auth = user ? { user, pass: password ?? '' } : null;
   return {
-    async send({ from, to, raw }) {
-      await transporter.sendMail({ envelope: { from, to: [to] }, raw });
+    send({ from, to, raw }) {
+      return new Promise((resolve, reject) => {
+        const smtp = factory(options);
+        let phase = 'connect';
+        let done = false;
+        const finish = error => {
+          if (done) return;
+          done = true;
+          if (error) {
+            smtp.close();
+            reject(new SendError(deliveryUncertain(phase, error)));
+          } else {
+            smtp.quit();
+            resolve();
+          }
+        };
+        // `on` e não `once`: um erro do socket depois de terminar não pode ficar sem quem o trate.
+        smtp.on('error', finish);
+        const transmit = () => {
+          phase = 'transmit';
+          smtp.send({ from, to: [to] }, raw, error => finish(error));
+        };
+        smtp.connect(error => {
+          if (error) return finish(error);
+          if (!auth) return transmit();
+          phase = 'login';
+          smtp.login(auth, loginError => (loginError ? finish(loginError) : transmit()));
+        });
+      });
     }
   };
 }
@@ -165,7 +223,7 @@ async function settleCampaign(db, campaignId) {
 /**
  * Envia a fila (ou só `ids`), uma mensagem de cada vez, até `max` mensagens ou até passar `deadlineMs`.
  * Sem SMTP configurado (modo local incluído) não faz nada. Nunca repete uma mensagem que falhou.
- * @returns {Promise<{ sent: number, failed: number }>}
+ * @returns {Promise<{ sent: number, failed: number }>} `failed` conta tudo o que não saiu confirmado (failed e uncertain)
  */
 export async function dispatch(deps, { ids = null, deadlineMs = 20_000, max = 50 } = {}) {
   const result = { sent: 0, failed: 0 };
@@ -178,22 +236,25 @@ export async function dispatch(deps, { ids = null, deadlineMs = 20_000, max = 50
     if (row === null) break;
     handled += 1;
     if (row === 'skip') continue;
-    let ok = false;
+    let outcome = 'failed';
     if (row.mime) {
       try {
         await deps.transport.send({ from, to: row.recipient, raw: row.mime });
-        ok = true;
-      } catch {
+        outcome = 'sent';
+      } catch (error) {
+        // Só um SendError com uncertain = false prova que não foi aceite; qualquer outra exceção fica incerta.
+        if (!(error instanceof SendError) || error.uncertain) outcome = 'uncertain';
         // Texto fixo: o erro do servidor pode conter endereços, o utilizador ou o host.
         console.error('[mh] envio SMTP falhou');
       }
     }
     // Se esta gravação falhar depois de um envio, a linha fica em sending e passa a uncertain: nunca sai duas vezes.
-    if (ok) {
+    if (outcome === 'sent') {
       await deps.db.query("UPDATE mail SET state = 'sent', mime = NULL, error = NULL WHERE id = $1 AND state = 'sending'", [row.id]);
       result.sent += 1;
     } else {
-      await deps.db.query("UPDATE mail SET state = 'failed', error = $2 WHERE id = $1 AND state = 'sending'", [row.id, FAILED]);
+      await deps.db.query('UPDATE mail SET state = $2, error = $3 WHERE id = $1 AND state = \'sending\'',
+        [row.id, outcome, outcome === 'uncertain' ? UNCERTAIN : FAILED]);
       result.failed += 1;
     }
     if (row.campaign_id) await settleCampaign(deps.db, row.campaign_id);

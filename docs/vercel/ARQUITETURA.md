@@ -163,13 +163,18 @@ dispatch, uma mensagem de cada vez:
        limite por hora? (sent + sending com sending_since na última hora ≥ MH_SMTP_HOURLY_LIMIT → pára)
        UPDATE … SET state='sending' WHERE id = (SELECT … state='queued' … FOR UPDATE SKIP LOCKED) RETURNING …
        campanha para quem já não está ativo → cancelled (não sai)
-  2. SMTP (nodemailer: SSL 465 ou STARTTLS obrigatório; certificado verificado; 12 s de timeout)
-  3. sent (MIME apagado) | failed («O servidor SMTP não confirmou a entrega…», MIME fica para repetir à mão)
+  2. SMTP (ligação SMTP do nodemailer: SSL 465 ou STARTTLS obrigatório; certificado verificado; 12 s de timeout)
+  3. sent (MIME apagado)
+     | failed    — de certeza não foi aceite: falhou a ligar/autenticar, ou o servidor recusou com código 4xx/5xx
+                   («O servidor SMTP não confirmou a entrega…», MIME fica para repetir à mão)
+     | uncertain — pode ter sido aceite: ligação perdida ou timeout depois de começar a transmitir, sem resposta
+                   («Envio interrompido; confirmar entrega antes de repetir.»; nunca repetido)
   4. campanha sem mais nada em fila → sent, ou failed se algum falhou
 ```
 
 - **Cada mensagem sai uma só vez:** é reclamada (`queued` → `sending`) e o commit acontece **antes** do envio. Dois `dispatch` ao mesmo tempo (o `waitUntil` e o cron) nunca pegam na mesma.
-- **Função interrompida a meio:** a linha fica em `sending`; passados 15 min, `markUncertain` (chamado pelo cron) passa-a a `uncertain` com «Envio interrompido; confirmar entrega antes de repetir.». **Nunca** é repetida automaticamente, nem um `failed`.
+- **Falha de envio, `failed` ou `uncertain`** (revisão do PR #10): o `createTransport` usa a ligação SMTP do nodemailer diretamente, e não o `sendMail`, para saber em que fase falhou (`deliveryUncertain`). Se a ligação cair depois de o servidor receber os dados, mas antes do «250» final, a mensagem pode já ter sido aceite; repeti-la duplicaria a entrega. Por isso só fica `failed` (e repetível no painel) o que de certeza não saiu, e uma queda antes do DATA também fica `uncertain`, porque não se distingue de uma depois. Qualquer exceção inesperada do transporte também fica `uncertain`. O teste `createTransport com a ligação SMTP real do nodemailer…` prova-o com um servidor SMTP local.
+- **Função interrompida a meio:** a linha fica em `sending`; passados 15 min, `markUncertain` (chamado pelo cron) passa-a a `uncertain` com «Envio interrompido; confirmar entrega antes de repetir.». **Nunca** é repetida automaticamente, nem um `failed`; um `uncertain` também não pode ser repetido pelo painel.
 - **Só envia com `smtpConfigured`** (`MH_MAIL_MODE=smtp`, `MH_SMTP_HOST`, `MH_MAIL_FROM`). Em modo `local` nada sai, nem linhas que estejam em `queued`. A abertura dos formulários ao público continua a exigir `ready` (decisão D9).
 - **Logs:** só «[mh] envio SMTP falhou» ou «[mh] envio em segundo plano falhou»; nunca o erro do servidor (pode ter endereços, o utilizador ou o host).
 
