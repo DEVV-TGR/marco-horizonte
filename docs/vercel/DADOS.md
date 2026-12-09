@@ -10,8 +10,8 @@ Onde fica cada dado guardado pelo Marco Horizonte na Vercel, e como se aplica o 
 | Sessões do painel | memória do processo | tabela `sessions`, só com o **hash SHA-256** do token | sim (e-mail) | 8 h, depois apagadas pelo cron |
 | Tentativas de login por IP | memória | tabela `rate_limits`, com o IP em **HMAC** e nunca em claro | pseudonimizado | fim da janela de 60 s |
 | Limite dos formulários por IP | memória, com *salt* aleatório | tabela `rate_limits`, HMAC com `MH_HASH_KEY` | pseudonimizado | fim da janela de 10 min |
-| Alterações às lojas | SQLite `stores` | tabela `store_overrides` (jsonb) + snapshot `publicado/lojas.json` no Blob privado (lido só pela função) | não | até serem repostas |
-| Snapshot do folheto publicado | — | `publicado/folheto.json` (folheto da base + metadados publicados) e `publicado/folheto-pdf.json` (`{ url }` do PDF publicado) no Blob privado (lidos só pela função) | não | regravados a cada publicação |
+| Alterações às lojas | SQLite `stores` | tabela `store_overrides` (jsonb) + parte `lojas` do snapshot `publicado/conteudo.json` no Blob privado (lido só pela função) | não | até serem repostas |
+| Snapshot do folheto publicado | — | partes `folheto` (folheto da base + metadados publicados) e `pdf` (`{ url }` do PDF publicado) do mesmo `publicado/conteudo.json` no Blob privado (lido só pela função) | não | regravados a cada publicação |
 | Data da última publicação | SQLite `state` | tabela `content_state` | não | — |
 | Folheto (metadados + PDF) | SQLite `flyer` (PDF em BLOB) | tabela `flyer` (metadados + URL) + PDF em `mh-publico-*`, em `folhetos/` | não | até ser substituído (o anterior é apagado) |
 | Mensagens de contacto | SQLite `submissions` | tabela `submissions` | **sim** | 180 dias |
