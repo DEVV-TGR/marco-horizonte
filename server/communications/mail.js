@@ -1,6 +1,13 @@
-// Fila de e-mails: compor e gravar (Tarefa 8). O envio por SMTP (dispatch, limites, estados) é da Tarefa 9.
+// Fila de e-mails: compor e gravar (Tarefa 8) e enviar por SMTP (Tarefa 9).
 // O MIME é composto na hora de pôr em fila, como no Python (enqueue), e fica em `mail.mime` até ser enviado.
+//
+// Estados de cada linha:  local (caixa de teste, nunca sai) · queued → sending → sent | failed
+//                         sending há mais de 15 min → uncertain (nunca repetido automaticamente)
+//                         campanha para quem cancelou entretanto → cancelled
+// Cada mensagem sai UMA só vez: é reclamada (queued → sending) numa transação antes de ir para o SMTP.
+// Se a função morrer a meio, fica em sending e o cron (Tarefa 11) passa-a a uncertain.
 import { randomBytes } from 'node:crypto';
+import nodemailer from 'nodemailer';
 import MailComposer from 'nodemailer/lib/mail-composer';
 import { emailAddress } from './fields.js';
 
@@ -61,8 +68,157 @@ export async function enqueue(tx, deps, { recipient, subject, body, campaignId =
   return id;
 }
 
-/** Envia logo a seguir ao pedido (waitUntil). Sem efeito até a Tarefa 9 ligar o envio. */
+// Texto do Python para qualquer falha de envio: nunca os detalhes do servidor (podem ter endereços ou o utilizador).
+const FAILED = 'O servidor SMTP não confirmou a entrega. Verifique a configuração antes de repetir.';
+const UNCERTAIN = 'Envio interrompido; confirmar entrega antes de repetir.';
+const UNCERTAIN_AFTER_MS = 15 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const SMTP_TIMEOUT_MS = 12_000;
+// Chave fixa do pg_advisory_xact_lock que põe as reclamações em fila: contar os enviados e reclamar o seguinte
+// é atómico, por isso duas instâncias nunca passam juntas o limite por hora.
+const DISPATCH_LOCK = 4_850_502;
+
+/** Envio possível? Modo smtp, servidor e remetente. A abertura dos formulários ao público continua a exigir ready (D9). */
+export function smtpConfigured(config) {
+  return config.mail.mode === 'smtp' && Boolean(config.mail.host) && Boolean(config.mail.from);
+}
+
+/** Endereço do remetente para o envelope SMTP (`Nome <x@dominio>` → `x@dominio`). */
+function envelopeFrom(from) {
+  return (from.match(/<([^>]*)>\s*$/)?.[1] ?? from).trim();
+}
+
+/**
+ * Transporte SMTP (nodemailer) com a interface send({ from, to, raw }), ou null sem SMTP configurado.
+ * TLS sempre: SSL direto (465) ou STARTTLS obrigatório (587); certificados verificados; 12 s de timeout.
+ * `factory` só muda nos testes.
+ */
+export function createTransport(config, factory = options => nodemailer.createTransport(options)) {
+  if (!smtpConfigured(config)) return null;
+  const { host, port, security, user, password } = config.mail;
+  const transporter = factory({
+    host,
+    port,
+    secure: security === 'ssl',
+    requireTLS: security === 'starttls',
+    ...(user ? { auth: { user, pass: password ?? '' } } : {}),
+    connectionTimeout: SMTP_TIMEOUT_MS,
+    greetingTimeout: SMTP_TIMEOUT_MS,
+    socketTimeout: SMTP_TIMEOUT_MS,
+    logger: false
+  });
+  return {
+    async send({ from, to, raw }) {
+      await transporter.sendMail({ envelope: { from, to: [to] }, raw });
+    }
+  };
+}
+
+const at = ms => ms / 1000;
+
+/**
+ * Reclama a próxima mensagem em fila (queued → sending) numa transação. Devolve a linha, 'skip' (campanha para
+ * um subscritor que já não está ativo: cancelled) ou null (nada em fila, ou limite por hora atingido).
+ */
+async function claim(deps, ids) {
+  return deps.db.transaction(async tx => {
+    await tx.query('SELECT pg_advisory_xact_lock($1::bigint)', [DISPATCH_LOCK]);
+    const now = deps.now();
+    // Limite por hora: os enviados e os que estão a sair na última hora (os falhados não foram aceites).
+    const { rows: [{ n }] } = await tx.query(
+      "SELECT count(*)::int AS n FROM mail WHERE state IN ('sent', 'sending') AND sending_since > to_timestamp($1::float8)",
+      [at(now - HOUR_MS)]
+    );
+    if (n >= deps.config.mail.hourlyLimit) return null;
+    const { rows } = await tx.query(
+      `UPDATE mail SET state = 'sending', sending_since = to_timestamp($1::float8)
+       WHERE id = (SELECT id FROM mail WHERE state = 'queued' AND ($2::text[] IS NULL OR id = ANY($2::text[]))
+                   ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)
+       RETURNING id, recipient, mime, campaign_id, subscriber_id`,
+      [at(now), ids]
+    );
+    const row = rows[0];
+    if (!row) return null;
+    if (row.campaign_id && row.subscriber_id) {
+      // O subscritor pode ter cancelado depois de a campanha entrar em fila.
+      const { rows: subscriber } = await tx.query('SELECT status FROM subscribers WHERE id = $1', [row.subscriber_id]);
+      if (subscriber[0]?.status !== 'active') {
+        await tx.query("UPDATE mail SET state = 'cancelled', mime = NULL WHERE id = $1", [row.id]);
+        return 'skip';
+      }
+    }
+    return row;
+  });
+}
+
+/** Fecha a campanha quando já nada dela está em fila ou a sair: sent, ou failed se algum falhou. */
+async function settleCampaign(db, campaignId) {
+  await db.query(
+    `UPDATE campaigns SET state = CASE WHEN EXISTS (SELECT 1 FROM mail WHERE campaign_id = $1 AND state IN ('failed', 'uncertain'))
+                                       THEN 'failed' ELSE 'sent' END
+     WHERE id = $1 AND state = 'queued'
+       AND NOT EXISTS (SELECT 1 FROM mail WHERE campaign_id = $1 AND state IN ('queued', 'sending'))`,
+    [campaignId]
+  );
+}
+
+/**
+ * Envia a fila (ou só `ids`), uma mensagem de cada vez, até `max` mensagens ou até passar `deadlineMs`.
+ * Sem SMTP configurado (modo local incluído) não faz nada. Nunca repete uma mensagem que falhou.
+ * @returns {Promise<{ sent: number, failed: number }>}
+ */
+export async function dispatch(deps, { ids = null, deadlineMs = 20_000, max = 50 } = {}) {
+  const result = { sent: 0, failed: 0 };
+  if (!smtpConfigured(deps.config) || !deps.transport) return result;
+  const started = deps.now();
+  const from = envelopeFrom(deps.config.mail.from);
+  let handled = 0;
+  while (handled < max && deps.now() - started < deadlineMs) {
+    const row = await claim(deps, ids);
+    if (row === null) break;
+    handled += 1;
+    if (row === 'skip') continue;
+    let ok = false;
+    if (row.mime) {
+      try {
+        await deps.transport.send({ from, to: row.recipient, raw: row.mime });
+        ok = true;
+      } catch {
+        // Texto fixo: o erro do servidor pode conter endereços, o utilizador ou o host.
+        console.error('[mh] envio SMTP falhou');
+      }
+    }
+    // Se esta gravação falhar depois de um envio, a linha fica em sending e passa a uncertain: nunca sai duas vezes.
+    if (ok) {
+      await deps.db.query("UPDATE mail SET state = 'sent', mime = NULL, error = NULL WHERE id = $1 AND state = 'sending'", [row.id]);
+      result.sent += 1;
+    } else {
+      await deps.db.query("UPDATE mail SET state = 'failed', error = $2 WHERE id = $1 AND state = 'sending'", [row.id, FAILED]);
+      result.failed += 1;
+    }
+    if (row.campaign_id) await settleCampaign(deps.db, row.campaign_id);
+  }
+  return result;
+}
+
+/** Envia logo a seguir ao pedido, em segundo plano (waitUntil): o visitante não espera pelo SMTP. Nunca rejeita. */
 export function dispatchSoon(deps, ids) {
-  void deps;
-  void ids;
+  if (!ids?.length || !smtpConfigured(deps.config)) return;
+  deps.waitUntil(dispatch(deps, { ids, max: ids.length }).catch(() => {
+    // O que não saiu fica em fila (ou em sending → uncertain) para o cron da Tarefa 11.
+    console.error('[mh] envio em segundo plano falhou');
+  }));
+}
+
+/**
+ * Mensagens em sending há mais de 15 min (função interrompida a meio) → uncertain, com o texto do Python.
+ * Nunca são repetidas automaticamente: a equipa confirma a entrega antes de repetir. Chamado pelo cron (Tarefa 11).
+ * @returns {Promise<number>} quantas mudaram
+ */
+export async function markUncertain(db, now) {
+  const { rows } = await db.query(
+    "UPDATE mail SET state = 'uncertain', error = $2 WHERE state = 'sending' AND sending_since < to_timestamp($1::float8) RETURNING id",
+    [at(now - UNCERTAIN_AFTER_MS), UNCERTAIN]
+  );
+  return rows.length;
 }
