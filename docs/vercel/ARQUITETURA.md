@@ -55,7 +55,39 @@ site ── GET /data/lojas.json ──► CDN da Vercel (s-maxage=60, stale-whi
 - **Porque se apaga a cache**: depois de gravar, o painel volta a ler `/data/lojas.json`. Sem a purga, mostraria o valor antigo durante até 60 s. A etiqueta inclui o ambiente (`mh-conteudo-production`, `mh-conteudo-preview`), por isso uma preview nunca apaga a cache da produção.
 - **Ordem dos campos**: o `jsonb` não guarda a ordem das chaves. O repositório devolve cada loja pela ordem da base, para o JSON publicado ter a mesma forma que `conteudo/base/lojas.json`.
 - **`/data/config.json` e `/data/legal.json`** vêm de `conteudo/base/`, com `Cache-Control: public, s-maxage=300`. O `config` leva `contentMode: "server"`. O `legal` substitui `operator.legalName`, `operator.registeredAddress` e `operator.privacyEmail` por `MH_OPERATOR_NAME`, `MH_OPERATOR_ADDRESS` e `MH_PRIVACY_EMAIL`, quando estão definidas.
-- **`/data/folheto-publicado.pdf`**: 302 para o URL público do PDF (só para `*.public.blob.vercel-storage.com`), ou 404 sem folheto. A gravação do PDF é da Tarefa 6.
+- **`/data/folheto-publicado.pdf`**: 302 para o URL público do PDF (só para `*.public.blob.vercel-storage.com`), ou 404 sem folheto. O PDF é gravado como se descreve na secção seguinte.
+
+## Folheto: envio direto para o Blob → validação → publicação (Tarefa 6, decisão D7)
+
+Uma função na Vercel só aceita pedidos até 4,5 MB, e o folheto pode ter até 30 MB. Por isso o PDF **não passa pela função**: o browser envia-o diretamente para o Blob público, e a função só o valida e publica.
+
+```
+painel ── 1. POST /api/flyer/upload-token  { type: "blob.generate-client-token", payload: { pathname } }
+            │ sessão (401) + origem (403) + pathname = folhetos/pendentes/<32 hex>.pdf (400)
+            ▼
+          token de cliente para ESSE caminho: só application/pdf, até 30 MB, válido 15 min, sem sobrescrever
+            │ (o token de leitura e escrita do store nunca sai da função)
+painel ── 2. put() do @vercel/blob/client (cópia fixa em public/assets/vendor/vercel-blob/) → Blob público
+painel ── 3. PUT /api/flyer  { flyer: { titulo, inicio, fim, nomeFicheiro, paginas }, pathname }   (até 16 KB)
+            │ a. metadados validados com as mensagens do Python
+            │ b. lê o pendente e inspeciona-o: %PDF- no início, %%EOF nos últimos 2048 bytes, sem /JavaScript,
+            │    /JS, /Launch, /EmbeddedFiles, /RichMedia, /OpenAction nem /AA, até 40 páginas, até 30 MB
+            │ c. copia-o (no próprio Blob) para folhetos/<instante>-<16 hex>.pdf
+            │ d. apaga SEMPRE o pendente (válido ou recusado)                         ── recusado → 400, nada muda
+            ▼
+          Postgres: tabela flyer + content_state (uma transação)                  ── falha → apaga a cópia; 503
+            ▼
+          publishSnapshot (como nas lojas)                                         ── falha → 503; o PDF anterior fica
+            ▼
+          apaga o PDF anterior, só se a cache da CDN foi apagada                   ── senão fica órfão (cron, Tarefa 11)
+```
+
+- **Regra**: o site nunca fica a apontar para um PDF apagado. O anterior só sai do Blob depois de o snapshot novo estar publicado **e** a cache da CDN apagada; se alguma das duas falhar, fica lá e a limpeza do cron (Tarefa 11) apaga-o.
+- **Sem `onUploadCompleted`**: a Vercel avisaria a função quando o envio acabasse, mas a proteção das previews bloqueia esse aviso. Não é preciso: o painel chama o `PUT /api/flyer` a seguir, e é aí que o servidor valida.
+- **Pendentes abandonados** (o painel fechou a meio): ficam em `folhetos/pendentes/` até o cron os apagar (24 h, Tarefa 11).
+- **`DELETE /api/flyer`**: apaga a linha do folheto, publica (o site volta ao folheto de exemplo da base) e apaga o PDF, com a mesma regra.
+- **Importação** (`POST /api/content/import`): com folheto, o painel envia primeiro o PDF da mesma forma e manda `{ stores, flyer, pathname }`. Lojas e folheto são gravados na mesma transação; um PDF recusado não altera nada. Com `flyer: null`, o folheto publicado é removido, como no Python.
+- **Cliente no browser**: o painel pede o token com o seu próprio `fetch` (uma sessão expirada dá 401 e volta ao login, como nas outras gravações) e envia com `put()`. A cópia fixa tem só essa função; para a gerar de novo depois de atualizar o `@vercel/blob`: `node scripts/vendor-blob-client.mjs`.
 
 ### Rotas do painel (todas exigem sessão)
 
@@ -64,13 +96,18 @@ site ── GET /data/lojas.json ──► CDN da Vercel (s-maxage=60, stale-whi
 | `GET /api/content` | — | `{ mode: "server", version: 1, stores, updatedAt }` (`stores` ordenadas pelo id; `updatedAt` ISO 8601 em UTC ou `null`) |
 | `PUT /api/content` | `{ store }` (uma loja) ou `{ stores }` (substitui todas as alterações); até 256 KB | o mesmo que o GET |
 | `DELETE /api/content` | `{ id }` ou `{ all: true }`; até 256 KB | o mesmo que o GET |
-| `POST /api/content/import` | `{ stores, flyer: null }`; até 1 MiB | `{ content, flyer }`; o folheto na importação chega com a Tarefa 6 |
+| `POST /api/content/import` | `{ stores, flyer: null }` ou `{ stores, flyer, pathname }`; até 1 MiB | `{ content, flyer }` |
 | `GET /api/flyer` | — | `{ flyer }` (metadados ou `null`) |
+| `POST /api/flyer/upload-token` | `{ type: "blob.generate-client-token", payload: { pathname } }`; até 4 KB | `{ type, clientToken }` |
+| `PUT /api/flyer` | `{ flyer, pathname }`; até 16 KB | `{ flyer }` (metadados gravados, com `tamanho`, `caminho: "data/folheto-publicado.pdf"`, `exemplo: false` e `updatedAt`) |
+| `DELETE /api/flyer` | `{}` | `{ flyer: null }` |
 
 ## Ficheiros
 
 - `server/content/base.js`: lê `conteudo/base/{lojas,folheto,config,legal}.json` uma vez por instância. Estes ficheiros entram na função pelo `includeFiles` do `vercel.json`.
-- `server/content/validate.js`: `validateStore`, `validateStores` e `validateSlots`, com as mesmas mensagens do Python.
+- `server/content/validate.js`: `validateStore`, `validateStores`, `validateSlots`, `validateFlyerMetadata` e `inspectPdf`, com as mesmas mensagens do Python.
 - `server/content/repository.js`: lojas e folheto na base de dados.
 - `server/content/publish.js`: `publishSnapshot` e as leituras públicas (`readPublic`).
-- `server/content/routes.js`: as rotas acima.
+- `server/content/routes.js`: as rotas das lojas e as leituras públicas.
+- `server/content/flyer.js`: o token de envio, `PUT`/`DELETE /api/flyer` e a importação.
+- `public/assets/vendor/vercel-blob/`: `client.mjs` (gerado por `scripts/vendor-blob-client.mjs`), `LICENSE` e `VERSION`.

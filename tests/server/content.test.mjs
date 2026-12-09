@@ -131,12 +131,12 @@ test('importação substitui todas as alterações pelas lojas importadas', asyn
   assert.equal(blob.privado.json(SNAPSHOT.lojas)[1].nome, 'Importada');
 });
 
-test('importação com folheto é recusada até à Tarefa 6, sem alterar nada', async () => {
+test('importação com folheto sem PDF enviado (formato antigo, pdfBase64) é recusada sem alterar nada', async () => {
   const { call, content } = await setup();
   const flyer = { titulo: 'Folheto de teste', inicio: '2026-10-13', fim: '2026-10-20', nomeFicheiro: 'folheto.pdf', paginas: 1 };
   const response = await call('POST', '/api/content/import', { body: { stores: [copy(BASE.stores[0])], flyer, pdfBase64: 'JVBERi0=' } });
   assert.equal(response.status, 400);
-  assert.deepEqual(await response.json(), { error: 'A importação do folheto ainda não está disponível neste servidor. Importe só as lojas.' });
+  assert.deepEqual(await response.json(), { error: 'O PDF enviado já não está disponível. Envie-o novamente.' });
   assert.deepEqual(await content(), []);
 });
 

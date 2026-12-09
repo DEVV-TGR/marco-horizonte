@@ -12,7 +12,7 @@
 // estes ficheiros; o site recebe-os por /data/*. O PDF do folheto (Tarefa 6) continua no store público.
 import { json } from '../http.js';
 import { BASE } from './base.js';
-import { getContent, mergeStores } from './repository.js';
+import { getContent, inFlyerOrder, mergeStores } from './repository.js';
 
 export const SNAPSHOT = Object.freeze({
   lojas: 'publicado/lojas.json',
@@ -38,6 +38,7 @@ const snapshotOptions = { contentType: JSON_TYPE, allowOverwrite: true, cacheCon
  * As publicações correm uma de cada vez (advisory lock): cada uma lê o estado depois do seu commit e escreve-o
  * antes de a seguinte ler, por isso a última a escrever tem sempre o estado mais recente.
  * Lança se a escrita no Blob falhar; a purga da CDN é só registada se falhar (a cache expira em 60 s).
+ * @returns {Promise<{ purged: boolean }>} se a cache da CDN foi apagada (quem apaga ficheiros antigos precisa de saber)
  */
 export async function publishSnapshot(deps) {
   await deps.db.transaction(async tx => {
@@ -46,13 +47,15 @@ export async function publishSnapshot(deps) {
     const { rows } = await tx.query('SELECT metadata, blob_url FROM flyer WHERE id = 1');
     const flyer = rows[0] ?? null;
     await deps.blob.privado.put(SNAPSHOT.lojas, JSON.stringify(mergeStores(stores)), snapshotOptions);
-    await deps.blob.privado.put(SNAPSHOT.folheto, JSON.stringify({ ...BASE.flyer, ...(flyer?.metadata ?? {}) }), snapshotOptions);
+    await deps.blob.privado.put(SNAPSHOT.folheto, JSON.stringify({ ...BASE.flyer, ...(flyer ? inFlyerOrder(flyer.metadata) : {}) }), snapshotOptions);
     await deps.blob.privado.put(SNAPSHOT.pdf, JSON.stringify({ url: flyer?.blob_url ?? null }), snapshotOptions);
   });
   try {
     await deps.cdn.purgeTag(cacheTag(deps.config));
+    return { purged: true };
   } catch {
     console.error('[mh] purga da cache da CDN falhou');
+    return { purged: false };
   }
 }
 

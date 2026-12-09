@@ -1,7 +1,8 @@
-// Blob stores do projeto: `privado` (CV, só leitura pelo servidor) e `publico` (snapshot e folheto).
+// Blob stores do projeto: `privado` (CV e snapshot, só lidos pela função) e `publico` (PDF do folheto).
 // Cada store fixa o seu token e o seu tipo de acesso: quem chama nunca os escolhe, por isso um ficheiro
 // do store privado nunca pode ser gravado como público, nem com o token do outro store.
 import * as vercelBlob from '@vercel/blob';
+import { generateClientTokenFromReadWriteToken } from '@vercel/blob/client';
 
 /**
  * @typedef {{ url: string, pathname: string }} PutResult
@@ -10,9 +11,12 @@ import * as vercelBlob from '@vercel/blob';
  *   put(pathname: string, body: string | Buffer | ReadableStream, options?: { contentType?: string, allowOverwrite?: boolean, cacheControlMaxAge?: number }): Promise<PutResult>,
  *   get(pathname: string): Promise<GetResult | null>,
  *   del(pathnameOrUrl: string | string[]): Promise<void>,
+ *   copy(from: string, toPathname: string, options?: { contentType?: string }): Promise<PutResult>,
  *   list(prefix?: string): Promise<Array<{ pathname: string, url: string, size: number, uploadedAt: Date }>>
  * }} BlobStore
- * @typedef {{ privado: BlobStore, publico: BlobStore }} BlobStores
+ * @typedef {{ privado: BlobStore, publico: BlobStore & {
+ *   clientToken(pathname: string, options: { allowedContentTypes: string[], maximumSizeInBytes: number, validUntil: number }): Promise<string>
+ * } }} BlobStores
  */
 
 function createStore(access, token, sdk) {
@@ -32,6 +36,11 @@ function createStore(access, token, sdk) {
     async del(pathnameOrUrl) {
       await sdk.del(pathnameOrUrl, { token });
     },
+    // Cópia feita pelo próprio Blob (o PDF não passa pela função). Nunca sobrescreve.
+    async copy(from, toPathname, { contentType } = {}) {
+      const result = await sdk.copy(from, toPathname, { access, token, contentType, addRandomSuffix: false, allowOverwrite: false });
+      return { url: result.url, pathname: result.pathname };
+    },
     async list(prefix = '') {
       const all = [];
       let cursor;
@@ -45,10 +54,14 @@ function createStore(access, token, sdk) {
   };
 }
 
-/** @returns {BlobStores} `sdk` só muda nos testes. */
-export function createBlobStores(config, sdk = vercelBlob) {
-  return {
-    privado: createStore('private', config.blob.privadoToken, sdk),
-    publico: createStore('public', config.blob.publicoToken, sdk)
-  };
+/** @returns {BlobStores} `sdk` e `generateToken` só mudam nos testes. */
+export function createBlobStores(config, sdk = vercelBlob, generateToken = generateClientTokenFromReadWriteToken) {
+  const publico = createStore('public', config.blob.publicoToken, sdk);
+  // Envio direto do browser (decisão D7): token de cliente para UM caminho, com tipo e tamanho fixados pelo servidor.
+  // Só o store público o tem: o privado (CV) nunca recebe ficheiros diretamente do browser.
+  // Sem onUploadCompleted: a proteção das previews bloquearia o aviso da Vercel; o servidor valida no PUT /api/flyer.
+  publico.clientToken = (pathname, { allowedContentTypes, maximumSizeInBytes, validUntil }) => generateToken({
+    token: config.blob.publicoToken, pathname, allowedContentTypes, maximumSizeInBytes, validUntil, addRandomSuffix: false, allowOverwrite: false
+  });
+  return { privado: createStore('private', config.blob.privadoToken, sdk), publico };
 }

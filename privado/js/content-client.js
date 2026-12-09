@@ -27,15 +27,15 @@ async function request(path, { method = 'GET', body, signal } = {}) {
   } finally { clearTimeout(timeout); signal?.removeEventListener('abort', abort); }
 }
 
-async function pdfBase64(blob) {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  let binary = '';
-  for (let index = 0; index < bytes.length; index += 32768) binary += String.fromCharCode(...bytes.subarray(index, index + 32768));
-  return btoa(binary);
-}
+// Cópia fixa do @vercel/blob/client (scripts/vendor-blob-client.mjs); só é carregada ao enviar um PDF.
+const BLOB_CLIENT = '/assets/vendor/vercel-blob/client.mjs?v=2.9.0';
+const MULTIPART_FROM = 8 * 1024 * 1024;
+const loadPut = async () => (await import(BLOB_CLIENT)).put;
+
+const randomHex = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
 
 /** The demo stays local; shared mode routes each mutation through authentication. */
-export function createContentClient(mode, baseStores, { signal } = {}) {
+export function createContentClient(mode, baseStores, { signal, putBlob } = {}) {
   const shared = mode === 'server';
   let snapshot = { stores: {}, updatedAt: null };
   const api = (path, options = {}) => request(path, { ...options, signal });
@@ -60,9 +60,26 @@ export function createContentClient(mode, baseStores, { signal } = {}) {
     if (!response.ok) throw new Error('Não foi possível ler o PDF guardado no servidor.');
     return { ...flyer, blob: await response.blob() };
   }
+  // Envio direto do browser para o Blob (o PDF não passa pela função): o servidor emite um token só para
+  // este caminho em folhetos/pendentes/, e depois valida e publica o PDF no PUT /api/flyer ou na importação.
+  async function sendPdf(blob) {
+    const pathname = `folhetos/pendentes/${randomHex()}.pdf`;
+    const { clientToken } = await api('/api/flyer/upload-token', { method: 'POST', body: {
+      type: 'blob.generate-client-token', payload: { pathname, clientPayload: null, multipart: blob.size > MULTIPART_FROM }
+    } });
+    try {
+      const put = putBlob ?? await loadPut();
+      await put(pathname, blob, { access: 'public', token: clientToken, contentType: 'application/pdf', multipart: blob.size > MULTIPART_FROM, abortSignal: signal });
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      throw new Error('Não foi possível enviar o PDF. Verifique a ligação e tente novamente.');
+    }
+    return pathname;
+  }
   async function saveFlyer(value) {
     if (!shared) { await localFlyer.saveFlyer(value); return value; }
-    const { flyer } = await api('/api/flyer', { method: 'PUT', body: { flyer: metadata(value), pdfBase64: await pdfBase64(value.blob) } });
+    const pathname = await sendPdf(value.blob);
+    const { flyer } = await api('/api/flyer', { method: 'PUT', body: { flyer: metadata(value), pathname } });
     return { ...flyer, blob: value.blob };
   }
   async function prepareLocalImport() {
@@ -75,7 +92,7 @@ export function createContentClient(mode, baseStores, { signal } = {}) {
     if (!shared) throw new Error('A importação exige armazenamento partilhado no servidor.');
     await api('/api/content/import', { method: 'POST', body: {
       stores: value.stores, flyer: value.flyer ? metadata(value.flyer) : null,
-      ...(value.flyer ? { pdfBase64: await pdfBase64(value.flyer.blob) } : {})
+      ...(value.flyer ? { pathname: await sendPdf(value.flyer.blob) } : {})
     } });
   }
   return {
