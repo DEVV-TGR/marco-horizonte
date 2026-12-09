@@ -1,16 +1,21 @@
-const MAX_CV = 5 * 1024 * 1024;
-export async function api(path, body) {
+// Decisão D6: o CV vai em multipart (sem base64) e tem no máximo 4 MB, porque a Vercel recusa pedidos acima de ~4,5 MB.
+const MAX_CV = 4 * 1024 * 1024;
+async function send(path, init) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 45000);
   try {
-    const response = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body), signal: controller.signal });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || 'Não foi possível concluir o pedido.');
+    const response = await fetch(path, { method: 'POST', credentials: 'same-origin', ...init, signal: controller.signal });
+    // O 413 da própria Vercel (pedido acima do limite) vem em texto, não em JSON.
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || (response.status === 413 ? 'O pedido excede o limite permitido.' : 'Não foi possível concluir o pedido.'));
     return result;
   } catch (error) {
     if (error.name === 'AbortError' || error instanceof TypeError) throw new Error('Não foi possível confirmar o envio. Verifique a ligação antes de repetir o pedido.');
     throw error;
   } finally { clearTimeout(timer); }
+}
+export function api(path, body) {
+  return send(path, { headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
 }
 function feedback(form, message, error = false) {
   const node = form.querySelector('[data-form-feedback]');
@@ -18,13 +23,20 @@ function feedback(form, message, error = false) {
   node.classList.toggle('is-error', error);
   node.focus({ preventScroll: true });
 }
-async function fileBase64(file) {
-  if (!file || file.size === 0 || file.size > MAX_CV || !/\.pdf$/i.test(file.name)) throw new Error('Escolha um currículo em PDF, até 5 MB.');
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  if (!new TextDecoder().decode(bytes.slice(0, 5)).startsWith('%PDF-')) throw new Error('O ficheiro escolhido não é um PDF válido.');
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
-  return btoa(binary);
+async function checkCv(file) {
+  if (!file || typeof file === 'string' || file.size === 0 || file.size > MAX_CV || !/\.pdf$/i.test(file.name)) throw new Error('Escolha um currículo em PDF, até 4 MB.');
+  const start = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+  if (new TextDecoder().decode(start) !== '%PDF-') throw new Error('O ficheiro escolhido não é um PDF válido.');
+  return file;
+}
+// Candidatura em multipart: os campos de texto, uma entrada `stores` por loja, `privacy` = "true" e o CV como ficheiro.
+function careerForm(payload, cv) {
+  const body = new FormData();
+  for (const key of ['name', 'email', 'phone', 'message', 'website']) body.append(key, payload[key] ?? '');
+  for (const store of payload.stores) body.append('stores', store);
+  body.append('privacy', payload.privacy ? 'true' : 'false');
+  body.append('cv', cv, cv.name);
+  return body;
 }
 function kindUnavailable(kind) {
   return kind === 'newsletter'
@@ -73,12 +85,14 @@ async function mountForms() {
           const payload = Object.fromEntries([...data].filter(([, value]) => typeof value === 'string'));
           payload.privacy = data.has('privacy'); payload.consent = data.has('consent');
           payload.stores = kind === 'career' ? data.getAll('stores') : data.get('store') ? [data.get('store')] : [];
+          let result;
           if (kind === 'career') {
             if (!payload.stores.length) throw new Error('Selecione pelo menos uma loja.');
-            payload.fileBase64 = await fileBase64(data.get('cv')); payload.filename = data.get('cv').name;
+            const cv = await checkCv(data.get('cv'));
+            result = await send('/api/careers', { headers: { Accept: 'application/json' }, body: careerForm(payload, cv) });
+          } else {
+            result = await api(kind === 'newsletter' ? '/api/newsletter/subscribe' : '/api/messages', payload);
           }
-          const endpoint = kind === 'newsletter' ? '/api/newsletter/subscribe' : kind === 'career' ? '/api/careers' : '/api/messages';
-          const result = await api(endpoint, payload);
           form.reset(); feedback(form, result.message);
         } catch (error) { feedback(form, error.message, true); }
         finally { button.disabled = false; button.innerHTML = label; form.removeAttribute('aria-busy'); }

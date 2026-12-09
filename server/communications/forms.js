@@ -1,0 +1,235 @@
+// Formulários públicos: mensagens de contacto (JSON) e candidaturas (multipart, com o CV em PDF).
+// Porta de Communications.ready/guard/submit (backend/communications.py), com as mesmas mensagens.
+//
+//   POST /api/messages  → JSON até 64 KB  → guard → submit → submissions + mail (uma transação)
+//   POST /api/careers   → multipart até 4,5 MB (Origin obrigatória) → guard → CV no Blob privado (cv/<id>.pdf)
+//                          → submissions + mail (uma transação; se falhar, o CV é apagado)
+import { randomBytes } from 'node:crypto';
+import { BASE } from '../content/base.js';
+import { HttpError, clientKey, json, readJson, readMultipart } from '../http.js';
+import { hit } from '../rate-limit.js';
+import { dispatchSoon, enqueue } from './mail.js';
+
+/** Versão da informação de privacidade aceite nos formulários (a mesma do Python). */
+export const PRIVACY_VERSION = '2026-12-02';
+/** Decisão D6: o CV passa de 5 MB para 4 MB (a Vercel recusa pedidos acima de ~4,5 MB). */
+export const MAX_CV = 4 * 1024 * 1024;
+const MESSAGE_BODY_LIMIT = 64 * 1024;
+// Limite medido na Vercel (Fase 0b, S6): ~4 500 000 bytes decimais para o pedido inteiro.
+const CAREER_BODY_LIMIT = 4_500_000;
+const FORMS_BUCKET = 'forms';
+const FORMS_MAX = 10;
+const FORMS_WINDOW_SECONDS = 600;
+// Destino fictício da caixa de saída local (modo de teste), como no Python.
+const LOCAL_DESTINATION = 'caixa-local@example.test';
+
+const CHECK_FIELDS = 'Verifique os campos do formulário.';
+const UNAVAILABLE = 'Os formulários estão temporariamente indisponíveis. Contacte a sua loja.';
+const SAVE_ERROR = 'Não foi possível registar o pedido. Tente novamente.';
+const CATEGORIES = new Set(['Comentário', 'Sugestão', 'Reclamação']);
+
+export class CommunicationError extends Error {
+  constructor(message, { retryAfter } = {}) {
+    super(message);
+    this.name = 'CommunicationError';
+    this.retryAfter = retryAfter;
+  }
+}
+
+// Comprimentos contados por carácter (code point), como o len() do Python.
+const length = value => [...value].length;
+// Caracteres de controlo, exceto \t e \n (o Python aceita só esses dois).
+const CONTROL = /[\x00-\x08\x0b-\x1f]/;
+
+function field(data, key, maximum, required = true) {
+  const value = Object.hasOwn(data, key) ? data[key] : '';
+  if (typeof value !== 'string' || !value.isWellFormed() || length(value) > maximum || CONTROL.test(value)) throw new CommunicationError(CHECK_FIELDS);
+  const trimmed = value.trim();
+  if (required && !trimmed) throw new CommunicationError('Preencha todos os campos obrigatórios.');
+  return trimmed;
+}
+
+const EMAIL = /^[^\s<>@,;\x00-\x1f]+@[^\s<>@,;\x00-\x1f]+\.[^\s<>@,;\x00-\x1f]+$/;
+
+function emailAddress(value) {
+  if (typeof value !== 'string' || length(value) > 254 || !EMAIL.test(value)) throw new CommunicationError('Indique um endereço de e-mail válido.');
+  return value.trim().toLowerCase();
+}
+
+/** Endereço que recebe a notificação. No modo local, sem variável, vai para a caixa de saída de teste. */
+function destination(config, kind) {
+  const configured = kind === 'career' ? config.mail.careers : config.mail.messages;
+  if (configured === null && config.mail.mode === 'local') return LOCAL_DESTINATION;
+  if (configured === null) throw new CommunicationError('O endereço de destino do envio ainda não foi configurado.');
+  return emailAddress(configured);
+}
+
+/**
+ * Formulários abertos ao público? Fora de produção, sempre. Em produção (decisão D9): SMTP, MH_LEGAL_READY=1,
+ * site em HTTPS, legal.json aprovado, destinos e e-mail de privacidade válidos, operador e remetente definidos.
+ */
+export function ready(config, legal = BASE.legal) {
+  if (config.environment !== 'production') return true;
+  const { mail, operator } = config;
+  if (mail.mode !== 'smtp' || !config.legalReady || !config.siteUrl.startsWith('https://')) return false;
+  if (!legal || legal.productionApproved !== true || legal.status !== 'approved') return false;
+  try {
+    destination(config, 'message');
+    destination(config, 'career');
+    emailAddress(operator.privacyEmail ?? '');
+  } catch {
+    return false;
+  }
+  return Boolean(operator.name && operator.address && mail.host && mail.from);
+}
+
+/** Resposta de GET /api/communications/config (o site decide se mostra os formulários). */
+export function publicConfig(config) {
+  return { available: ready(config), testMode: config.mail.mode === 'local', privacyVersion: PRIVACY_VERSION };
+}
+
+/**
+ * Antes de qualquer pedido público: disponibilidade, honeypot `website` e limite de 10 pedidos/10 min por IP.
+ * O IP entra só como HMAC (clientKey). Exportado para a newsletter (Tarefa 8), que cancela com requiresReady=false.
+ */
+export async function guard(request, deps, data, { requiresReady = true } = {}) {
+  if (requiresReady && !ready(deps.config)) throw new CommunicationError(UNAVAILABLE);
+  if (data.website) throw new CommunicationError('Não foi possível aceitar o pedido.');
+  const retryAfter = await hit(deps.db, FORMS_BUCKET, clientKey(request, deps.config), { max: FORMS_MAX, windowSeconds: FORMS_WINDOW_SECONDS, now: deps.now() });
+  if (retryAfter) throw new CommunicationError('Demasiados pedidos. Aguarde dez minutos e tente novamente.', { retryAfter });
+}
+
+/** Assunto e corpo do e-mail para a equipa. A candidatura só avisa e dá a referência (os dados ficam no painel). */
+export function notification(kind, { reference, category, name, email, phone, stores, message }) {
+  const subject = `Marco Horizonte · ${category}`;
+  if (kind === 'career') return { subject, body: `Foi registada uma candidatura. Consulte-a na área de gestão.\nReferência: ${reference}` };
+  const names = stores.map(id => BASE.storesById.get(id).nome).join(', ') || 'Empresa / todas as lojas';
+  return {
+    subject,
+    body: `${category}\nNome: ${name}\nE-mail: ${email}\nTelefone: ${phone || 'Não indicado'}\nLojas: ${names}\nReferência: ${reference}\n\n${message}`
+  };
+}
+
+function validStores(kind, stores) {
+  const valid = Array.isArray(stores)
+    && stores.every(id => typeof id === 'string' && BASE.storesById.has(id))
+    && new Set(stores).size === stores.length
+    && !(kind === 'career' && stores.length === 0)
+    && !(kind === 'message' && stores.length > 1);
+  if (!valid) throw new CommunicationError('Selecione lojas válidas.');
+  return stores;
+}
+
+/** Valida tudo antes de qualquer escrita. Ordem e mensagens iguais às do Python. */
+function validate(kind, data) {
+  const name = field(data, 'name', 120, kind === 'career');
+  const email = emailAddress(field(data, 'email', 254));
+  const message = field(data, 'message', 5000, kind === 'message');
+  const phone = kind === 'career' ? field(data, 'phone', 30, false) : '';
+  if (phone && !/^[+()\d .-]{6,30}$/.test(phone)) throw new CommunicationError('Indique um telefone válido ou deixe-o em branco.');
+  if (data.privacy !== true) throw new CommunicationError('Confirme a leitura da informação de privacidade.');
+  const stores = validStores(kind, data.stores);
+  const category = kind === 'message' ? field(data, 'category', 30, false) : 'Candidatura';
+  if (kind === 'message' && !CATEGORIES.has(category)) throw new CommunicationError('Selecione o tipo de mensagem.');
+  let cv = null;
+  if (kind === 'career') {
+    const filename = field(data, 'filename', 160);
+    cv = data.cv;
+    const pdf = Buffer.isBuffer(cv) && cv.length > 5 && cv.length <= MAX_CV && cv.subarray(0, 5).toString('latin1') === '%PDF-';
+    if (!filename.toLowerCase().endsWith('.pdf') || !pdf) throw new CommunicationError(`Envie o currículo em PDF, até ${MAX_CV / 1024 / 1024} MB.`);
+  }
+  return { name, email, message, phone, stores, category, cv };
+}
+
+/**
+ * Regista o pedido. O CV vai para o Blob privado em cv/<id>.pdf ANTES do INSERT (o nome do ficheiro do visitante
+ * nunca é usado); se a transação falhar, o CV é apagado. O pedido e o e-mail para a equipa gravam-se juntos.
+ */
+export async function submit(deps, kind, data) {
+  const fields = validate(kind, data);
+  const reference = randomBytes(16).toString('hex');
+  const recipient = destination(deps.config, kind);
+  const { subject, body } = notification(kind, { reference, ...fields });
+  const cvPathname = kind === 'career' ? `cv/${reference}.pdf` : null;
+  // Nunca sobrescreve: o id é novo, e um CV existente nunca pode ser trocado por outro pedido.
+  if (cvPathname) await deps.blob.privado.put(cvPathname, fields.cv, { contentType: 'application/pdf', allowOverwrite: false });
+  let mailId;
+  try {
+    mailId = await deps.db.transaction(async tx => {
+      await tx.query(
+        `INSERT INTO submissions (id, kind, name, email, phone, stores, category, message, cv_pathname, created_at, status, privacy_version)
+         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, to_timestamp($10::float8 / 1000.0), 'new', $11)`,
+        [reference, kind, fields.name, fields.email, fields.phone, JSON.stringify(fields.stores), fields.category, fields.message, cvPathname, deps.now(), PRIVACY_VERSION]
+      );
+      return enqueue(tx, deps, { recipient, subject, body, submissionId: reference });
+    });
+  } catch (error) {
+    if (cvPathname) {
+      try {
+        await deps.blob.privado.del(cvPathname);
+      } catch {
+        // Fica órfão; a limpeza do cron (Tarefa 11) apaga CV sem pedido.
+        console.error('[mh] CV de um pedido falhado ficou por apagar');
+      }
+    }
+    throw error;
+  }
+  dispatchSoon(deps, [mailId]);
+  const local = deps.config.mail.mode === 'local';
+  return {
+    message: local ? 'Pedido registado para teste na caixa de saída local. Não foi enviado por e-mail.' : 'Pedido registado. A equipa irá recebê-lo por e-mail.',
+    reference,
+    testMode: local
+  };
+}
+
+const TEXT_FIELDS = ['name', 'email', 'phone', 'message', 'website'];
+
+/**
+ * Lê a candidatura em multipart e devolve o mesmo formato do JSON do Python: campos de texto, `stores` (lista),
+ * `privacy` (true só com o valor "true"), `filename` e `cv` (Buffer). Um campo repetido é recusado.
+ * O browser envia as mudanças de linha das caixas de texto como CRLF: voltam a LF, como na versão JSON.
+ */
+async function careerData(request, config) {
+  const form = await readMultipart(request, CAREER_BODY_LIMIT, config);
+  const data = {};
+  for (const key of TEXT_FIELDS) {
+    const values = form.getAll(key);
+    if (values.length > 1) throw new CommunicationError(CHECK_FIELDS);
+    if (values.length === 1) data[key] = typeof values[0] === 'string' ? values[0].replace(/\r\n/g, '\n') : values[0];
+  }
+  data.stores = form.getAll('stores');
+  data.privacy = form.getAll('privacy').length === 1 && form.get('privacy') === 'true';
+  const files = form.getAll('cv');
+  if (files.length > 1) throw new CommunicationError(CHECK_FIELDS);
+  if (files.length === 1) {
+    if (typeof files[0] === 'string') {
+      // Campo de ficheiro vazio (filename="") chega como texto vazio: conta como «sem ficheiro».
+      data.filename = files[0] === '' ? '' : null;
+    } else {
+      data.filename = files[0].name;
+      data.cv = Buffer.from(await files[0].arrayBuffer());
+    }
+  }
+  return data;
+}
+
+async function receive(request, deps, kind) {
+  try {
+    const data = kind === 'career' ? await careerData(request, deps.config) : await readJson(request, MESSAGE_BODY_LIMIT, deps.config);
+    await guard(request, deps, data);
+    return json(200, await submit(deps, kind, data));
+  } catch (error) {
+    if (error instanceof CommunicationError) return json(400, { error: error.message }, { retryAfter: error.retryAfter });
+    if (error instanceof HttpError) throw error;
+    // Texto fixo: o erro original pode conter dados do pedido.
+    console.error('[mh] registo do pedido falhou');
+    return json(503, { error: SAVE_ERROR });
+  }
+}
+
+export const formRoutes = [
+  ['GET', '/api/communications/config', (request, deps) => json(200, publicConfig(deps.config))],
+  ['POST', '/api/messages', (request, deps) => receive(request, deps, 'message')],
+  ['POST', '/api/careers', (request, deps) => receive(request, deps, 'career')]
+];
