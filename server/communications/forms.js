@@ -22,7 +22,7 @@ const FORMS_BUCKET = 'forms';
 const FORMS_MAX = 10;
 const FORMS_WINDOW_SECONDS = 600;
 // Destino fictício da caixa de saída local (modo de teste), como no Python.
-const LOCAL_DESTINATION = 'caixa-local@example.test';
+export const LOCAL_DESTINATION = 'caixa-local@example.test';
 
 const UNAVAILABLE = 'Os formulários estão temporariamente indisponíveis. Contacte a sua loja.';
 const SAVE_ERROR = 'Não foi possível registar o pedido. Tente novamente.';

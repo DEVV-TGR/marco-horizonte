@@ -151,13 +151,16 @@ async function claim(deps, ids) {
   });
 }
 
-/** Fecha a campanha quando já nada dela está em fila ou a sair: sent, ou failed se algum falhou. */
+/**
+ * Fecha a campanha quando já nada dela está em fila ou a sair: sent, ou failed se algum falhou.
+ * Só contam os envios aos subscritores: os testes (subscriber_id NULL) não mudam o estado da campanha.
+ */
 async function settleCampaign(db, campaignId) {
   await db.query(
-    `UPDATE campaigns SET state = CASE WHEN EXISTS (SELECT 1 FROM mail WHERE campaign_id = $1 AND state IN ('failed', 'uncertain'))
+    `UPDATE campaigns SET state = CASE WHEN EXISTS (SELECT 1 FROM mail WHERE campaign_id = $1 AND subscriber_id IS NOT NULL AND state IN ('failed', 'uncertain'))
                                        THEN 'failed' ELSE 'sent' END
      WHERE id = $1 AND state = 'queued'
-       AND NOT EXISTS (SELECT 1 FROM mail WHERE campaign_id = $1 AND state IN ('queued', 'sending'))`,
+       AND NOT EXISTS (SELECT 1 FROM mail WHERE campaign_id = $1 AND subscriber_id IS NOT NULL AND state IN ('queued', 'sending'))`,
     [campaignId]
   );
 }
@@ -201,10 +204,13 @@ export async function dispatch(deps, { ids = null, deadlineMs = 20_000, max = 50
   return result;
 }
 
-/** Envia logo a seguir ao pedido, em segundo plano (waitUntil): o visitante não espera pelo SMTP. Nunca rejeita. */
-export function dispatchSoon(deps, ids) {
+/**
+ * Envia logo a seguir ao pedido, em segundo plano (waitUntil): o visitante não espera pelo SMTP. Nunca rejeita.
+ * `deadlineMs` mais longo para as campanhas (até 240 s; a função tem 300 s).
+ */
+export function dispatchSoon(deps, ids, { deadlineMs } = {}) {
   if (!ids?.length || !smtpConfigured(deps.config)) return;
-  deps.waitUntil(dispatch(deps, { ids, max: ids.length }).catch(() => {
+  deps.waitUntil(dispatch(deps, { ids, max: ids.length, ...(deadlineMs ? { deadlineMs } : {}) }).catch(() => {
     // O que não saiu fica em fila (ou em sending → uncertain) para o cron da Tarefa 11.
     console.error('[mh] envio em segundo plano falhou');
   }));
@@ -221,4 +227,26 @@ export async function markUncertain(db, now) {
     [at(now - UNCERTAIN_AFTER_MS), UNCERTAIN]
   );
   return rows.length;
+}
+
+/**
+ * Texto (text/plain) de um MIME composto por `compose`: para a pré-visualização da caixa de saída no painel.
+ * Descodifica quoted-printable e base64 (UTF-8); devolve o texto com mudanças de linha \n.
+ */
+export function readText(mime) {
+  const raw = Buffer.from(mime).toString('latin1');
+  const split = raw.indexOf('\r\n\r\n');
+  if (split < 0) return '';
+  const head = raw.slice(0, split).replace(/\r\n[ \t]+/g, ' ');
+  const body = raw.slice(split + 4);
+  const encoding = (head.match(/^content-transfer-encoding:\s*(\S+)/im)?.[1] ?? '').toLowerCase();
+  let bytes;
+  if (encoding === 'quoted-printable') {
+    bytes = Buffer.from(body.replace(/=\r?\n/g, '').replace(/=([0-9A-F]{2})/gi, (_, code) => String.fromCharCode(parseInt(code, 16))), 'latin1');
+  } else if (encoding === 'base64') {
+    bytes = Buffer.from(body, 'base64');
+  } else {
+    bytes = Buffer.from(body, 'latin1');
+  }
+  return bytes.toString('utf8').replace(/\r\n/g, '\n').replace(/\n$/, '');
 }

@@ -168,12 +168,33 @@ dispatch, uma mensagem de cada vez:
 - **Só envia com `smtpConfigured`** (`MH_MAIL_MODE=smtp`, `MH_SMTP_HOST`, `MH_MAIL_FROM`). Em modo `local` nada sai, nem linhas que estejam em `queued`. A abertura dos formulários ao público continua a exigir `ready` (decisão D9).
 - **Logs:** só «[mh] envio SMTP falhou» ou «[mh] envio em segundo plano falhou»; nunca o erro do servidor (pode ter endereços, o utilizador ou o host).
 
+## Painel de comunicações e campanhas (Tarefa 10)
+
+Todas as rotas exigem sessão (401 antes de ler o corpo); os POST exigem JSON da mesma origem (403).
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/communications` | o mesmo JSON do Python: `config`, `submissions` (200), `subscribers` (200), `mail` (100), `campaigns` (50), `counts`. Datas em segundos; `stores` em texto JSON; `filename = "curriculo.pdf"` quando há CV; `flyer` 0/1 |
+| `GET /api/communications/cv/:id` | o PDF do Blob privado, por *stream*, como anexo `curriculo.pdf`, `Cache-Control: no-store`. Id fora de `[0-9a-f]{32}`, mensagem sem CV ou ficheiro em falta → 404 «Ficheiro indisponível.» |
+| `GET /api/communications/mail/:id` | o `.eml` (ou `?preview=1` → `{subject, body}`), só para envios `local` |
+| `POST /api/communications/campaign` | guarda o rascunho (só um `draft` pode ser alterado) |
+| `POST /api/communications/test` | teste para `MH_TEST_EMAIL` (ou a caixa local em modo `local`). Em produção exige SMTP configurado, mas **não** `ready` (decisão D9). A campanha fica em rascunho |
+| `POST /api/communications/send` | envio real para os subscritores ativos; exige `ready` (D9). Campanha → `local` ou `queued`; sai em segundo plano até 240 s, o resto fica para o cron |
+| `POST /api/communications/delete` | apaga o CV no Blob privado e depois o pedido e os e-mails ligados. Se o Blob falhar, nada é apagado (503) |
+| `POST /api/communications/status` | `new` ↔ `handled` |
+| `POST /api/communications/retry` | só `failed` → `queued` (e envia logo); `uncertain` nunca volta à fila por esta via |
+
+- O e-mail de cada subscritor leva a ligação de cancelamento estável (HMAC do id com `MH_NEWSLETTER_KEY`).
+- Os envios de teste de uma campanha (`subscriber_id` NULL) não contam para o estado final da campanha.
+
 ## Ficheiros
 
 - `server/communications/fields.js`: `CommunicationError`, `field` e `emailAddress`, partilhados.
 - `server/communications/newsletter.js`: `subscribe`, `tokenAction`, `unsubscribeToken` e as rotas `/api/newsletter/*`.
 - `server/communications/forms.js`: `ready`, `publicConfig`, `guard` e `publicRequest` (também usados pela newsletter), `submit` e as rotas `/api/messages`, `/api/careers` e `/api/communications/config`.
-- `server/communications/mail.js`: `compose` e `enqueue` (fila), `dispatch`, `dispatchSoon`, `markUncertain`, `smtpConfigured` e `createTransport` (envio).
+- `server/communications/dashboard.js`: rotas privadas do painel de comunicações (leitura, CV, `.eml`, eliminar, estado, repetir).
+- `server/communications/campaigns.js`: `saveCampaign` e `sendCampaign`.
+- `server/communications/mail.js`: `compose` e `enqueue` (fila), `dispatch`, `dispatchSoon`, `markUncertain`, `smtpConfigured` e `createTransport` (envio); `readText` (pré-visualização no painel).
 - `server/content/base.js`: lê `conteudo/base/{lojas,folheto,config,legal}.json` uma vez por instância. Estes ficheiros entram na função pelo `includeFiles` do `vercel.json`.
 - `server/content/validate.js`: `validateStore`, `validateStores`, `validateSlots`, `validateFlyerMetadata` e `inspectPdf`, com as mesmas mensagens do Python.
 - `server/content/repository.js`: lojas e folheto na base de dados.

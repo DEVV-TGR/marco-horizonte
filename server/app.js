@@ -1,5 +1,6 @@
 // Router: encaminha por método e caminho. As tarefas seguintes acrescentam linhas a `routes`.
 import { authRoutes } from './auth.js';
+import { dashboardRoutes } from './communications/dashboard.js';
 import { formRoutes } from './communications/forms.js';
 import { newsletterRoutes } from './communications/newsletter.js';
 import { contentRoutes } from './content/routes.js';
@@ -18,7 +19,8 @@ export const routes = [
   ...painelRoutes,
   ...contentRoutes,
   ...formRoutes,
-  ...newsletterRoutes
+  ...newsletterRoutes,
+  ...dashboardRoutes
 ];
 
 function match(pattern, pathname) {
