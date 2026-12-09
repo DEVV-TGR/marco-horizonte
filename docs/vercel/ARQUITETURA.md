@@ -22,6 +22,8 @@ Na Vercel os ficheiros estáticos ganham aos *rewrites*. Por isso, `public/` nun
 | `cdn` | `addTag(tag)` nas respostas públicas com cache; `purgeTag(tag)` quando o painel publica | `@vercel/functions` (`addCacheTag`, `dangerouslyDeleteByTag`) |
 | `now`, `waitUntil` | relógio (ms) e trabalho depois da resposta | — |
 
+**`overrides` do zod no `package.json`** (revisão do PR #6): o `@vercel/blob` 2.x traz `@vercel/oidc` 3.x → `@vercel/cli-config` ≤ 0.3.5 → `zod@4.1.11`, com o aviso *high* GHSA-mrhx-c7xc-m3w5 (memória esgotada ao validar coleções enormes). O código afetado só valida os ficheiros de configuração locais da CLI da Vercel (renovação do token OIDC), que não vêm de visitantes, por isso não é alcançável pela aplicação. Mesmo assim, o `overrides` fixa `zod` em `^4.6.7` (a mesma linha 4.x, já usada pelo `@vercel/functions`) e o `npm audit --omit=dev` fica limpo. Retirar o `overrides` quando o `@vercel/blob` passar a usar `@vercel/oidc` ≥ 5.
+
 ## Conteúdo das lojas: publicar → snapshot → CDN (Tarefa 5, decisão D4)
 
 As páginas públicas **nunca acordam a base de dados**. No Neon Free a base fica ligada 5 minutos depois de cada consulta, e com visitas constantes passaria das 100 h de computação por mês.
@@ -34,21 +36,24 @@ painel ── PUT/DELETE /api/content, POST /api/content/import
           Postgres: store_overrides + content_state (uma transação)      ── falha → 503 «Não foi possível guardar…»
             │ 4. depois do commit
             ▼
-          publishSnapshot: lê a base e regrava no Blob privado           ── falha → 503 «Não foi possível publicar…»
-            ├─ publicado/lojas.json        (base de conteudo/base com as alterações por cima)    (os dados ficam gravados;
-            ├─ publicado/folheto.json      (folheto da base com os metadados publicados)          a gravação seguinte
-            └─ publicado/folheto-pdf.json  ({ url } do PDF publicado, ou { url: null })            volta a publicar)
+          publishSnapshot: lê a base e regrava UM ficheiro no Blob privado ── falha → 503 «Não foi possível publicar…»
+            └─ publicado/conteudo.json  { lojas,   base de conteudo/base com as alterações por cima   (os dados ficam gravados,
+                                          folheto, folheto da base com os metadados publicados     o site continua com a
+                                          pdf }    { url } do PDF publicado, ou { url: null }        publicação anterior
+                                                                                                     inteira; a gravação
+                                                                                                     seguinte volta a publicar)
             │ 5. apaga a cache da CDN pela etiqueta mh-conteudo-<ambiente>  ── falha → só regista; a cache expira em 60 s
             ▼
 site ── GET /data/lojas.json ──► CDN da Vercel (s-maxage=60, stale-while-revalidate=300, etiqueta mh-conteudo-<ambiente>)
                                    │ só quando não tem cópia
                                    ▼
-                                 função → Blob privado (publicado/lojas.json, lido sem cache: ?cache=0)
+                                 função → Blob privado (publicado/conteudo.json, lido sem cache: ?cache=0) → parte `lojas`
                                           sem snapshot → conteudo/base/lojas.json
                                           Blob em baixo → 503 sem cache
 ```
 
-- **Ficheiros do snapshot**: `put` com `allowOverwrite: true`, `addRandomSuffix: false` e `cacheControlMaxAge: 60`, no Blob **privado** (`mh-privado-*`). Só a função os lê, e o site recebe-os por `/data/*`.
+- **Um só ficheiro de snapshot**: `put` de `publicado/conteudo.json` com `allowOverwrite: true`, `addRandomSuffix: false` e `cacheControlMaxAge: 60`, no Blob **privado** (`mh-privado-*`). Só a função o lê, e o site recebe cada parte por `/data/lojas.json`, `/data/folheto.json` e `/data/folheto-publicado.pdf`.
+- **Porque um só ficheiro** (revisão do PR #6): a transação do Postgres não desfaz escritas no Blob. Com três ficheiros, uma falha na 2.ª ou 3.ª escrita deixava o site com uma mistura de versões, por exemplo os metadados novos do folheto com o PDF antigo. Um `put` no mesmo caminho troca o ficheiro inteiro: o site vê a publicação nova completa ou a anterior completa. Teste: `publicar é uma só escrita no Blob…` em `tests/server/content.test.mjs`.
 - **Porque no store privado, se o conteúdo é público**: o `@vercel/blob` só respeita `useCache: false` em stores privados, onde acrescenta `?cache=0` e lê da origem. Num store público, um ficheiro regravado no mesmo caminho continua a ser servido **antigo** pela cache do Blob até 60 s depois. Foi o que se viu na preview do PR #6: o painel guardava e continuava a mostrar o nome antigo. `tests/server/blob.test.mjs` fixa este comportamento do SDK. O PDF do folheto (Tarefa 6) continua no store público, porque o site o abre pelo URL público.
 - **Releitura do painel depois de guardar**: o painel pede `/data/lojas.json?v=<updatedAt>`. Para a CDN é um endereço novo, por isso nunca devolve a cópia anterior, mesmo na fração de segundo em que a limpeza da cache ainda não chegou.
 - **Publicações ao mesmo tempo**: o `publishSnapshot` corre dentro de uma transação com `pg_advisory_xact_lock`. Cada publicação lê o estado **depois** do seu próprio commit e grava-o antes de a seguinte ler. Assim, a última a gravar tem sempre o estado mais recente, mesmo com duas pessoas a gravar ao mesmo tempo.
