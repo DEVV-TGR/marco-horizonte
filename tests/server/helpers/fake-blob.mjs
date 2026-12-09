@@ -1,7 +1,8 @@
 // Blob em memória com a mesma interface de createBlobStores (server/blob.js): { privado, publico }.
 // Cada store guarda o corpo, o tipo e as opções de cada put, e permite simular falhas.
+// `now` (ms) dá a data de cada ficheiro (`uploadedAt`, como no list() do @vercel/blob), para as limpezas do cron.
 
-function createStore(access) {
+function createStore(access, now) {
   const files = new Map();
   const store = {
     access,
@@ -21,7 +22,7 @@ function createStore(access) {
       if (files.has(pathname) && !options.allowOverwrite) throw new Error('já existe');
       const bytes = typeof body === 'string' ? Buffer.from(body) : Buffer.from(body);
       const url = `https://teste.${access}.blob.vercel-storage.com/${pathname}`;
-      files.set(pathname, { body: bytes, contentType: options.contentType, options, url });
+      files.set(pathname, { body: bytes, contentType: options.contentType, options, url, uploadedAt: new Date(now()) });
       return { url, pathname };
     },
     async get(pathname) {
@@ -40,7 +41,7 @@ function createStore(access) {
       if (!source) throw new Error('origem inexistente');
       if (files.has(toPathname)) throw new Error('já existe');
       const url = `https://teste.${access}.blob.vercel-storage.com/${toPathname}`;
-      files.set(toPathname, { body: source.body, contentType: options.contentType ?? source.contentType, options, url });
+      files.set(toPathname, { body: source.body, contentType: options.contentType ?? source.contentType, options, url, uploadedAt: new Date(now()) });
       return { url, pathname: toPathname };
     },
     has(pathname) {
@@ -48,7 +49,7 @@ function createStore(access) {
     },
     async list(prefix = '') {
       store.maybeFail('list');
-      return [...files.entries()].filter(([name]) => name.startsWith(prefix)).map(([pathname, file]) => ({ pathname, url: file.url, size: file.body.length }));
+      return [...files.entries()].filter(([name]) => name.startsWith(prefix)).map(([pathname, file]) => ({ pathname, url: file.url, size: file.body.length, uploadedAt: file.uploadedAt }));
     },
     /** Auxiliar dos testes: o JSON guardado num caminho, ou undefined. */
     json(pathname) {
@@ -59,8 +60,8 @@ function createStore(access) {
   return store;
 }
 
-export function createFakeBlob() {
-  const publico = createStore('public');
+export function createFakeBlob({ now = () => Date.now() } = {}) {
+  const publico = createStore('public', now);
   // Só o store público emite tokens de envio direto do browser (folheto).
   publico.tokens = [];
   publico.clientToken = async (pathname, options) => {
@@ -68,7 +69,7 @@ export function createFakeBlob() {
     publico.tokens.push({ pathname, ...options });
     return `vercel_blob_client_teste_${Buffer.from(pathname).toString('base64url')}`;
   };
-  return { privado: createStore('private'), publico };
+  return { privado: createStore('private', now), publico };
 }
 
 /** CDN falsa: regista as etiquetas acrescentadas às respostas e as purgas pedidas. */

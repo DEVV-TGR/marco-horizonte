@@ -187,6 +187,21 @@ Todas as rotas exigem sessão (401 antes de ler o corpo); os POST exigem JSON da
 - O e-mail de cada subscritor leva a ligação de cancelamento estável (HMAC do id com `MH_NEWSLETTER_KEY`).
 - Os envios de teste de uma campanha (`subscriber_id` NULL) não contam para o estado final da campanha.
 
+## Cron de hora a hora e retenção (Tarefa 11)
+
+```
+Vercel (só produção, minuto 0 de cada hora) ── GET /api/cron/hourly + Authorization: Bearer $CRON_SECRET
+  1. markUncertain   sending há > 15 min → uncertain
+  2. dispatch        o que ficou em fila, até 200 mensagens / 240 s, com o limite por hora
+  3. purge           uma regra de cada vez; uma regra que falhe não impede as outras
+→ 200 com os totais, ou 500 com errors: [nomes dos passos que falharam]
+```
+
+- **Autenticação:** comparação em tempo constante com `Bearer <CRON_SECRET>`. Sem `CRON_SECRET` (fora de produção) responde sempre 401, sem tocar na base de dados.
+- **Retenção:** a do Python (pedidos 180 dias, e-mails 7 dias exceto `queued`/`sending`, pendentes 24 h depois de expirarem, cancelados 90 dias), mais sessões e limites expirados, folhetos pendentes com mais de 24 h e os ficheiros que ficaram sem dono (CV sem pedido, PDF do folheto que já não é o atual nem o publicado). A tabela completa está em [OPERACAO.md](OPERACAO.md#cron-de-hora-a-hora-tarefa-11).
+- **Dados pessoais primeiro no Blob:** um pedido antigo só sai da base de dados depois de o CV ter sido apagado do Blob privado; se o Blob falhar, repete-se na hora seguinte.
+- **Na dúvida, um ficheiro fica:** os ficheiros sem dono só são apagados com mais de 1 h (o pedido que os gravou pode ainda estar a meio); um PDF do folheto também exige que o conteúdo não mude há 1 h (a CDN pode ainda servir o snapshot antigo) e que o ponteiro publicado tenha sido lido.
+
 ## Ficheiros
 
 - `server/communications/fields.js`: `CommunicationError`, `field` e `emailAddress`, partilhados.
@@ -194,6 +209,7 @@ Todas as rotas exigem sessão (401 antes de ler o corpo); os POST exigem JSON da
 - `server/communications/forms.js`: `ready`, `publicConfig`, `guard` e `publicRequest` (também usados pela newsletter), `submit` e as rotas `/api/messages`, `/api/careers` e `/api/communications/config`.
 - `server/communications/dashboard.js`: rotas privadas do painel de comunicações (leitura, CV, `.eml`, eliminar, estado, repetir).
 - `server/communications/campaigns.js`: `saveCampaign` e `sendCampaign`.
+- `server/maintenance.js`: `runHourly`, `purge` e a rota `GET /api/cron/hourly`.
 - `server/communications/mail.js`: `compose` e `enqueue` (fila), `dispatch`, `dispatchSoon`, `markUncertain`, `smtpConfigured` e `createTransport` (envio); `readText` (pré-visualização no painel).
 - `server/content/base.js`: lê `conteudo/base/{lojas,folheto,config,legal}.json` uma vez por instância. Estes ficheiros entram na função pelo `includeFiles` do `vercel.json`.
 - `server/content/validate.js`: `validateStore`, `validateStores`, `validateSlots`, `validateFlyerMetadata` e `inspectPdf`, com as mesmas mensagens do Python.

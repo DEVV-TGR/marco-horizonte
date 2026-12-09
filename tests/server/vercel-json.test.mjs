@@ -37,3 +37,10 @@ test('a função inclui os dados base de conteudo/', () => {
   assert.match(vercel.functions['api/index.js'].includeFiles, /conteudo/);
   for (const name of ['lojas', 'folheto', 'config', 'legal']) assert.ok(existsSync(`conteudo/base/${name}.json`), name);
 });
+
+test('o cron de hora a hora chama /api/cron/hourly, que passa pela função (Tarefa 11)', () => {
+  assert.deepEqual(vercel.crons, [{ path: '/api/cron/hourly', schedule: '0 * * * *' }]);
+  assert.ok(vercel.rewrites.some(rule => rule.source === '/api/(.*)' && rule.destination === '/api/index'));
+  // A função tem tempo para o envio (240 s) e as limpezas.
+  assert.ok(vercel.functions['api/index.js'].maxDuration >= 300);
+});

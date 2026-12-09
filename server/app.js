@@ -5,6 +5,7 @@ import { formRoutes } from './communications/forms.js';
 import { newsletterRoutes } from './communications/newsletter.js';
 import { contentRoutes } from './content/routes.js';
 import { HttpError, json } from './http.js';
+import { maintenanceRoutes } from './maintenance.js';
 import { painelRoutes } from './painel.js';
 
 /**
@@ -20,7 +21,8 @@ export const routes = [
   ...contentRoutes,
   ...formRoutes,
   ...newsletterRoutes,
-  ...dashboardRoutes
+  ...dashboardRoutes,
+  ...maintenanceRoutes
 ];
 
 function match(pattern, pathname) {
