@@ -8,6 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { BASE } from '../content/base.js';
 import { HttpError, clientKey, json, readJson, readMultipart } from '../http.js';
 import { hit } from '../rate-limit.js';
+import { CHECK_FIELDS, CommunicationError, emailAddress, field } from './fields.js';
 import { dispatchSoon, enqueue } from './mail.js';
 
 /** Versão da informação de privacidade aceite nos formulários (a mesma do Python). */
@@ -23,38 +24,9 @@ const FORMS_WINDOW_SECONDS = 600;
 // Destino fictício da caixa de saída local (modo de teste), como no Python.
 const LOCAL_DESTINATION = 'caixa-local@example.test';
 
-const CHECK_FIELDS = 'Verifique os campos do formulário.';
 const UNAVAILABLE = 'Os formulários estão temporariamente indisponíveis. Contacte a sua loja.';
 const SAVE_ERROR = 'Não foi possível registar o pedido. Tente novamente.';
 const CATEGORIES = new Set(['Comentário', 'Sugestão', 'Reclamação']);
-
-export class CommunicationError extends Error {
-  constructor(message, { retryAfter } = {}) {
-    super(message);
-    this.name = 'CommunicationError';
-    this.retryAfter = retryAfter;
-  }
-}
-
-// Comprimentos contados por carácter (code point), como o len() do Python.
-const length = value => [...value].length;
-// Caracteres de controlo, exceto \t e \n (o Python aceita só esses dois).
-const CONTROL = /[\x00-\x08\x0b-\x1f]/;
-
-function field(data, key, maximum, required = true) {
-  const value = Object.hasOwn(data, key) ? data[key] : '';
-  if (typeof value !== 'string' || !value.isWellFormed() || length(value) > maximum || CONTROL.test(value)) throw new CommunicationError(CHECK_FIELDS);
-  const trimmed = value.trim();
-  if (required && !trimmed) throw new CommunicationError('Preencha todos os campos obrigatórios.');
-  return trimmed;
-}
-
-const EMAIL = /^[^\s<>@,;\x00-\x1f]+@[^\s<>@,;\x00-\x1f]+\.[^\s<>@,;\x00-\x1f]+$/;
-
-function emailAddress(value) {
-  if (typeof value !== 'string' || length(value) > 254 || !EMAIL.test(value)) throw new CommunicationError('Indique um endereço de e-mail válido.');
-  return value.trim().toLowerCase();
-}
 
 /** Endereço que recebe a notificação. No modo local, sem variável, vai para a caixa de saída de teste. */
 function destination(config, kind) {
@@ -214,11 +186,14 @@ async function careerData(request, config) {
   return data;
 }
 
-async function receive(request, deps, kind) {
+/**
+ * Corre um pedido público e converte os erros como o Python: CommunicationError → 400 (com Retry-After no limite),
+ * HttpError (403/413/400 da leitura do corpo) segue para o router, qualquer outro (base de dados, Blob) → 503.
+ * Usado também pela newsletter (Tarefa 8).
+ */
+export async function publicRequest(run) {
   try {
-    const data = kind === 'career' ? await careerData(request, deps.config) : await readJson(request, MESSAGE_BODY_LIMIT, deps.config);
-    await guard(request, deps, data);
-    return json(200, await submit(deps, kind, data));
+    return json(200, await run());
   } catch (error) {
     if (error instanceof CommunicationError) return json(400, { error: error.message }, { retryAfter: error.retryAfter });
     if (error instanceof HttpError) throw error;
@@ -226,6 +201,14 @@ async function receive(request, deps, kind) {
     console.error('[mh] registo do pedido falhou');
     return json(503, { error: SAVE_ERROR });
   }
+}
+
+function receive(request, deps, kind) {
+  return publicRequest(async () => {
+    const data = kind === 'career' ? await careerData(request, deps.config) : await readJson(request, MESSAGE_BODY_LIMIT, deps.config);
+    await guard(request, deps, data);
+    return submit(deps, kind, data);
+  });
 }
 
 export const formRoutes = [
