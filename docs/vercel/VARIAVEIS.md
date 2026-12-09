@@ -37,4 +37,4 @@ Só nomes: os valores nunca são escritos no repositório. As marcadas com † s
 
 ## Variáveis do servidor Python que deixam de existir
 
-`MH_SECURE_COOKIE`, `MH_ACCOUNTS_FILE`, `MH_CONTENT_MODE`, `MH_DATA_DIR`, `MH_ADMIN_USERNAME`, `MH_ADMIN_PASSWORD`, `PORT`. O `scripts/dev.mjs` continua a lançar o servidor Python até à Tarefa 12.
+`MH_SECURE_COOKIE`, `MH_ACCOUNTS_FILE`, `MH_CONTENT_MODE`, `MH_DATA_DIR`, `MH_ADMIN_USERNAME`, `MH_ADMIN_PASSWORD`, `PORT`. O `npm run dev` já lança a função da Vercel (`vercel dev`), com as variáveis do ambiente Development; o servidor Python fica só para os testes Python até à Tarefa 12.

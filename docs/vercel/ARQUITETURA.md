@@ -22,6 +22,8 @@ Na Vercel os ficheiros estáticos ganham aos *rewrites*. Por isso, `public/` nun
 | `cdn` | `addTag(tag)` nas respostas públicas com cache; `purgeTag(tag)` quando o painel publica | `@vercel/functions` (`addCacheTag`, `dangerouslyDeleteByTag`) |
 | `now`, `waitUntil` | relógio (ms) e trabalho depois da resposta | — |
 
+**`overrides` do zod no `package.json`** (revisão do PR #6): o `@vercel/blob` 2.x traz `@vercel/oidc` 3.x → `@vercel/cli-config` ≤ 0.3.5 → `zod@4.1.11`, com o aviso *high* GHSA-mrhx-c7xc-m3w5 (memória esgotada ao validar coleções enormes). O código afetado só valida os ficheiros de configuração locais da CLI da Vercel (renovação do token OIDC), que não vêm de visitantes, por isso não é alcançável pela aplicação. Mesmo assim, o `overrides` fixa `zod` em `^4.6.7` (a mesma linha 4.x, já usada pelo `@vercel/functions`) e o `npm audit --omit=dev` fica limpo. Retirar o `overrides` quando o `@vercel/blob` passar a usar `@vercel/oidc` ≥ 5.
+
 ## Conteúdo das lojas: publicar → snapshot → CDN (Tarefa 5, decisão D4)
 
 As páginas públicas **nunca acordam a base de dados**. No Neon Free a base fica ligada 5 minutos depois de cada consulta, e com visitas constantes passaria das 100 h de computação por mês.
@@ -34,21 +36,24 @@ painel ── PUT/DELETE /api/content, POST /api/content/import
           Postgres: store_overrides + content_state (uma transação)      ── falha → 503 «Não foi possível guardar…»
             │ 4. depois do commit
             ▼
-          publishSnapshot: lê a base e regrava no Blob privado           ── falha → 503 «Não foi possível publicar…»
-            ├─ publicado/lojas.json        (base de conteudo/base com as alterações por cima)    (os dados ficam gravados;
-            ├─ publicado/folheto.json      (folheto da base com os metadados publicados)          a gravação seguinte
-            └─ publicado/folheto-pdf.json  ({ url } do PDF publicado, ou { url: null })            volta a publicar)
+          publishSnapshot: lê a base e regrava UM ficheiro no Blob privado ── falha → 503 «Não foi possível publicar…»
+            └─ publicado/conteudo.json  { lojas,   base de conteudo/base com as alterações por cima   (os dados ficam gravados,
+                                          folheto, folheto da base com os metadados publicados     o site continua com a
+                                          pdf }    { url } do PDF publicado, ou { url: null }        publicação anterior
+                                                                                                     inteira; a gravação
+                                                                                                     seguinte volta a publicar)
             │ 5. apaga a cache da CDN pela etiqueta mh-conteudo-<ambiente>  ── falha → só regista; a cache expira em 60 s
             ▼
 site ── GET /data/lojas.json ──► CDN da Vercel (s-maxage=60, stale-while-revalidate=300, etiqueta mh-conteudo-<ambiente>)
                                    │ só quando não tem cópia
                                    ▼
-                                 função → Blob privado (publicado/lojas.json, lido sem cache: ?cache=0)
+                                 função → Blob privado (publicado/conteudo.json, lido sem cache: ?cache=0) → parte `lojas`
                                           sem snapshot → conteudo/base/lojas.json
                                           Blob em baixo → 503 sem cache
 ```
 
-- **Ficheiros do snapshot**: `put` com `allowOverwrite: true`, `addRandomSuffix: false` e `cacheControlMaxAge: 60`, no Blob **privado** (`mh-privado-*`). Só a função os lê, e o site recebe-os por `/data/*`.
+- **Um só ficheiro de snapshot**: `put` de `publicado/conteudo.json` com `allowOverwrite: true`, `addRandomSuffix: false` e `cacheControlMaxAge: 60`, no Blob **privado** (`mh-privado-*`). Só a função o lê, e o site recebe cada parte por `/data/lojas.json`, `/data/folheto.json` e `/data/folheto-publicado.pdf`.
+- **Porque um só ficheiro** (revisão do PR #6): a transação do Postgres não desfaz escritas no Blob. Com três ficheiros, uma falha na 2.ª ou 3.ª escrita deixava o site com uma mistura de versões, por exemplo os metadados novos do folheto com o PDF antigo. Um `put` no mesmo caminho troca o ficheiro inteiro: o site vê a publicação nova completa ou a anterior completa. Teste: `publicar é uma só escrita no Blob…` em `tests/server/content.test.mjs`.
 - **Porque no store privado, se o conteúdo é público**: o `@vercel/blob` só respeita `useCache: false` em stores privados, onde acrescenta `?cache=0` e lê da origem. Num store público, um ficheiro regravado no mesmo caminho continua a ser servido **antigo** pela cache do Blob até 60 s depois. Foi o que se viu na preview do PR #6: o painel guardava e continuava a mostrar o nome antigo. `tests/server/blob.test.mjs` fixa este comportamento do SDK. O PDF do folheto (Tarefa 6) continua no store público, porque o site o abre pelo URL público.
 - **Releitura do painel depois de guardar**: o painel pede `/data/lojas.json?v=<updatedAt>`. Para a CDN é um endereço novo, por isso nunca devolve a cópia anterior, mesmo na fração de segundo em que a limpeza da cache ainda não chegou.
 - **Publicações ao mesmo tempo**: o `publishSnapshot` corre dentro de uma transação com `pg_advisory_xact_lock`. Cada publicação lê o estado **depois** do seu próprio commit e grava-o antes de a seguinte ler. Assim, a última a gravar tem sempre o estado mais recente, mesmo com duas pessoas a gravar ao mesmo tempo.
@@ -158,13 +163,19 @@ dispatch, uma mensagem de cada vez:
        limite por hora? (sent + sending com sending_since na última hora ≥ MH_SMTP_HOURLY_LIMIT → pára)
        UPDATE … SET state='sending' WHERE id = (SELECT … state='queued' … FOR UPDATE SKIP LOCKED) RETURNING …
        campanha para quem já não está ativo → cancelled (não sai)
-  2. SMTP (nodemailer: SSL 465 ou STARTTLS obrigatório; certificado verificado; 12 s de timeout)
-  3. sent (MIME apagado) | failed («O servidor SMTP não confirmou a entrega…», MIME fica para repetir à mão)
-  4. campanha sem mais nada em fila → sent, ou failed se algum falhou
+  2. SMTP (ligação SMTP do nodemailer: SSL 465 ou STARTTLS obrigatório; certificado verificado; 12 s de timeout)
+  3. sent (MIME apagado)
+     | failed    — de certeza não foi aceite: falhou a ligar/autenticar, ou o servidor recusou com código 4xx/5xx
+                   («O servidor SMTP não confirmou a entrega…», MIME fica para repetir à mão)
+     | uncertain — pode ter sido aceite: ligação perdida ou timeout depois de começar a transmitir, sem resposta
+                   («Envio interrompido; confirmar entrega antes de repetir.»; nunca repetido)
+  4. settleCampaigns: campanha queued sem mais nada em fila ou a sair → sent, ou failed se algum ficou failed/uncertain
 ```
 
 - **Cada mensagem sai uma só vez:** é reclamada (`queued` → `sending`) e o commit acontece **antes** do envio. Dois `dispatch` ao mesmo tempo (o `waitUntil` e o cron) nunca pegam na mesma.
-- **Função interrompida a meio:** a linha fica em `sending`; passados 15 min, `markUncertain` (chamado pelo cron) passa-a a `uncertain` com «Envio interrompido; confirmar entrega antes de repetir.». **Nunca** é repetida automaticamente, nem um `failed`.
+- **Falha de envio, `failed` ou `uncertain`** (revisão do PR #10): o `createTransport` usa a ligação SMTP do nodemailer diretamente, e não o `sendMail`, para saber em que fase falhou (`deliveryUncertain`). Se a ligação cair depois de o servidor receber os dados, mas antes do «250» final, a mensagem pode já ter sido aceite; repeti-la duplicaria a entrega. Por isso só fica `failed` (e repetível no painel) o que de certeza não saiu, e uma queda antes do DATA também fica `uncertain`, porque não se distingue de uma depois. Qualquer exceção inesperada do transporte também fica `uncertain`. O teste `createTransport com a ligação SMTP real do nodemailer…` prova-o com um servidor SMTP local.
+- **Estado das campanhas** (revisão do PR #11): `settleCampaigns` corre em todas as transições terminais de um envio de campanha: depois de cada envio, quando o destinatário já não está ativo (no `dispatch` e ao cancelar a subscrição), no `markUncertain` e no cron. Assim, a campanha nunca fica `queued` para sempre. Repetir um envio `failed` de uma campanha volta a pôr a campanha `queued` na mesma transação, e o `dispatch` volta a fechá-la (`sent`, ou `failed` se outro continuar falhado). Os testes (sem subscritor) não mexem no estado.
+- **Função interrompida a meio:** a linha fica em `sending`; passados 15 min, `markUncertain` (chamado pelo cron) passa-a a `uncertain` com «Envio interrompido; confirmar entrega antes de repetir.». **Nunca** é repetida automaticamente, nem um `failed`; um `uncertain` também não pode ser repetido pelo painel.
 - **Só envia com `smtpConfigured`** (`MH_MAIL_MODE=smtp`, `MH_SMTP_HOST`, `MH_MAIL_FROM`). Em modo `local` nada sai, nem linhas que estejam em `queued`. A abertura dos formulários ao público continua a exigir `ready` (decisão D9).
 - **Logs:** só «[mh] envio SMTP falhou» ou «[mh] envio em segundo plano falhou»; nunca o erro do servidor (pode ter endereços, o utilizador ou o host).
 

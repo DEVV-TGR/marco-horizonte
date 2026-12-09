@@ -11,7 +11,7 @@ import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { readJson } from '../http.js';
 import { CommunicationError, emailAddress, field, length } from './fields.js';
 import { PRIVACY_VERSION, guard, publicRequest } from './forms.js';
-import { dispatchSoon, enqueue } from './mail.js';
+import { dispatchSoon, enqueue, settleCampaigns } from './mail.js';
 
 export const CONSENT = 'Quero receber por e-mail as novidades e o folheto Marco Horizonte. Posso cancelar a qualquer momento.';
 const BODY_LIMIT = 64 * 1024;
@@ -98,10 +98,12 @@ async function unsubscribe(deps, token) {
     const { id } = rows[0];
     // Só um subscritor ativo muda: cancelar de novo mantém a data do primeiro cancelamento.
     await tx.query("UPDATE subscribers SET status = 'unsubscribed', withdrawn_at = to_timestamp($2::float8) WHERE id = $1 AND status = 'active'", [id, at(now)]);
-    await tx.query(
-      "UPDATE mail SET state = 'cancelled', mime = NULL WHERE subscriber_id = $1 AND campaign_id IS NOT NULL AND state IN ('queued', 'local')",
+    const { rows: cancelled } = await tx.query(
+      "UPDATE mail SET state = 'cancelled', mime = NULL WHERE subscriber_id = $1 AND campaign_id IS NOT NULL AND state IN ('queued', 'local') RETURNING campaign_id",
       [id]
     );
+    // Se era o último destinatário em fila, a campanha fecha já (não fica em fila para sempre).
+    await settleCampaigns(tx, [...new Set(cancelled.map(row => row.campaign_id))]);
   });
   return 'Subscrição cancelada. Deixará de receber a newsletter.';
 }
