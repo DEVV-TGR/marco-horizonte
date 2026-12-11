@@ -51,7 +51,7 @@ async function deleteBlobs(store, pathnames) {
   for (let i = 0; i < pathnames.length; i += BLOB_BATCH) await store.del(pathnames.slice(i, i + BLOB_BATCH));
 }
 
-/** Uma chamada a del() dentro do orçamento: 'deleted', 'failed' (os caminhos ficam em budget.failed) ou 'skipped'. */
+/** Uma chamada a del() dentro do orçamento: 'deleted', 'failed' ou 'skipped' (sem orçamento). */
 async function deleteCvs(deps, pathnames, budget) {
   if (budget.calls === 0 || deps.now() >= budget.until || budget.signal.aborted) return 'skipped';
   budget.calls--;
@@ -59,22 +59,8 @@ async function deleteCvs(deps, pathnames, budget) {
     await deps.blob.privado.del(pathnames, { abortSignal: budget.signal });
     return 'deleted';
   } catch {
-    for (const pathname of pathnames) budget.failed.add(pathname);
     return 'failed';
   }
-}
-
-/** Divide um lote falhado até isolar os CV indisponíveis; devolve os que ficaram por apagar. Repetir del é seguro. */
-async function isolateFailures(deps, pathnames, budget) {
-  if (pathnames.length === 1) return pathnames;
-  const middle = Math.floor(pathnames.length / 2);
-  const kept = [];
-  for (const half of [pathnames.slice(0, middle), pathnames.slice(middle)]) {
-    const result = await deleteCvs(deps, half, budget);
-    if (result === 'failed') kept.push(...await isolateFailures(deps, half, budget));
-    else if (result === 'skipped') kept.push(...half);
-  }
-  return kept;
 }
 
 /** Mantém o total de pedidos já apagados quando apenas alguns CV falham. Nunca transporta dados pessoais. */
@@ -91,47 +77,80 @@ async function olderThan(store, prefix, before) {
   return files.filter(file => file.uploadedAt instanceof Date && file.uploadedAt.getTime() < before);
 }
 
+/** Agrupa os caminhos pela ordem dada; cada um vai num grupo do seu tamanho (os que nunca falharam: BLOB_BATCH). */
+function cvGroups(rows) {
+  const groups = [];
+  const open = new Map();
+  for (const row of rows) {
+    const size = row.cv_retry_size ?? BLOB_BATCH;
+    let group = open.get(size);
+    if (!group) {
+      group = [];
+      groups.push(group);
+      open.set(size, group);
+    }
+    group.push(row.cv_pathname);
+    if (group.length === size) open.delete(size);
+  }
+  return groups;
+}
+
 /**
  * Pedidos com mais de 180 dias: primeiro os CV no Blob, depois os e-mails ligados e o pedido (como deleteSubmission).
- * O orçamento de chamadas ao Blob é por execução. Para não se gastar sempre nos mesmos CV indisponíveis:
- *   - os CV que nunca falharam vão em lotes próprios, e cada lote é tentado uma vez antes de se isolar qualquer falha;
- *   - um pedido cujo CV esteve numa chamada falhada guarda o momento (cv_failed_at) e passa para o fim da fila,
- *     atrás de todos os que ainda não falharam. Quem nem chegou a ser tentado mantém o lugar.
+ * O orçamento de chamadas ao Blob é por execução. Para haver sempre progresso, mesmo com muitos CV indisponíveis:
+ *   - a fila começa pelos pedidos cujo CV nunca falhou, segue pelos grupos por resolver (os que falharam há mais
+ *     tempo primeiro, cv_failed_at) e acaba nos CV já isolados (cv_retry_size = 1), que só usam o orçamento que sobra;
+ *   - um grupo que falha é dividido em dois, que vão para o FIM da fila: o orçamento reparte-se por todos os grupos
+ *     falhados, nível a nível, em vez de se esgotar a isolar o primeiro;
+ *   - cada CV que esteve num grupo falhado guarda o tamanho da sua metade (cv_retry_size). A execução seguinte
+ *     continua a subdivisão em vez de recomeçar em lotes de 100: cada falha reduz para metade, até 1 (isolado).
+ *     Como cada falha reduz os grupos, os CV que podem ser apagados acabam sempre por sair.
+ * Quem não chegou a ser tentado mantém o lugar e o tamanho.
  */
 async function purgeSubmissions(deps, now) {
   const { rows } = await deps.db.query(
-    `SELECT id, cv_pathname, cv_failed_at IS NOT NULL AS failed_before FROM submissions WHERE created_at < to_timestamp($1::float8)
-     ORDER BY cv_failed_at NULLS FIRST, created_at, id LIMIT $2`,
+    `SELECT id, cv_pathname, cv_retry_size FROM submissions WHERE created_at < to_timestamp($1::float8)
+     ORDER BY cv_retry_size IS NOT DISTINCT FROM 1, cv_failed_at NULLS FIRST, created_at, id LIMIT $2`,
     [at(now - RETENTION.submissions), SUBMISSION_BATCH]
   );
   if (rows.length === 0) return 0;
-  const budget = { calls: CV_DELETE_CALLS, until: deps.now() + CV_DELETE_MS, signal: AbortSignal.timeout(CV_DELETE_MS), failed: new Set() };
-  const batches = [false, true].flatMap(failedBefore => {
-    const paths = rows.filter(row => row.cv_pathname && row.failed_before === failedBefore).map(row => row.cv_pathname);
-    return Array.from({ length: Math.ceil(paths.length / BLOB_BATCH) }, (_, i) => paths.slice(i * BLOB_BATCH, (i + 1) * BLOB_BATCH));
-  });
-  const kept = [];
-  const failedBatches = [];
-  for (const batch of batches) {
-    const result = await deleteCvs(deps, batch, budget);
-    if (result === 'failed') failedBatches.push(batch);
-    else if (result === 'skipped') kept.push(...batch);
+  const budget = { calls: CV_DELETE_CALLS, until: deps.now() + CV_DELETE_MS, signal: AbortSignal.timeout(CV_DELETE_MS) };
+  const queue = cvGroups(rows.filter(row => row.cv_pathname));
+  const deleted = new Set();
+  const retrySize = new Map();
+  while (queue.length > 0) {
+    const group = queue.shift();
+    const result = await deleteCvs(deps, group, budget);
+    if (result === 'deleted') for (const pathname of group) deleted.add(pathname);
+    if (result !== 'failed') continue;
+    if (group.length === 1) {
+      retrySize.set(group[0], 1);
+      continue;
+    }
+    const middle = Math.floor(group.length / 2);
+    for (const half of [group.slice(0, middle), group.slice(middle)]) {
+      for (const pathname of half) retrySize.set(pathname, half.length);
+      queue.push(half);
+    }
   }
-  for (const batch of failedBatches) kept.push(...await isolateFailures(deps, batch, budget));
   // Só os pedidos cujo CV foi apagado (ou já não existe) saem da base. Uma falha não bloqueia os outros.
-  const keptPaths = new Set(kept);
-  const ids = rows.filter(row => !keptPaths.has(row.cv_pathname)).map(row => row.id);
-  const retry = kept.filter(pathname => budget.failed.has(pathname));
+  const ids = rows.filter(row => !row.cv_pathname || deleted.has(row.cv_pathname)).map(row => row.id);
+  const kept = rows.length - ids.length;
+  const retry = [...retrySize].filter(([pathname]) => !deleted.has(pathname));
   const purged = await deps.db.transaction(async tx => {
     if (retry.length > 0) {
-      await tx.query('UPDATE submissions SET cv_failed_at = to_timestamp($1::float8) WHERE cv_pathname = ANY($2::text[])', [at(now), retry]);
+      await tx.query(
+        `UPDATE submissions s SET cv_failed_at = to_timestamp($1::float8), cv_retry_size = r.size
+         FROM unnest($2::text[], $3::smallint[]) AS r(pathname, size) WHERE s.cv_pathname = r.pathname`,
+        [at(now), retry.map(([pathname]) => pathname), retry.map(([, size]) => size)]
+      );
     }
     if (ids.length === 0) return 0;
     await deleteMail(tx, "submission_id = ANY($1::text[]) AND state <> 'sending'", [ids]);
     const deleted = await tx.query('DELETE FROM submissions WHERE id = ANY($1::text[]) RETURNING id', [ids]);
     return deleted.rows.length;
   });
-  if (kept.length > 0) throw new PartialPurgeError(purged);
+  if (kept > 0) throw new PartialPurgeError(purged);
   return purged;
 }
 
