@@ -2,7 +2,7 @@
 
 ## Estado da verificação de 11/12/2026
 
-**Ainda não autoriza produção.** A verificação funcional da versão acumulada avançou, o fornecedor aceitou um teste SMTP real e o Tomás confirmou a receção na caixa de entrada. Faltam SPF/DKIM, alguns percursos completos no navegador e a repetição no ramo de integração.
+**Ainda não autoriza produção.** O teste de e-mail está concluído: aceitação SMTP, receção na caixa de entrada e SPF/DKIM/DMARC aprovados. Faltam alguns percursos completos no navegador e a repetição no ramo de integração.
 
 - Preview verificada: https://marco-horizonte-c9vnssx7y-dev-plus1.vercel.app
 - Deployment: `dpl_GgH78b7ttwKSKzfXhbSDndzmeAmL`, pronto, região `fra1`.
@@ -87,7 +87,7 @@ A revisão independente encontrou dois problemas importantes no script, corrigid
 
 Dois pontos menores do script ficam para melhoria posterior: tornar exatas as comparações de MIME/diretivas de cache (as expressões atuais aceitam correspondências parciais) e acrescentar a asserção explícita de ausência de `Cookie` depois de um `Set-Cookie`. A implementação usa fetch sem cookie jar, mas este segundo comportamento ainda não tem um teste específico. Estes pontos não fecham nenhum passo pendente do produto.
 
-## SMTP real — envio e receção confirmados; SPF/DKIM por confirmar
+## SMTP real — envio, receção e autenticação confirmados
 
 - [x] Configurar **apenas Preview** com SMTP, remetente e `MH_TEST_EMAIL` interno autorizado. A configuração inicial não tinha essas variáveis; foram acrescentadas apenas ao ramo da T13. Não foram lidos valores de produção.
 - Remetente e destinatário de teste confirmados pelo Tomás nesta sessão: **`suporte@marcohorizonte.pt` → `developerplusteam@gmail.com`**. A palavra-passe deve ser introduzida diretamente na Vercel. A preparação fica limitada ao ramo de Preview `codex/t13-verificacao-preview`, mantendo `MH_MAIL_MODE=local` até ao ensaio controlado.
@@ -95,7 +95,7 @@ Dois pontos menores do script ficam para melhoria posterior: tornar exatas as co
 - [x] Teste limitado ao destinatário interno autorizado. Criado um rascunho próprio, sem ligação ao folheto; usado apenas «Enviar teste». `sendCampaign(..., { test: true })` envia a `MH_TEST_EMAIL` e `dispatchSoon` restringe o despacho aos IDs acabados de criar; o cron não corre na Preview. Os outros 12 envios visíveis permaneceram em «Teste local» e a campanha permaneceu em «Rascunho».
 - [x] Em **11/12/2026 às 15:05 (Europe/Lisbon)**, clicar uma única vez em «Enviar teste» criou a mensagem **`[TESTE] T13 · teste SMTP · 11/12/2026`** para `developerplusteam@gmail.com`. O painel passou de 12 para 13 envios; depois de atualizar, a mensagem passou de «A enviar» para **«Aceite pelo SMTP»**. Isto comprova a aceitação pelo fornecedor, não a entrega na caixa de entrada.
 - [x] O Tomás confirmou nesta conversa que a mensagem chegou à **caixa de entrada** de `developerplusteam@gmail.com`. Verificação manual do destinatário; não houve acesso automatizado à caixa de correio.
-- [ ] Confirmar SPF e DKIM no original da mensagem recebida. Os cabeçalhos ainda não foram consultados ou confirmados; a receção na caixa de entrada não substitui esta verificação.
+- [x] O Tomás forneceu o resumo de «Mostrar original» do Gmail para esta mesma mensagem: **SPF PASS**, **DKIM PASS** com domínio **`marcohorizonte.pt`** e **DMARC PASS**. A mensagem `<a0bffe8368556c2456c5a8b4b1b0244b@marcohorizonte.pt>`, com o remetente, destinatário, assunto e data do ensaio, foi entregue em **6 segundos**. Fonte: evidência do Gmail fornecida pelo destinatário nesta conversa, sem acesso automatizado à caixa. O resumo identifica o IP de saída `185.201.19.183`, diferente dos IPs levantados na Fase 0b; o resultado SPF desta entrega foi PASS, sem extrapolar para outros envios.
 - [x] Reposto `MH_MAIL_MODE=local` no mesmo ramo, criado o deploy de reposição e confirmado no alias estável: `GET /api/communications/config` apresentou `available: true`, **`testMode: true`**, `privacyVersion: "2026-12-02"`.
 - [x] Resultado registado em `REGISTO.md`, com os limites acima. Nenhum outro envio SMTP foi pedido; não houve repetição do teste nem envio de campanha.
 
@@ -104,7 +104,7 @@ Deploys desta etapa, todos Preview do commit `8ff8a48`: carregamento da configur
 ## O que falta para produção
 
 1. Resolver as revisões e integrar os PRs #11–#13 pela ordem existente; integrar a entrega da T13 quando revista. Repetir a checklist na preview final de `reescrita/vercel`.
-2. Fechar os passos pendentes acima: novo login/cookie de oito horas, download autenticado do CV, percursos completos dos formulários e teclado, e SMTP real com receção/SPF/DKIM.
+2. Fechar os passos pendentes acima: verificação do cookie de oito horas no ambiente publicado, download autenticado do CV, percursos completos dos formulários e teclado. O novo login e o teste SMTP real com receção/SPF/DKIM estão verificados na Preview da T13.
 3. Executar a Parte D do plano: cópia anterior e migrações no Neon `main`, contas individuais, variáveis exclusivas de Production, revisão por segunda pessoa, PR final, smoke no domínio definitivo e confirmação do cron automático seguinte. Estes passos não foram executados.
 4. Para abrir os formulários ao público, concluir identidade/contactos legais e revisão dos fornecedores, aprovar `legal.json` e configurar a disponibilidade. O legal base continua `draft`, `productionApproved: false`; o backend pode ser publicado com os formulários fechados depois dos restantes critérios, mas a abertura pública continua dependente da aprovação legal.
 

@@ -622,8 +622,8 @@ test('nenhum console.log contém o e-mail do destinatário', /* espiar console *
   - eliminar um pedido e confirmar que o CV desapareceu do Blob;
   - `/painel/` numa janela anónima;
   - telemóvel e computador.
-- [ ] **Passo 3: SMTP real (só aqui):** na Preview, mudar `MH_MAIL_MODE=smtp` com as credenciais da caixa de suporte e `MH_TEST_EMAIL` interno; fazer «Enviar teste»; confirmar a receção e os cabeçalhos SPF/DKIM; repor `MH_MAIL_MODE=local`. Registar no `REGISTO.md`.
-- [ ] **Passo 4:** commit `test: verificação ponta a ponta` + PR.
+- [x] **Passo 3: SMTP real (só aqui):** na Preview, mudar `MH_MAIL_MODE=smtp` com as credenciais da caixa de suporte e `MH_TEST_EMAIL` interno; fazer «Enviar teste»; confirmar a receção e os cabeçalhos SPF/DKIM; repor `MH_MAIL_MODE=local`. Registar no `REGISTO.md`. Verificado em 11/12/2026 na Preview da T13: envio único, receção na caixa de entrada e SPF/DKIM/DMARC PASS; modo local reposto e confirmado. Evidência em [VERIFICACAO.md](../../vercel/VERIFICACAO.md).
+- [x] **Passo 4:** commit `test: verificação ponta a ponta` + PR. Commit `c92b669`, PR #14 em rascunho; os passos 1 e 2 continuam pendentes de fecho no ramo de integração.
 
 ---
 
