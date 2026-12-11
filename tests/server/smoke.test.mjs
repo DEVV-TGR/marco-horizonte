@@ -3,13 +3,17 @@ import { createServer } from 'node:http';
 import test from 'node:test';
 import { runSmoke } from '../../scripts/smoke.mjs';
 
+const SECURITY = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Content-Security-Policy': "frame-ancestors 'none'",
+  'Referrer-Policy': 'strict-origin-when-cross-origin'
+};
+
 async function fixture(t, override = () => false) {
   const server = createServer((req, res) => {
     if (override(req, res)) return;
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Frame-Options', 'DENY');
-    res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    for (const [name, value] of Object.entries(SECURITY)) res.setHeader(name, value);
     if (req.url === '/painel/') {
       res.writeHead(303, { Location: '/login/?next=%2Fpainel%2F', 'Cache-Control': 'no-store' });
       return res.end();
@@ -94,4 +98,45 @@ test('401 de uma plataforma ou com corpo privado não prova o bloqueio da aplica
   });
   const results = await runSmoke(url);
   for (const path of ['/api/auth/session', '/api/content', '/api/flyer']) assert.equal(results.find(r => r.path === path).ok, false);
+});
+
+test('o MIME tem de ser exato: um tipo parecido não passa por HTML nem por JSON', async t => {
+  const body = JSON.stringify({ version: 1 });
+  const url = await fixture(t, (req, res) => {
+    if (req.url === '/') {
+      for (const [name, value] of Object.entries(SECURITY)) res.setHeader(name, value);
+      res.setHeader('Content-Type', 'application/x-text/html-fragment'); res.end('<!doctype html>'); return true;
+    }
+    if (req.url === '/data/config.json') { res.setHeader('Content-Type', 'application/json-seq'); res.end(body); return true; }
+    if (req.url === '/data/legal.json') { res.setHeader('Content-Type', 'Application/JSON ; charset=utf-8'); res.end(body); return true; }
+    return false;
+  });
+  const results = await runSmoke(url);
+  assert.match(results.find(r => r.path === '/').detail ?? '', /não é HTML/);
+  assert.equal(results.find(r => r.path === '/data/config.json').ok, false);
+  assert.equal(results.find(r => r.path === '/data/legal.json').ok, true);
+});
+
+test('no-store tem de ser uma diretiva própria, não um pedaço de outro valor', async t => {
+  const values = { '/js/panel.js': 'x-no-store-x', '/css/panel.css': 'private, max-age=0, No-Store', '/painel/': 'max-age=60, no-storeish' };
+  const url = await fixture(t, (req, res) => {
+    if (!values[req.url]) return false;
+    res.setHeader('Cache-Control', values[req.url]);
+    if (req.url === '/painel/') res.writeHead(303, { Location: '/login/?next=%2Fpainel%2F' });
+    else res.writeHead(401, { 'Content-Type': 'application/json' });
+    res.end('{"error":"É necessário iniciar sessão."}');
+    return true;
+  });
+  const results = await runSmoke(url);
+  assert.equal(results.find(r => r.path === '/js/panel.js').ok, false);
+  assert.equal(results.find(r => r.path === '/painel/').ok, false);
+  assert.equal(results.find(r => r.path === '/css/panel.css').ok, true);
+});
+
+test('nunca envia Cookie, mesmo depois de o servidor responder com Set-Cookie', async t => {
+  const cookies = [];
+  const url = await fixture(t, (req, res) => { cookies.push(req.headers.cookie); res.setHeader('Set-Cookie', '__Host-mh=sintetico; Path=/; Secure; HttpOnly'); return false; });
+  const results = await runSmoke(url);
+  assert.equal(cookies.length, results.length);
+  assert.ok(cookies.every(value => value === undefined));
 });

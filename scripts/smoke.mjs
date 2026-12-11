@@ -12,6 +12,11 @@ const security = {
 };
 const privatePaths = ['/api/auth/session', '/api/content', '/api/flyer', '/js/panel.js', '/js/content-client.js', '/js/panel-pdf-preview.js', '/js/panel-communications.js', '/css/panel.css', '/css/panel-communications.css'];
 
+/** O tipo MIME sem parâmetros (`text/html; charset=utf-8` → `text/html`), em minúsculas. */
+const mime = response => (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+/** `no-store` como diretiva própria do Cache-Control, não como pedaço de outro valor. */
+const noStore = response => (response.headers.get('cache-control') ?? '').split(',').some(directive => directive.trim().toLowerCase() === 'no-store');
+
 function origin(input) {
   let url;
   try { url = new URL(input); } catch { throw new SmokeError('Indique uma origem HTTPS válida.'); }
@@ -23,7 +28,7 @@ function origin(input) {
 }
 
 async function json(response) {
-  if (!/^application\/json\b/i.test(response.headers.get('content-type') ?? '')) throw new SmokeError('Content-Type não é JSON.');
+  if (mime(response) !== 'application/json') throw new SmokeError('Content-Type não é JSON.');
   try { return await response.json(); } catch { throw new SmokeError('JSON inválido.'); }
 }
 
@@ -34,7 +39,7 @@ export async function runSmoke(input, { bypassSecret } = {}) {
     ['/', async response => {
       if (response.status !== 200) throw new SmokeError(`Esperado 200; recebido ${response.status}.`);
       for (const [name, valid] of Object.entries(security)) if (!valid(response.headers.get(name))) throw new SmokeError(`Cabeçalho ausente ou inesperado: ${name}.`);
-      if (!/text\/html/i.test(response.headers.get('content-type') ?? '')) throw new SmokeError('A página não é HTML.');
+      if (mime(response) !== 'text/html') throw new SmokeError('A página não é HTML.');
     }],
     ['/api/saude', async response => {
       if (response.status !== 200 || (await json(response)).ok !== true) throw new SmokeError('Saúde não confirmou ok=true com HTTP 200.');
@@ -49,14 +54,14 @@ export async function runSmoke(input, { bypassSecret } = {}) {
     ['/painel/', async response => {
       const destination = new URL(response.headers.get('location') ?? '/', base);
       if (response.status !== 303 || destination.origin !== base || destination.pathname !== '/login/' || destination.searchParams.get('next') !== '/painel/') throw new SmokeError('Esperado 303 para login na mesma origem com next=/painel/.');
-      if (!/no-store/i.test(response.headers.get('cache-control') ?? '')) throw new SmokeError('Redirecionamento sem no-store.');
+      if (!noStore(response)) throw new SmokeError('Redirecionamento sem no-store.');
     }],
     ['/api/xpto', async response => {
       if (response.status !== 404 || (await json(response)).error !== 'Pedido indisponível.') throw new SmokeError('Rota desconhecida não devolveu o erro 404 esperado.');
     }],
     ...privatePaths.map(path => [path, async response => {
       if (response.status !== 401) throw new SmokeError(`Recurso privado: esperado 401; recebido ${response.status}.`);
-      if (!/no-store/i.test(response.headers.get('cache-control') ?? '')) throw new SmokeError('Recurso privado sem no-store.');
+      if (!noStore(response)) throw new SmokeError('Recurso privado sem no-store.');
       const body = await json(response);
       const expected = path === '/api/auth/session' ? { authenticated: false } : { error: 'É necessário iniciar sessão.' };
       if (JSON.stringify(body) !== JSON.stringify(expected)) throw new SmokeError('O 401 não contém a resposta de autenticação esperada da aplicação.');
