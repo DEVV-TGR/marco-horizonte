@@ -46,6 +46,8 @@ Os IDs são `randomBytes(16).toString('hex')` (32 caracteres hexadecimais), como
 
 **Migração `0002_falhas_campanha` (PR #12):** acrescenta `campaigns.had_purged_failure`, inicialmente `false`, sem alterar dados existentes. Quando a retenção elimina um envio `failed`/`uncertain` de um subscritor, guarda apenas esse indicador na mesma transação. Não conserva destinatário, MIME ou datas do envio, e permite que a campanha continue a mostrar falha depois dos sete dias. Envios de teste não marcam o indicador. Aplicar em `dev` e `preview` antes de validar o código do #12 nesses ambientes, e em `main` na passagem a produção, sempre com cópia anterior e pelo procedimento abaixo. Nunca no build. A coluna pode ficar se o código for revertido; não a apagar num rollback.
 
+**Migração `0003_cursor_limpeza_cv` (PR #12):** acrescenta `submissions.cv_failed_at` (`timestamptz`, inicialmente nulo), sem alterar dados existentes. A limpeza preenche-a quando o CV de um pedido esteve numa chamada ao Blob que falhou, para os pedidos que ainda não falharam passarem à frente. Não guarda dados pessoais; sai com o pedido. Aplicar em `dev` e `preview` antes de validar o código do #12 nesses ambientes, e em `main` na passagem a produção, com cópia anterior e pelo procedimento abaixo. Nunca no build. Pode ficar num rollback.
+
 ## Aplicar as migrações (à mão)
 
 As migrações em `db/migrations/` **nunca correm no build**: um deploy não altera a base de dados sozinho. Aplicam-se à mão, pela ordem `dev` → `preview` → `main` (produção), uma base de cada vez. Estes passos são feitos pelo Tomás nas consolas; o repositório só fornece o script.

@@ -164,6 +164,53 @@ test('um CV com falha persistente não bloqueia os outros 500 pedidos expirados 
   assert.deepEqual(await ids('mail'), []);
 });
 
+/** `total` pedidos expirados, por ordem de criação; os CV de `failing` falham sempre ao apagar. */
+async function expiredWithFailingCvs({ db, deps, setNow }, total, failing) {
+  await db.query(
+    `INSERT INTO submissions (id, kind, name, email, created_at, cv_pathname)
+     SELECT lpad(to_hex(n), 32, '0'), 'career', 'Pessoa', 'p@example.test',
+            to_timestamp($1::float8) + n * interval '1 second', 'cv/' || lpad(to_hex(n), 32, '0') || '.pdf'
+     FROM generate_series(1, $2::int) n`, [(NOW - 181 * DAY) / 1000, total]
+  );
+  for (let n = 1; n <= total; n++) await upload(deps, setNow, 'privado', `cv/${hex(n)}.pdf`, NOW - 181 * DAY);
+  const del = deps.blob.privado.del;
+  const calls = [];
+  deps.blob.privado.del = async pathnames => {
+    calls.push([pathnames].flat().length);
+    if ([pathnames].flat().some(pathname => failing(Number.parseInt(pathname.slice(3, 35), 16)))) throw new Error('falha persistente simulada');
+    return del(pathnames);
+  };
+  return { calls, restore: () => { deps.blob.privado.del = del; } };
+}
+
+test('100 CV antigos sempre a falhar não impedem, em duas execuções, a limpeza dos outros 401 pedidos expirados', async () => {
+  const ctx = await setup();
+  const blob = await expiredWithFailingCvs(ctx, 501, n => n <= 100);
+
+  const first = await purge(ctx.deps, NOW);
+  const second = await purge(ctx.deps, NOW);
+
+  assert.equal(first.submissions + second.submissions, 401);
+  assert.deepEqual(second.errors, ['submissions']);
+  assert.deepEqual(await ctx.ids('submissions'), Array.from({ length: 100 }, (_, i) => hex(i + 1)));
+  assert.ok(ctx.deps.blob.privado.has(`cv/${hex(100)}.pdf`));
+  assert.ok(!ctx.deps.blob.privado.has(`cv/${hex(501)}.pdf`));
+  // O limite de chamadas ao Blob mantém-se em cada execução.
+  assert.ok(blob.calls.length <= 80, `${blob.calls.length} chamadas`);
+});
+
+test('mais de 500 CV antigos sempre a falhar: a execução seguinte passa aos pedidos que ainda não falharam', async () => {
+  const ctx = await setup();
+  await expiredWithFailingCvs(ctx, 601, n => n <= 600);
+
+  assert.equal((await purge(ctx.deps, NOW)).submissions, 0);
+  const second = await purge(ctx.deps, NOW);
+
+  assert.equal(second.submissions, 1);
+  assert.ok(!ctx.deps.blob.privado.has(`cv/${hex(601)}.pdf`));
+  assert.equal((await ctx.db.query('SELECT count(*)::int AS n FROM submissions')).rows[0].n, 600);
+});
+
 test('inscrições pendentes são apagadas 24 h depois de expirarem, com os e-mails ligados', async () => {
   const { db, deps, ids } = await setup();
   await subscriber(db, hex(1), { status: 'pending', expires: NOW - DAY + SECOND });
