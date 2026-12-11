@@ -10,6 +10,7 @@ Documentação do backend Node.js 24 na Vercel. A remoção do backend anterior 
 - [DADOS.md](DADOS.md): inventário dos dados guardados, esquema da base de dados e como aplicar as migrações.
 - [OPERACAO.md](OPERACAO.md): o cron de hora a hora e a retenção, contas, migrações, cópias de segurança, falhas de envio, chaves expostas e logs.
 - [REGISTO.md](REGISTO.md): registo das alterações feitas à mão nas consolas.
+- [VERIFICACAO.md](VERIFICACAO.md): resultados da Tarefa 13, limites da evidência e bloqueios antes de produção.
 
 
 ## Estrutura do código
