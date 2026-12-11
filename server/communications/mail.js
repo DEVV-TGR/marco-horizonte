@@ -216,18 +216,28 @@ async function claim(deps, ids) {
  * Chamado em TODAS as transições terminais de um envio de campanha (revisão do PR #11): depois de cada envio
  * (sent / failed / uncertain), quando o destinatário já cancelou (cancelled, aqui ou ao cancelar a subscrição),
  * no markUncertain e, como rede de segurança, no cron. Só mexe em campanhas queued: um retry reabre a campanha.
- * @param {{ query: Function }} db  a base ou uma transação
+ * @param {{ query: Function, transaction: Function }} db  a base ou uma transação
  * @param {string[] | null} ids
  */
 export async function settleCampaigns(db, ids = null) {
   if (ids && ids.length === 0) return;
-  await db.query(
-    `UPDATE campaigns c SET state = CASE WHEN EXISTS (SELECT 1 FROM mail m WHERE m.campaign_id = c.id AND m.subscriber_id IS NOT NULL AND m.state IN ('failed', 'uncertain'))
+  await db.transaction(async tx => {
+    // Duas transações podem ter cancelado destinatários distintos. O lock da campanha é obtido ANTES
+    // da instrução que conta os envios: depois de esperar, essa instrução já vê o commit anterior.
+    // Um só UPDATE com subconsultas usaria o snapshot anterior à espera. Ordem fixa evita deadlocks
+    // quando um cancelamento afeta várias campanhas. Não se bloqueiam as linhas de mail alheias.
+    await tx.query(
+      "SELECT id FROM campaigns WHERE state = 'queued' AND ($1::text[] IS NULL OR id = ANY($1::text[])) ORDER BY id FOR UPDATE",
+      [ids]
+    );
+    await tx.query(
+      `UPDATE campaigns c SET state = CASE WHEN EXISTS (SELECT 1 FROM mail m WHERE m.campaign_id = c.id AND m.subscriber_id IS NOT NULL AND m.state IN ('failed', 'uncertain'))
                                          THEN 'failed' ELSE 'sent' END
      WHERE c.state = 'queued' AND ($1::text[] IS NULL OR c.id = ANY($1::text[]))
        AND NOT EXISTS (SELECT 1 FROM mail m WHERE m.campaign_id = c.id AND m.subscriber_id IS NOT NULL AND m.state IN ('queued', 'sending'))`,
-    [ids]
-  );
+      [ids]
+    );
+  });
 }
 
 /**
