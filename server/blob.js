@@ -10,7 +10,7 @@ import { generateClientTokenFromReadWriteToken } from '@vercel/blob/client';
  * @typedef {{
  *   put(pathname: string, body: string | Buffer | ReadableStream, options?: { contentType?: string, allowOverwrite?: boolean, cacheControlMaxAge?: number }): Promise<PutResult>,
  *   get(pathname: string): Promise<GetResult | null>,
- *   del(pathnameOrUrl: string | string[]): Promise<void>,
+ *   del(pathnameOrUrl: string | string[], options?: { abortSignal?: AbortSignal }): Promise<void>,
  *   copy(from: string, toPathname: string, options?: { contentType?: string }): Promise<PutResult>,
  *   list(prefix?: string): Promise<Array<{ pathname: string, url: string, size: number, uploadedAt: Date }>>
  * }} BlobStore
@@ -33,8 +33,8 @@ function createStore(access, token, sdk) {
       if (!result || result.statusCode !== 200) return null;
       return { stream: result.stream, contentType: result.blob.contentType, size: result.blob.size, url: result.blob.url };
     },
-    async del(pathnameOrUrl) {
-      await sdk.del(pathnameOrUrl, { token });
+    async del(pathnameOrUrl, { abortSignal } = {}) {
+      await sdk.del(pathnameOrUrl, { token, ...(abortSignal ? { abortSignal } : {}) });
     },
     // Cópia feita pelo próprio Blob (o PDF não passa pela função). Nunca sobrescreve.
     async copy(from, toPathname, { contentType } = {}) {

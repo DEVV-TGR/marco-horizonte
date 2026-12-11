@@ -124,6 +124,46 @@ test('e-mails com mais de 7 dias são apagados, exceto em fila ou a enviar', asy
   assert.equal(result.mail, 5);
 });
 
+test('um CV com falha persistente não bloqueia os outros 500 pedidos expirados nas execuções seguintes', async () => {
+  const { db, deps, ids, setNow } = await setup();
+  await db.query(
+    `INSERT INTO submissions (id, kind, name, email, created_at, cv_pathname)
+     SELECT lpad(to_hex(n), 32, '0'), 'career', 'Pessoa', 'p@example.test',
+            to_timestamp($1::float8) + n * interval '1 second', 'cv/' || lpad(to_hex(n), 32, '0') || '.pdf'
+     FROM generate_series(1, 501) n`, [(NOW - 181 * DAY) / 1000]
+  );
+  for (let n = 1; n <= 501; n++) {
+    // O segundo CV já não existe: apagar continua a ser idempotente.
+    if (n !== 2) await upload(deps, setNow, 'privado', `cv/${hex(n)}.pdf`, NOW - 181 * DAY);
+  }
+  await mail(db, hex(1001), { submissionId: hex(1) });
+  await mail(db, hex(1002), { submissionId: hex(2) });
+  const del = deps.blob.privado.del;
+  deps.blob.privado.del = async pathnames => {
+    if ([pathnames].flat().includes(`cv/${hex(1)}.pdf`)) throw new Error('falha persistente simulada');
+    return del(pathnames);
+  };
+
+  const first = await purge(deps, NOW);
+  assert.equal(first.submissions, 499);
+  assert.deepEqual(first.errors, ['submissions']);
+  assert.deepEqual(await ids('submissions'), [hex(1), hex(501)]);
+  assert.deepEqual(await ids('mail'), [hex(1001)]);
+  assert.ok(deps.blob.privado.has(`cv/${hex(1)}.pdf`));
+  assert.ok(!deps.blob.privado.has(`cv/${hex(500)}.pdf`));
+
+  const second = await purge(deps, NOW);
+  assert.equal(second.submissions, 1);
+  assert.deepEqual(second.errors, ['submissions']);
+  assert.deepEqual(await ids('submissions'), [hex(1)]);
+  assert.ok(!deps.blob.privado.has(`cv/${hex(501)}.pdf`));
+  // Quando o Blob recupera, o único pedido retido também sai.
+  deps.blob.privado.del = del;
+  assert.equal((await purge(deps, NOW)).submissions, 1);
+  assert.deepEqual(await ids('submissions'), []);
+  assert.deepEqual(await ids('mail'), []);
+});
+
 test('inscrições pendentes são apagadas 24 h depois de expirarem, com os e-mails ligados', async () => {
   const { db, deps, ids } = await setup();
   await subscriber(db, hex(1), { status: 'pending', expires: NOW - DAY + SECOND });
@@ -290,7 +330,45 @@ test('sem conseguir ler o ponteiro publicado, nenhum PDF do folheto é apagado',
 
 // --- runHourly e a rota ------------------------------------------------------------------------------------------
 
-test('runHourly: sending antigo → uncertain, envia o que ficou em fila e depois limpa', async () => {
+test('runHourly termina a retenção antes de um envio iniciado aos 239 s ultrapassar os 300 s da função', async () => {
+  const { db, deps, setNow } = await setup({ ...devEnv, ...SMTP });
+  await submission(db, hex(1), { created: NOW - 181 * DAY, kind: 'message' });
+  for (let n = 0; n < 2; n++) await enqueue(db, deps, { recipient: 'a@example.test', subject: 'S', body: 'B' });
+  const remainingAtSend = [];
+  const startedAt = [];
+  deps.transport.send = async () => {
+    startedAt.push((deps.now() - NOW) / SECOND);
+    remainingAtSend.push((await db.query('SELECT count(*)::int AS n FROM submissions')).rows[0].n);
+    setNow(deps.now() + (startedAt.length === 1 ? 239 * SECOND : 80 * SECOND));
+  };
+
+  const result = await runHourly(deps);
+  assert.deepEqual(startedAt, [0, 239]);
+  assert.deepEqual(remainingAtSend, [0, 0], 'os pedidos já saíram antes de entrar no SMTP, mesmo se a execução for interrompida durante o envio');
+  assert.equal(result.purged.submissions, 1);
+  assert.equal(result.sent, 2);
+  assert.equal(deps.now() - NOW, 319 * SECOND);
+});
+
+for (const [cleanupMs, sent] of [[239 * SECOND, 1], [241 * SECOND, 0]]) {
+  test(`runHourly desconta ${cleanupMs / SECOND} s de limpeza ao orçamento de envio`, async () => {
+    const { db, deps, setNow } = await setup({ ...devEnv, ...SMTP });
+    for (let n = 0; n < 2; n++) await enqueue(db, deps, { recipient: 'a@example.test', subject: 'S', body: 'B' });
+    const list = deps.blob.publico.list;
+    deps.blob.publico.list = async prefix => {
+      if (prefix === 'folhetos/pendentes/') setNow(NOW + cleanupMs);
+      return list(prefix);
+    };
+    deps.transport.send = async () => { setNow(deps.now() + 2 * SECOND); };
+
+    const result = await runHourly(deps);
+    assert.equal(result.sent, sent);
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM mail WHERE state = 'queued'")).rows[0].n, 2 - sent);
+    assert.deepEqual(result.errors, []);
+  });
+}
+
+test('runHourly normaliza envios interrompidos, elimina o histórico expirado e envia a fila', async () => {
   const { db, deps, ids, setNow } = await setup({ ...devEnv, ...SMTP });
   await mail(db, hex(1), { state: 'sending', created: NOW - 20 * MINUTE });
   await db.query('UPDATE mail SET sending_since = $1 WHERE id = $2', [ts(NOW - 16 * MINUTE), hex(1)]);
@@ -324,15 +402,20 @@ test('runHourly fecha campanhas em fila que já não têm envios pendentes (rede
 
 test('runHourly: o envio falhar não impede as limpezas', async () => {
   const { db, deps } = await setup({ ...devEnv, ...SMTP });
-  // A primeira transação é a reclamação de uma mensagem pelo dispatch: falha uma vez.
+  // Falha precisamente a reclamação pelo dispatch, mantendo reais as transações das limpezas anteriores.
   let failOnce = true;
   deps.db = {
     query: (...args) => db.query(...args),
-    transaction: work => {
-      if (!failOnce) return db.transaction(work);
-      failOnce = false;
-      return Promise.reject(new Error('falha simulada'));
-    }
+    transaction: work => db.transaction(tx => work({
+      ...tx,
+      query: (sql, params) => {
+        if (failOnce && sql.includes('pg_advisory_xact_lock')) {
+          failOnce = false;
+          return Promise.reject(new Error('falha simulada'));
+        }
+        return tx.query(sql, params);
+      }
+    }))
   };
   await mail(db, hex(2), { state: 'sent', created: NOW - 8 * DAY });
 
@@ -400,4 +483,74 @@ test('cron com uma limpeza falhada → 500 (aparece como falhado na Vercel) e o 
   }
   assert.ok(logs.length > 0);
   for (const line of logs) assert.doesNotMatch(line, /@|Pessoa|cv\/|[0-9a-f]{32}/);
+});
+
+for (const state of ['failed', 'uncertain']) {
+  test(`retenção apaga o mail ${state} expirado mas conserva a falha da campanha após enviar a fila`, async () => {
+    const { db, deps } = await setup({ ...devEnv, ...SMTP });
+    const campaign = hex(70), person = hex(60);
+    await db.query("INSERT INTO campaigns(id, subject, body, state) VALUES ($1, 'S', 'B', 'queued')", [campaign]);
+    await subscriber(db, person, { status: 'active' });
+    await db.query("INSERT INTO mail(id, recipient, subject, state, campaign_id, subscriber_id, created_at) VALUES ($1, 'a@example.test', 'S', $2, $3, $4, $5)", [hex(71), state, campaign, person, ts(NOW - 8 * DAY)]);
+    await enqueue(db, deps, { recipient: 'a@example.test', subject: 'S', body: 'B', campaignId: campaign, subscriberId: person });
+    const result = await runHourly(deps);
+    assert.equal(result.purged.mail, 1);
+    assert.equal(result.sent, 1);
+    assert.equal((await db.query('SELECT state FROM campaigns')).rows[0].state, 'failed');
+    assert.equal((await db.query('SELECT count(*)::int AS n FROM mail WHERE id = $1', [hex(71)])).rows[0].n, 0);
+    // Nem uma segunda reconciliação sem a linha antiga pode converter a campanha em sucesso.
+    await runHourly(deps);
+    assert.equal((await db.query('SELECT state FROM campaigns')).rows[0].state, 'failed');
+  });
+}
+
+for (const exhausted of ['calls', 'time']) {
+  test(`falha geral do Blob tem orçamento de ${exhausted} e não bloqueia pedidos sem CV nem outras regras`, async () => {
+    const { db, deps, setNow } = await setup();
+    for (let n = 1; n <= 101; n++) await submission(db, hex(n), { created: NOW - 181 * DAY });
+    await submission(db, hex(200), { created: NOW - 182 * DAY, kind: 'message' });
+    await mail(db, hex(300), { state: 'sent', created: NOW - 8 * DAY });
+    let calls = 0;
+    deps.blob.privado.del = async () => {
+      calls++;
+      if (exhausted === 'time') setNow(NOW + 21 * SECOND);
+      throw new Error('Blob indisponível');
+    };
+    const result = await purge(deps, NOW);
+    assert.equal(result.submissions, 1);
+    assert.equal(result.mail, 1);
+    assert.deepEqual(result.errors, ['submissions']);
+    assert.equal((await db.query('SELECT count(*)::int AS n FROM submissions')).rows[0].n, 101);
+    assert.ok(calls <= (exhausted === 'time' ? 1 : 40), `a tentativa de isolar falhas não pode disparar centenas de pedidos: ${calls}`);
+  });
+}
+
+test('apagar um subscritor expirado mantém a falha agregada da campanha sem conservar o destinatário', async () => {
+  const { db, deps } = await setup({ ...devEnv, ...SMTP });
+  const campaign = hex(70);
+  await db.query("INSERT INTO campaigns(id, subject, body, state) VALUES ($1, 'S', 'B', 'queued')", [campaign]);
+  await subscriber(db, hex(60), { status: 'unsubscribed', withdrawn: NOW - 91 * DAY });
+  await subscriber(db, hex(61), { status: 'active' });
+  await db.query("INSERT INTO mail(id, recipient, subject, state, campaign_id, subscriber_id) VALUES ($1, 'a@example.test', 'S', 'failed', $2, $3)", [hex(71), campaign, hex(60)]);
+  await enqueue(db, deps, { recipient: 'b@example.test', subject: 'S', body: 'B', campaignId: campaign, subscriberId: hex(61) });
+  await runHourly(deps);
+  assert.equal((await db.query('SELECT state FROM campaigns')).rows[0].state, 'failed');
+  assert.deepEqual((await db.query('SELECT id FROM subscribers')).rows.map(row => row.id), [hex(61)]);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM mail WHERE subscriber_id = $1', [hex(60)])).rows[0].n, 0);
+});
+
+test('se guardar a falha agregada falhar, a eliminação do mail faz rollback e pode repetir-se', async () => {
+  const { db, deps } = await setup();
+  await db.query("INSERT INTO campaigns(id, subject, body, state) VALUES ($1, 'S', 'B', 'queued')", [hex(70)]);
+  await db.query("INSERT INTO mail(id, recipient, subject, state, campaign_id, subscriber_id, created_at) VALUES ($1, 'a@example.test', 'S', 'failed', $2, $3, $4)", [hex(71), hex(70), hex(60), ts(NOW - 8 * DAY)]);
+  const original = deps.db;
+  deps.db = { query: db.query, transaction: work => db.transaction(tx => work({ ...tx, query: (sql, params) => {
+    if (sql.startsWith('UPDATE campaigns SET had_purged_failure')) throw new Error('falha simulada');
+    return tx.query(sql, params);
+  } })) };
+  assert.deepEqual((await purge(deps, NOW)).errors, ['mail']);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM mail')).rows[0].n, 1);
+  deps.db = original;
+  assert.equal((await purge(deps, NOW)).mail, 1);
+  assert.deepEqual((await db.query('SELECT had_purged_failure FROM campaigns')).rows, [{ had_purged_failure: true }]);
 });

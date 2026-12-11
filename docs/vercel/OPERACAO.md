@@ -9,12 +9,15 @@ A Vercel chama `GET /api/cron/hourly` ao minuto 0 de cada hora (`"schedule": "0 
 Cada execução faz, por esta ordem (um passo que falhe não impede os seguintes):
 
 1. **`markUncertain`**: e-mails em `sending` há mais de 15 minutos (função interrompida a meio) passam a `uncertain`. Nunca são repetidos automaticamente.
-2. **`dispatch`**: envia o que ficou em fila (`queued`), até 200 mensagens ou 240 segundos, respeitando `MH_SMTP_HOURLY_LIMIT`. O que sobrar sai na hora seguinte.
-3. **`purge`**: apaga o que passou do prazo de retenção.
+2. **`purge`**: apaga o que passou do prazo de retenção, antes de entrar no SMTP.
+3. **`settleCampaigns`**: fecha campanhas em fila sem envios pendentes, como recuperação de uma execução anterior interrompida.
+4. **`dispatch`**: envia o que ficou em fila (`queued`), até 200 mensagens, respeitando `MH_SMTP_HOURLY_LIMIT`. Só começa novos envios durante os primeiros 240 segundos da execução, descontando o tempo dos passos anteriores. O que sobrar sai na hora seguinte.
+
+O prazo é verificado **entre mensagens**; não interrompe um SMTP em curso. A retenção já terminou se a Vercel interromper um envio aos 300 s. Se os passos anteriores consumirem os 240 s, nenhum envio começa nessa execução.
 
 | O que é apagado | Quando |
 |---|---|
-| Pedidos (mensagens e candidaturas) | 180 dias depois de criados. O CV no Blob privado é apagado **primeiro**; se o Blob falhar, o pedido fica para a hora seguinte. Os e-mails ligados vão com ele |
+| Pedidos (mensagens e candidaturas) | 180 dias depois de criados, até 500 por execução. O CV no Blob privado é apagado **primeiro**; se o Blob falhar, só o pedido desse CV fica para a hora seguinte. Os restantes continuam a ser apagados com os e-mails ligados |
 | Histórico de e-mails | 7 dias depois de criados, exceto em `queued` ou `sending` |
 | Inscrições pendentes na newsletter | 24 h depois de expirarem, com os e-mails ligados |
 | Inscrições canceladas | 90 dias depois do cancelamento, com os e-mails ligados |
@@ -25,9 +28,13 @@ Cada execução faz, por esta ordem (um passo que falhe não impede os seguintes
 
 Os e-mails em `sending` nunca são apagados por nenhuma regra. Cada regra pode correr várias vezes sem efeitos secundários.
 
-**Resposta:** JSON só com totais, por exemplo `{"uncertain":0,"sent":3,"failed":0,"purged":{"submissions":0,"mail":12,…},"errors":[]}`. Se algum passo falhar, a resposta é **500** e `errors` tem o nome do passo (`uncertain`, `dispatch` ou o nome da regra). A Vercel mostra essa execução como falhada.
+**Resposta:** JSON só com totais, por exemplo `{"uncertain":0,"sent":3,"failed":0,"purged":{"submissions":0,"mail":12,…},"errors":[]}`. Se algum passo falhar, a resposta é **500** e `errors` tem o nome do passo (`uncertain`, `campaigns`, `dispatch` ou o nome da regra). A Vercel mostra essa execução como falhada. Numa limpeza parcial de CV, o total conta os pedidos realmente eliminados e `errors` inclui `submissions`; o lote é subdividido para que um CV indisponível não bloqueie os restantes. Quando o Blob recuperar, os pedidos retidos são eliminados numa execução seguinte.
 
 **Correr à mão** (por exemplo, para confirmar que funciona depois do primeiro deploy): Vercel → projeto `marco-horizonte` → Settings → Cron Jobs → `/api/cron/hourly` → Run. A lista mostra também as últimas execuções.
+
+**Pré-requisito do PR #12:** aplicar `0002_falhas_campanha` em cada ambiente antes de usar este código (procedimento em [DADOS.md](DADOS.md)). A coluna guarda apenas se uma campanha teve uma falha cujo histórico já foi apagado. Assim, a limpeza cumpre os sete dias e o painel conserva o resultado correto.
+
+**Blob indisponível:** a limpeza dos CV limita a tentativa de isolamento a 40 chamadas e 20 s no total, com cancelamento da chamada em curso. O que não pôde verificar fica para a execução seguinte; pedidos sem CV e as restantes regras continuam. A execução mostra falha e preserva os totais do que conseguiu eliminar.
 
 ## Criar e desativar contas do painel (Tarefa 3)
 

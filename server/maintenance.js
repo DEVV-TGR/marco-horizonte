@@ -1,7 +1,8 @@
 // Cron de hora a hora (Tarefa 11): GET /api/cron/hourly, chamado pela Vercel com `Authorization: Bearer $CRON_SECRET`.
 //
-//   markUncertain (sending há > 15 min → uncertain) → dispatch (o que ficou em fila, até 200 / 240 s)
-//   → settleCampaigns (rede de segurança: nenhuma campanha fica em fila sem envios pendentes) → purge
+//   markUncertain (sending há > 15 min → uncertain) → purge → settleCampaigns → dispatch
+//   O envio só usa o que resta dos primeiros 240 s da execução. A retenção termina ANTES de entrar no SMTP:
+//   um envio iniciado perto do limite pode demorar mais, e a Vercel termina a função aos 300 s sem executar catch.
 //
 // Cada passo, e cada regra da limpeza, corre mesmo que o anterior falhe: um SMTP em baixo nunca impede que os
 // dados pessoais sejam apagados a tempo. Se algum passo falhar a resposta é 500, para a Vercel marcar a execução
@@ -38,6 +39,8 @@ export const RETENTION = Object.freeze({
 const SUBMISSION_BATCH = 500;
 // Caminhos por chamada a del() do Blob.
 const BLOB_BATCH = 100;
+const CV_DELETE_MS = 20 * SECOND;
+const CV_DELETE_CALLS = 40;
 const DISPATCH = { max: 200, deadlineMs: 240 * SECOND };
 
 const at = ms => ms / 1000;
@@ -46,6 +49,32 @@ const FILE_FLYER = /^folhetos\/[^/]+\.pdf$/;
 
 async function deleteBlobs(store, pathnames) {
   for (let i = 0; i < pathnames.length; i += BLOB_BATCH) await store.del(pathnames.slice(i, i + BLOB_BATCH));
+}
+
+/** Um lote falhado é dividido até isolar os CV indisponíveis. Repetir del é seguro mesmo após eliminação parcial. */
+async function failedCvDeletes(deps, pathnames, budget) {
+  if (pathnames.length === 0) return [];
+  if (budget.calls === 0 || deps.now() >= budget.until || budget.signal.aborted) return pathnames;
+  budget.calls--;
+  try {
+    await deps.blob.privado.del(pathnames, { abortSignal: budget.signal });
+    return [];
+  } catch {
+    if (pathnames.length === 1) return pathnames;
+    const middle = Math.floor(pathnames.length / 2);
+    return [
+      ...await failedCvDeletes(deps, pathnames.slice(0, middle), budget),
+      ...await failedCvDeletes(deps, pathnames.slice(middle), budget)
+    ];
+  }
+}
+
+/** Mantém o total de pedidos já apagados quando apenas alguns CV falham. Nunca transporta dados pessoais. */
+class PartialPurgeError extends Error {
+  constructor(purged) {
+    super('Limpeza parcial.');
+    this.purged = purged;
+  }
 }
 
 /** Ficheiros de `prefix` carregados antes de `before` (ms). Sem data conhecida, nunca é considerado antigo. */
@@ -57,25 +86,40 @@ async function olderThan(store, prefix, before) {
 /** Pedidos com mais de 180 dias: primeiro os CV no Blob, depois os e-mails ligados e o pedido (como deleteSubmission). */
 async function purgeSubmissions(deps, now) {
   const { rows } = await deps.db.query(
-    'SELECT id, cv_pathname FROM submissions WHERE created_at < to_timestamp($1::float8) ORDER BY created_at LIMIT $2',
+    'SELECT id, cv_pathname FROM submissions WHERE created_at < to_timestamp($1::float8) ORDER BY created_at, id LIMIT $2',
     [at(now - RETENTION.submissions), SUBMISSION_BATCH]
   );
   if (rows.length === 0) return 0;
-  // Se o Blob falhar, nada é apagado da base de dados: o pedido continua a apontar para o CV e repete-se na hora seguinte.
-  await deleteBlobs(deps.blob.privado, rows.map(row => row.cv_pathname).filter(Boolean));
-  const ids = rows.map(row => row.id);
-  return deps.db.transaction(async tx => {
-    await tx.query("DELETE FROM mail WHERE submission_id = ANY($1::text[]) AND state <> 'sending'", [ids]);
+  const failed = new Set();
+  const budget = { calls: CV_DELETE_CALLS, until: deps.now() + CV_DELETE_MS, signal: AbortSignal.timeout(CV_DELETE_MS) };
+  const paths = rows.map(row => row.cv_pathname).filter(Boolean);
+  for (let i = 0; i < paths.length; i += BLOB_BATCH) {
+    for (const pathname of await failedCvDeletes(deps, paths.slice(i, i + BLOB_BATCH), budget)) failed.add(pathname);
+  }
+  // Só os pedidos cujo CV foi apagado (ou já não existe) saem da base. Uma falha não bloqueia os outros.
+  const ids = rows.filter(row => !failed.has(row.cv_pathname)).map(row => row.id);
+  const purged = ids.length === 0 ? 0 : await deps.db.transaction(async tx => {
+    await deleteMail(tx, "submission_id = ANY($1::text[]) AND state <> 'sending'", [ids]);
     const deleted = await tx.query('DELETE FROM submissions WHERE id = ANY($1::text[]) RETURNING id', [ids]);
     return deleted.rows.length;
   });
+  if (failed.size > 0) throw new PartialPurgeError(purged);
+  return purged;
 }
 
 async function purgeMail(deps, now) {
-  const { rows } = await deps.db.query(
-    "DELETE FROM mail WHERE created_at < to_timestamp($1::float8) AND state NOT IN ('queued', 'sending') RETURNING id",
-    [at(now - RETENTION.mail)]
-  );
+  return deps.db.transaction(tx => deleteMail(tx,
+    "created_at < to_timestamp($1::float8) AND state NOT IN ('queued', 'sending')", [at(now - RETENTION.mail)]));
+}
+
+/** Apaga dados pessoais e guarda apenas a existência de falha na campanha, na mesma transação. */
+async function deleteMail(tx, where, params) {
+  const { rows } = await tx.query(`DELETE FROM mail WHERE ${where} RETURNING campaign_id, subscriber_id, state`, params);
+  const campaigns = [...new Set(rows.filter(row => row.campaign_id && row.subscriber_id && ['failed', 'uncertain'].includes(row.state)).map(row => row.campaign_id))];
+  if (campaigns.length > 0) {
+    await tx.query('SELECT id FROM campaigns WHERE id = ANY($1::text[]) ORDER BY id FOR UPDATE', [campaigns]);
+    await tx.query('UPDATE campaigns SET had_purged_failure = true WHERE id = ANY($1::text[])', [campaigns]);
+  }
   return rows.length;
 }
 
@@ -91,7 +135,7 @@ async function purgeSubscribers(deps, now) {
     );
     if (rows.length === 0) return 0;
     const ids = rows.map(row => row.id);
-    await tx.query("DELETE FROM mail WHERE subscriber_id = ANY($1::text[]) AND state <> 'sending'", [ids]);
+    await deleteMail(tx, "subscriber_id = ANY($1::text[]) AND state <> 'sending'", [ids]);
     await tx.query('DELETE FROM subscribers WHERE id = ANY($1::text[])', [ids]);
     return ids.length;
   });
@@ -171,10 +215,10 @@ export async function purge(deps, now) {
   for (const [name, rule] of RULES) {
     try {
       result[name] = await rule(deps, now);
-    } catch {
+    } catch (error) {
       // Só o nome da regra: nunca ids, caminhos ou o erro (pode conter dados do pedido).
       console.error(`[mh] cron: limpeza ${name} falhou`);
-      result[name] = 0;
+      result[name] = error instanceof PartialPurgeError ? error.purged : 0;
       result.errors.push(name);
     }
   }
@@ -186,6 +230,7 @@ export async function purge(deps, now) {
  * @returns {Promise<{ uncertain: number, sent: number, failed: number, purged: Record<string, number>, errors: string[] }>}
  */
 export async function runHourly(deps) {
+  const started = deps.now();
   const result = { uncertain: 0, sent: 0, failed: 0, purged: {}, errors: [] };
   try {
     result.uncertain = await markUncertain(deps.db, deps.now());
@@ -193,23 +238,26 @@ export async function runHourly(deps) {
     console.error('[mh] cron: markUncertain falhou');
     result.errors.push('uncertain');
   }
-  try {
-    const { sent, failed } = await dispatch(deps, DISPATCH);
-    result.sent = sent;
-    result.failed = failed;
-  } catch {
-    console.error('[mh] cron: envio da fila falhou');
-    result.errors.push('dispatch');
-  }
+  // Antes do SMTP, para que a retenção não dependa de a ligação de correio terminar a tempo.
+  const { errors, ...purged } = await purge(deps, deps.now());
+  result.purged = purged;
+  result.errors.push(...errors);
   try {
     await settleCampaigns(deps.db);
   } catch {
     console.error('[mh] cron: fecho das campanhas falhou');
     result.errors.push('campaigns');
   }
-  const { errors, ...purged } = await purge(deps, deps.now());
-  result.purged = purged;
-  result.errors.push(...errors);
+  try {
+    const { sent, failed } = await dispatch(deps, {
+      ...DISPATCH, deadlineMs: Math.max(0, DISPATCH.deadlineMs - (deps.now() - started))
+    });
+    result.sent = sent;
+    result.failed = failed;
+  } catch {
+    console.error('[mh] cron: envio da fila falhou');
+    result.errors.push('dispatch');
+  }
   return result;
 }
 
