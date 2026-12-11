@@ -117,7 +117,8 @@ async function retry(deps, data) {
     );
     if (rows.length === 0) return false;
     const { campaign_id: campaignId, subscriber_id: subscriberId } = rows[0];
-    if (campaignId && subscriberId) await tx.query("UPDATE campaigns SET state = 'queued' WHERE id = $1 AND state = 'failed'", [campaignId]);
+    // Também bloqueia uma campanha ainda queued: uma reconciliação concorrente pode estar a fechá-la.
+    if (campaignId && subscriberId) await tx.query("UPDATE campaigns SET state = 'queued' WHERE id = $1 AND state IN ('failed', 'queued')", [campaignId]);
     return true;
   });
   if (!retried) throw new CommunicationError('Só é possível repetir um envio que falhou.');
