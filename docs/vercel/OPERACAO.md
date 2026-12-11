@@ -34,7 +34,7 @@ Os e-mails em `sending` nunca são apagados por nenhuma regra. Cada regra pode c
 
 **Pré-requisito do PR #12:** aplicar `0002_falhas_campanha` e `0003_cursor_limpeza_cv` em cada ambiente antes de usar este código (procedimento em [DADOS.md](DADOS.md)). A coluna guarda apenas se uma campanha teve uma falha cujo histórico já foi apagado. Assim, a limpeza cumpre os sete dias e o painel conserva o resultado correto.
 
-**Blob indisponível:** a limpeza dos CV limita a tentativa de isolamento a 40 chamadas e 20 s no total, com cancelamento da chamada em curso. Os pedidos cujo CV falhou passam para o fim da fila, por isso CV sempre indisponíveis não bloqueiam os outros nas execuções seguintes. O que não pôde verificar fica para a execução seguinte; pedidos sem CV e as restantes regras continuam. A execução mostra falha e preserva os totais do que conseguiu eliminar.
+**Blob indisponível:** a limpeza dos CV limita a tentativa de isolamento a 40 chamadas e 20 s no total, com cancelamento da chamada em curso. Os pedidos cujo CV falhou passam para trás na fila e a subdivisão dos grupos falhados continua na hora seguinte. Por isso, CV sempre indisponíveis não bloqueiam os outros; os já isolados só usam o orçamento que sobra. O que não pôde verificar fica para a execução seguinte; pedidos sem CV e as restantes regras continuam. A execução mostra falha e preserva os totais do que conseguiu eliminar.
 
 ## Criar e desativar contas do painel (Tarefa 3)
 
