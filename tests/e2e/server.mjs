@@ -91,9 +91,31 @@ export async function start(port = 3100) {
     ...devEnv, MH_SITE_URL: origin, MH_MAIL_MODE: 'smtp', MH_SMTP_HOST: '127.0.0.1', MH_MAIL_FROM: 'Marco Horizonte <e2e@example.test>',
     MH_MESSAGES_EMAIL: 'mensagens@example.test', MH_CAREERS_EMAIL: 'candidaturas@example.test', MH_TEST_EMAIL: 'teste@example.test'
   });
+  // Cada recurso regista a sua limpeza logo que existe: se o arranque falhar a meio, desfaz-se tudo por ordem inversa.
+  const cleanups = [];
+  let stopped = false;
+  const stop = async () => {
+    if (stopped) return;
+    stopped = true;
+    for (const cleanup of cleanups.reverse()) {
+      try { await cleanup(); } catch { console.error('[e2e] limpeza falhou'); }
+    }
+  };
+  try {
+    return await boot(origin, port, config, cleanups, stop);
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+}
+
+async function boot(origin, port, config, cleanups, stop) {
   const postgres = startPostgres();
+  cleanups.push(() => postgres.stop());
   const mail = await startMailSink();
+  cleanups.push(() => mail.stop());
   const pool = new pg.Pool({ host: postgres.host, database: 'postgres', max: 3 });
+  cleanups.push(() => pool.end());
   const db = createDb(pool);
   await applyMigrations(db, join(ROOT, 'db/migrations'));
   await db.query('INSERT INTO accounts (email, password_hash) VALUES ($1, $2)', [ACCOUNT.email, await passwordRecord(ACCOUNT.password)]);
@@ -135,16 +157,7 @@ export async function start(port = 3100) {
     }
   });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve); });
-  let stopped = false;
-  const stop = async () => {
-    if (stopped) return;
-    stopped = true;
-    server.close();
-    server.closeAllConnections();
-    mail.stop();
-    await pool.end();
-    postgres.stop();
-  };
+  cleanups.push(() => { server.close(); server.closeAllConnections(); });
   return { origin, db, blob, mail, stop };
 }
 
