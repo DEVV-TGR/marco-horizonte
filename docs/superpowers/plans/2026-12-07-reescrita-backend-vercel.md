@@ -1,5 +1,7 @@
 # Reescrita do backend para a Vercel — Plano de implementação
 
+> **Contexto histórico:** a Parte A retrata o estado de 7/12/2026; referências ao backend Python, aos seus comandos e configurações descrevem o sistema anterior, removido na Tarefa 12. Os contratos operacionais atuais estão em [docs/vercel](../../vercel/README.md). As checklists da Tarefa 13 e da passagem a produção continuam por executar.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Objetivo:** pôr o painel, os formulários, a newsletter e o envio de e-mails do Marco Horizonte a funcionar na Vercel (plano Pro da equipa `dev-plus1`), sem servidor sempre ligado e sem disco, com bases de dados novas e exclusivas deste projeto.

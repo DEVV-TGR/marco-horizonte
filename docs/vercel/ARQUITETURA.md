@@ -2,6 +2,8 @@
 
 Como os pedidos chegam ao código e onde fica cada coisa. Só nomes de variáveis: nenhum valor secreto entra neste ficheiro.
 
+**Compatibilidade histórica:** as comparações com o Python neste guia identificam contratos e mensagens preservados do backend removido; não são instruções para executar esse backend. A implementação atual está em `server/`, com o [guia de segurança](SEGURANCA.md).
+
 ## Uma função para todas as rotas dinâmicas
 
 O `vercel.json` serve `public/` como site estático e envia por *rewrite* para `api/index.js` (uma função Node.js 24, em `fra1`):

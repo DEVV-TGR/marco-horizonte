@@ -1,5 +1,5 @@
 // Newsletter com dupla confirmação (double opt-in): inscrição, confirmação e cancelamento.
-// Porta de Communications.subscribe/token_action/unsubscribe_token (backend/communications.py), com os mesmos textos.
+// Referência histórica ao backend removido: Porta de Communications.subscribe/token_action/unsubscribe_token (backend/communications.py), com os mesmos textos.
 //
 //   POST /api/newsletter/subscribe { email, consent: true } → subscribers (pending, token só em hash)
 //                                                           + e-mail com /newsletter/?action=confirm#token=…

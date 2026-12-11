@@ -1,5 +1,5 @@
 // Painel de comunicações (Tarefa 10): leitura de tudo, CV, .eml, eliminar pedidos, estado e repetir envios.
-// Porta Communications.dashboard e as rotas privadas de backend/http.py (_communications_get, _communications_post).
+// Referência histórica ao backend removido: Porta Communications.dashboard e as rotas privadas de backend/http.py (_communications_get, _communications_post).
 // Todas as rotas exigem sessão; o 401 vem antes de ler o corpo, como no Python.
 import { requireSession } from '../auth.js';
 import { json, readJson } from '../http.js';

@@ -1,5 +1,5 @@
 // Tarefa 10: painel de comunicações (GET /api/communications, CV, .eml) e campanhas.
-// Porta as rotas privadas de backend/http.py (_communications_get, _communications_post) e
+// Referência histórica ao backend removido: Porta as rotas privadas de backend/http.py (_communications_get, _communications_post) e
 // Communications.dashboard/campaign/send_campaign/delete_submission, com os casos do plano.
 import assert from 'node:assert/strict';
 import test from 'node:test';

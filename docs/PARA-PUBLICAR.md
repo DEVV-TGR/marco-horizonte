@@ -1,69 +1,47 @@
-# Checklist para o lançamento definitivo do Marco Horizonte
+# Preparação para publicação do Marco Horizonte
 
-A estrutura, os formulários e a gestão local estão implementados. A preparação para produção depende dos dados reais da empresa, da configuração de serviços externos e da validação no alojamento definitivo.
+A reescrita usa Node.js 24 na Vercel, Postgres no Neon e Vercel Blob. A produção continua no `main`; a migração só chega ao domínio público através do PR final `reescrita/vercel → main`, depois das revisões e da Tarefa 13.
 
-## Checklist de lançamento
+## Fechar a migração antes de publicar
 
-O site foi publicado temporariamente em `marcohorizonte.pt`. A revisão de 5 de dezembro foi feita a partir do repositório, pois o domínio não estava acessível a partir do ambiente de revisão.
+- Integrar por ordem os PRs aprovados em `reescrita/vercel`. Os PRs empilhados seguintes passam a ter esse ramo como base depois da integração dos anteriores.
+- Concluir a Tarefa 13 no ramo de integração: verificações HTTP, login/logout, editar/repor loja, folheto, mensagens, CV de 3,9 MB e recusa de 4,1 MB, newsletter, campanhas, eliminação de CV e percursos móveis/teclado.
+- Testar SMTP real na Preview para o endereço interno autorizado, confirmar receção e SPF/DKIM e repor `MH_MAIL_MODE=local`. Não usar uma campanha real nem dados de visitantes nesta verificação.
+- Confirmar `npm test`, `npm run check`, `npm run test:postgres` e a checklist manual da Tarefa 13.
 
-- [x] Corrigir no código os asteriscos decorativos da faixa inicial, da secção de comunidade, da newsletter e da página 404.
-- [ ] Publicar a correção no alojamento atual e confirmar os quatro símbolos em Safari no iPhone e Chrome no Android.
-- [ ] Confirmar as nove lojas, os horários normais e de feriados, os contactos, os mapas e os serviços. Aprovar as imagens e publicar o folheto atual com datas e lojas abrangidas.
-- [ ] Aprovar a informação legal e de privacidade com os dados reais das entidades, os fornecedores, os prazos de conservação e os canais de reclamação. O ficheiro legal local ainda está em rascunho.
-- [ ] Confirmar HTTPS e redirecionamentos para o domínio final, configurar o backend Python em produção e testar as contas do painel e o restauro das bases e da chave da newsletter.
-- [ ] Configurar SMTP e testar a entrega dos contactos e avisos de candidatura, a confirmação e o cancelamento da newsletter e o envio de uma campanha de teste. Confirmar no painel o acesso e a eliminação de currículos com dados de teste.
-- [ ] Percorrer os fluxos públicos e do painel no domínio final em telemóvel e computador. Incluir menus, pesquisa de lojas, mapa, PDF, formulários, navegação por teclado, expiração da sessão e página 404.
-- [ ] Depois de aprovar a publicação definitiva, rever títulos, descrições, URLs canónicas, sitemap e robots. Remover `noindex` das páginas públicas que devem aparecer nas pesquisas.
-- [ ] Definir quem mantém horários e folhetos atualizados, acompanha falhas de envio e gere incidentes e backups.
+O [plano da migração](superpowers/plans/2026-12-07-reescrita-backend-vercel.md) contém a checklist da Tarefa 13 e a Parte D da passagem a produção. Não marcar essas etapas como concluídas só por os testes locais passarem.
 
-## 1. Ativar e validar os e-mails reais
+## Preparar dados, acessos e fornecedores
 
-- Escolher o serviço SMTP e um remetente autorizado. Configurar as credenciais no ambiente privado do servidor, nunca no JavaScript ou no Git.
-- Definir `MH_MESSAGES_EMAIL` e `MH_CAREERS_EMAIL` com as caixas empresariais autorizadas. Definir `MH_TEST_EMAIL` para testes SMTP de campanhas. Os endereços fictícios são usados apenas no modo local. Configurar o e-mail público em `operator.contactEmail` no ficheiro legal para o mostrar nos Contactos.
-- Configurar a autenticação do domínio do remetente com o fornecedor, incluindo SPF, DKIM e DMARC.
-- Testar entrega real da mensagem, do aviso de candidatura sem anexo, da confirmação da newsletter, da campanha e do cancelamento. Confirmar os estados de falha e repetição.
+- Confirmar as nove lojas, horários/feriados, moradas, contactos, serviços e imagens. Publicar apenas um folheto aprovado, com datas e lojas abrangidas.
+- Completar a entidade responsável pelo site e as entidades de cada loja, os contactos de privacidade e atendimento, os registos de reclamação e a informação de arbitragem. Rever as condições de trocas e os direitos de utilização das imagens antes de as anunciar.
+- Atualizar e rever `conteudo/base/legal.json` e as políticas com os dados reais e os fornecedores: Vercel, Neon, SMTP/caixas de correio, mapas/geocodificação e manutenção, incluindo países, contratos e conservação. Alterar flags não substitui a revisão humana.
+- Definir caixas autorizadas para mensagens/candidaturas e `MH_TEST_EMAIL`; confirmar o remetente e o limite SMTP por hora com a Equiregis. Configurar as variáveis na Vercel, sem valores em Git, logs ou documentos.
+- Criar uma conta por pessoa autorizada para o painel. Todas as contas têm acesso ao conteúdo, pedidos e CV; não existe separação de permissões por função. Não atribuir acesso parcial presumindo que essa separação existe.
+- Designar responsáveis por horários/folhetos, pedidos, falhas de envio, revogação de acessos, cópias e incidentes.
 
-O modo atual é local: uma mensagem na caixa de saída não significa que tenha sido enviada por e-mail. O transporte foi testado com um fornecedor simulado; falta a validação com o serviço contratado. A integração atual não trata automaticamente devoluções de e-mail. Para operação regular da newsletter, definir como a equipa acompanha falhas e remove endereços inválidos.
+Ver [dados a pedir à empresa](DADOS-A-PEDIR-EMPRESA.md), [comunicações](COMUNICACOES.md) e o enquadramento já registado em [ENQUADRAMENTO-LEGAL.md](ENQUADRAMENTO-LEGAL.md).
 
-## 2. Confirmar os conteúdos das nove lojas
+## Passagem a produção
 
-Validar moradas e códigos postais, contactos, horários semanais, feriados e serviços. Os dados de origem ainda têm campos por preencher e informação pública por confirmar. Escolher fotografias e aprovar a sua utilização. Publicar um folheto real aprovado, com título, datas e lojas abrangidas; não usar o exemplo como campanha comercial.
+1. Rever o PR final e o plano de reversão com uma segunda pessoa; confirmar a origem HTTPS e o domínio na Vercel.
+2. Criar uma cópia do ramo `main` do Neon e aplicar manualmente as migrações versionadas, incluindo `0002_falhas_campanha`, conforme [DADOS.md](vercel/DADOS.md). Nunca migrar no build nem descarregar credenciais de produção para o portátil.
+3. Criar as contas reais com `scripts/conta.mjs` e SQL Editor do Neon. Cada pessoa recebe a sua palavra-passe por canal seguro, sem palavras-passe em mensagens públicas ou e-mails em claro.
+4. Rever as variáveis de Production em [VARIAVEIS.md](vercel/VARIAVEIS.md): base `main`, stores de produção, chaves exclusivas, origem HTTPS, SMTP, destinos e `CRON_SECRET`. Manter `MH_LEGAL_READY=0` enquanto faltar aprovação legal.
+5. Integrar o PR final, acompanhar o deploy e executar a verificação HTTP e os percursos privados previstos na Parte D. Confirmar também um envio interno de teste de campanha.
+6. Confirmar a execução do cron na consola Vercel e o resultado da execução automática seguinte. As previews não executam o cron horário.
+7. Registar aplicação de migrações, contas, configuração e resultados em [REGISTO.md](vercel/REGISTO.md).
 
-O painel permite fazer estas edições. Os conteúdos partilhados ficam no servidor e são apresentados aos visitantes após gravação.
+O cron executa retenção antes do envio e retoma a fila pendente; não precisa de processo sempre ligado ou disco privado local. Os dados ficam no Neon e os ficheiros nos stores próprios do projeto. [Operação](vercel/OPERACAO.md) cobre cópias, recuperação e limites do Blob.
 
-## 3. Concluir a informação empresarial e os documentos legais
+## Abrir os formulários ao público
 
-Completar a entidade responsável pelo site e por cada loja, denominação social, NIF/NIPC, sede, registos e contactos. Definir o canal de privacidade e quem responde no prazo do RGPD. Confirmar o registo de cada operador no Livro de Reclamações Eletrónico, a designação pesquisável e a gestão das notificações. Confirmar a informação de arbitragem de cada operador, incluindo eventuais adesões. O TRIAVE abrange os três concelhos das lojas, conforme o seu [âmbito territorial](https://www.triave.pt/ambito-territorial/).
+A publicação do backend e a abertura dos formulários são decisões distintas. Só depois de concluir a revisão legal: aprovar o documento público (`status: "approved"`, `productionApproved: true`), configurar `MH_LEGAL_READY=1`, fazer novo deploy e testar uma mensagem real de ponta a ponta. SMTP, destinos explícitos, identidade e contacto de privacidade também são necessários.
 
-Identificar alojamento, SMTP, fornecedores das caixas de correio e manutenção, países de tratamento, contratos e garantias de transferência. Preencher no ficheiro legal os textos públicos de destinatários, países e conservação. Rever as bases de licitude, as condições de mapas/pesquisa e os prazos para candidaturas, contactos e newsletter. Definir como apagar cópias nas caixas de e-mail, ficheiros descarregados e backups. Aprovar as políticas com estes dados reais. O ficheiro `public/data/legal.json` continua em rascunho; alterar uma flag não substitui a revisão do texto e da operação.
+A exceção de envio interno para `MH_TEST_EMAIL` permite testar o fornecedor com o legal em rascunho; não permite campanhas reais. O site não trata automaticamente devoluções de e-mail nem garante entrega na caixa de entrada.
 
-Verificar no domínio definitivo que proxy, alojamento, mapas e serviço de e-mail respeitam o inventário apresentado. Desativar medição de aberturas e reescrita de links no fornecedor de e-mail. Se forem introduzidas tecnologias que requeiram consentimento, configurar o bloqueio prévio e a gestão da escolha antes de ativar a recolha.
+## Depois da validação no domínio definitivo
 
-## 4. Preparar o alojamento de produção
+Rever navegação, pesquisa/mapas, PDF, formulários, sessão, teclado e acessibilidade em computador e telemóvel. Confirmar os pedidos externos realmente feitos pela publicação, os direitos das imagens e as condições dos fornecedores. Só após aprovação para lançamento rever títulos, URLs canónicas, sitemap e robots e retirar o `noindex` das páginas públicas que devam aparecer nas pesquisas; painel e dados privados continuam reservados.
 
-- Definir o domínio e a origem pública HTTPS que serão usados nas ligações dos e-mails.
-- Escolher um alojamento que execute o backend Python e disponha de armazenamento privado persistente. Uma publicação apenas estática não executa os formulários nem protege o painel.
-- Preparar o processo de produção, o proxy HTTPS, os limites de pedidos, o arranque automático e a recuperação após falha. `npm run dev` destina-se ao desenvolvimento local.
-- Criar contas individuais e configurar cookies seguros. Cada conta de gestão atual pode consultar comunicações e currículos. Dar contas apenas a quem esteja autorizado para todo esse acesso, ou separar as permissões antes de dar acesso a equipas com funções diferentes.
-- Conservar a base de dados e a chave da newsletter fora de `public/`, com permissões restritas. Programar backups consistentes e testar o restauro das duas bases e da chave.
-- Definir quem acompanha falhas de envio, caixa de pedidos, espaço em disco, atualizações e incidentes.
-
-O backend já contém salvaguardas que bloqueiam o modo de produção sem configuração de acesso. Os novos formulários também ficam bloqueados até configurar SMTP e destinos explícitos, origem HTTPS, identificação e aprovação legal. Isso não substitui a preparação e verificação do alojamento.
-
-## 5. Fazer a revisão final no domínio definitivo
-
-Testar os percursos em computador e em telemóveis reais: navegação, transições, teclado, contraste, formulários, PDF, anexos, gestão, expiração de sessão, newsletter e 404. Validar o envio real e as ligações dos e-mails com a origem HTTPS definitiva.
-
-O site ainda tem `noindex,nofollow` enquanto é uma demonstração. Após aprovação para lançamento, rever títulos e descrições, configurar URLs canónicos, sitemap e robots, e retirar essa restrição das páginas públicas que devam aparecer nos motores de pesquisa. O painel e os dados privados continuam reservados.
-
-A ordem prática é: recolher dados e aprovações, configurar o e-mail, preparar o alojamento e executar a revisão final antes da publicação.
-
-Consulte também [dados a pedir à empresa](DADOS-A-PEDIR-EMPRESA.md), [comunicações](COMUNICACOES.md) e [arranque do projeto](../README.md).
-
-## Confirmações da revisão de 2 de dezembro
-
-- Confirmar a entidade responsável pelo site e as entidades que exploram as lojas, com NIPC, sede, registo comercial e contactos efetivos. Validar o registo no Livro de Reclamações Eletrónico e a informação de resolução alternativa de litígios por entidade.
-- Confirmar as condições voluntárias de trocas e devoluções em loja antes de anunciar prazos ou garantias comerciais. A página de informação legal descreve o procedimento geral e os direitos legais por falta de conformidade.
-- Pedir os comprovativos de licença dos originais e autorização de publicação e transformação das imagens retocadas, bem como a autorização aplicável para as pessoas identificáveis. Rever a galeria, as fotografias de lojas e os folhetos. Substituir imagens com direitos por demonstrar antes da publicação. As licenças de bibliotecas e fontes estão em `public/assets/vendor/`.
-- Validar no domínio final os pedidos feitos pela página, pelo alojamento e por quaisquer serviços injetados na publicação. Confirmar os termos e transferências de OpenStreetMap e Esri, a informação de privacidade e a ponderação da pesquisa de moradas.
-- Percorrer com teclado e leitor de ecrã os formulários, a lista de lojas, o mapa e o folheto real. Rever a legibilidade, o contraste e a versão PDF acessível no conteúdo final.
+Em caso de falha do lançamento, seguir a reversão da Parte D: voltar ao último deploy estático pela Vercel. A base e o Blob permanecem para diagnóstico; não apagar dados ou colunas numa reversão de código. Não publicar apenas trocando configurações ou ignorando uma revisão pendente.

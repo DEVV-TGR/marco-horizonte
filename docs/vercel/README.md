@@ -1,16 +1,16 @@
 # Marco Horizonte na Vercel
 
-Documentação da reescrita do backend (de Python para uma função Node.js 24 na Vercel). Os valores secretos nunca entram nestes ficheiros: só nomes de variáveis.
+Documentação do backend Node.js 24 na Vercel. A remoção do backend anterior está na Tarefa 12; a verificação ponta a ponta e a passagem a produção têm etapas próprias. Os valores secretos nunca entram nestes ficheiros: só nomes de variáveis.
 
 ## Índice
 
 - [ARQUITETURA.md](ARQUITETURA.md): a função única, as dependências e o fluxo publicar → snapshot → CDN do conteúdo das lojas.
+- [SEGURANCA.md](SEGURANCA.md): acesso, pedidos, ficheiros, logs e limites das salvaguardas.
 - [VARIAVEIS.md](VARIAVEIS.md): todas as variáveis de ambiente, por ambiente.
 - [DADOS.md](DADOS.md): inventário dos dados guardados, esquema da base de dados e como aplicar as migrações.
 - [OPERACAO.md](OPERACAO.md): o cron de hora a hora e a retenção, contas, migrações, cópias de segurança, falhas de envio, chaves expostas e logs.
 - [REGISTO.md](REGISTO.md): registo das alterações feitas à mão nas consolas.
 
-O documento de segurança é acrescentado pela Tarefa 12.
 
 ## Estrutura do código
 
