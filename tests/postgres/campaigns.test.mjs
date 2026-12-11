@@ -1,10 +1,6 @@
 // Integração PostgreSQL real: o PGlite serializa as transações e não reproduz esta corrida.
 // Usa exclusivamente um cluster temporário local, sem ler DATABASE_URL nem as credenciais do projeto.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import test from 'node:test';
 import pg from 'pg';
 import { applyMigrations, createDb } from '../../server/db.js';
@@ -13,25 +9,19 @@ import { handle } from '../../server/app.js';
 import { createSession } from '../../server/auth.js';
 import { tokenAction, unsubscribeToken } from '../../server/communications/newsletter.js';
 import { loadConfig } from '../../server/config.js';
+import { startPostgres } from '../server/helpers/postgres.mjs';
 import { devEnv } from '../server/helpers/request.mjs';
 import { createHash } from 'node:crypto';
 
 const hex = n => String(n).padStart(32, '0');
 
 async function postgres(t) {
-  const root = mkdtempSync(join(tmpdir(), 'mh-pg-'));
-  const data = join(root, 'data');
-  let started = false;
-  let pool;
+  const cluster = startPostgres();
+  const pool = new pg.Pool({ host: cluster.host, database: 'postgres', max: 4, statement_timeout: 5000 });
   t.after(async () => {
-    await pool?.end();
-    if (started) execFileSync('pg_ctl', ['-D', data, '-m', 'immediate', '-w', 'stop'], { stdio: 'pipe' });
-    rmSync(root, { recursive: true, force: true });
+    await pool.end();
+    cluster.stop();
   });
-  execFileSync('initdb', ['-D', data, '-A', 'trust', '--no-locale'], { stdio: 'pipe' });
-  execFileSync('pg_ctl', ['-D', data, '-l', join(root, 'postgres.log'), '-o', `-F -k ${root} -c listen_addresses=''`, '-w', 'start'], { stdio: 'pipe' });
-  started = true;
-  pool = new pg.Pool({ host: root, database: 'postgres', max: 4, statement_timeout: 5000 });
   const db = createDb(pool);
   await applyMigrations(db, 'db/migrations');
   return { db, pool };

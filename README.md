@@ -74,6 +74,8 @@ npm run test:postgres
 
 `npm run test:postgres` precisa de PostgreSQL instalado (`initdb` e `pg_ctl` no PATH). Cria e remove um cluster local descartável, só com socket Unix, sem ler `DATABASE_URL` nem aceder ao Neon. Cobre concorrência real e migrações. Os testes HTTP/SMTP usam servidores locais e precisam de permissão para abrir portas de teste.
 
+`npm run e2e:server` arranca, em `http://localhost:3100` (outra porta com `PORT`), o site e a função reais com um Postgres local descartável, Blob em memória e um servidor SMTP de captura: os formulários públicos ficam ativos sem enviar nenhum e-mail para fora do computador. Serve para verificar percursos no navegador; as mensagens capturadas veem-se em `/__e2e/mail` e a conta do painel está no próprio ficheiro (`tests/e2e/server.mjs`). Precisa do mesmo PostgreSQL local que `test:postgres`.
+
 A suite não prova a entrega pelo fornecedor SMTP nem substitui a checklist completa do produto na preview. Estas verificações ficam na Tarefa 13 do [plano da migração](docs/superpowers/plans/2026-12-07-reescrita-backend-vercel.md).
 
 ## Publicação e operação
