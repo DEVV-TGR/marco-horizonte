@@ -2,13 +2,13 @@
 
 ## Estado da verificação de 11/12/2026
 
-**Ainda não autoriza produção.** A verificação funcional da versão acumulada avançou, mas o SMTP real, alguns percursos completos no navegador e a repetição no ramo de integração continuam pendentes.
+**Ainda não autoriza produção.** A verificação funcional da versão acumulada avançou, o fornecedor aceitou um teste SMTP real e o Tomás confirmou a receção na caixa de entrada. Faltam SPF/DKIM, alguns percursos completos no navegador e a repetição no ramo de integração.
 
 - Preview verificada: https://marco-horizonte-c9vnssx7y-dev-plus1.vercel.app
 - Deployment: `dpl_GgH78b7ttwKSKzfXhbSDndzmeAmL`, pronto, região `fra1`.
 - Código da preview: `68147bcaf5b2b2076ffa2ed2b5e89bca58adebca`, ramo `codex/t12-remover-python`, PR #13 (Tarefa 12).
 - Os PRs #11, #12 e #13 ainda estavam abertos. Os #11 e #12 tinham `CHANGES_REQUESTED`; isso exige nova aprovação, mas não prova que os problemas assinalados continuem no código atual.
-- Verificação por automação nesta sessão, com sessão de teste disponibilizada pelo Tomás. Sem dados de visitantes, envio real de correio ou alterações em produção.
+- Verificação por automação, com sessão de teste disponibilizada pelo Tomás. Na primeira passagem, sem envio real de correio; no ensaio SMTP posterior, uma única mensagem interna expressamente autorizada. Sem dados de visitantes ou alterações em produção.
 
 A preview da Tarefa 12 contém o trabalho acumulado. **Não é a preview final de `reescrita/vercel`** pedida pelo plano. Repetir os controlos depois da integração dos PRs aprovados.
 
@@ -40,7 +40,7 @@ Nesta execução, o segredo foi criado e revogado no endpoint específico de byp
 - [x] Painel acessível com a sessão da conta de teste; `/api/auth/session` confirmou autenticação, expiração e modo `server`.
 - [x] Logout: apresentou «A sessão foi terminada.»; voltar a `/painel/` encaminhou para o login.
 - [x] Acesso sem sessão confirmado também por HTTP, sem cookies da aplicação.
-- [ ] Repetir o início de sessão por preenchimento no navegador na preview final. Nesta sessão foi usada uma sessão já autenticada; a submissão das credenciais não foi observada pela automação.
+- [x] Novo login: na etapa SMTP, o Tomás preencheu as credenciais na Preview da T13; depois de devolver o controlo, o painel ficou acessível e `/api/auth/session` confirmou autenticação e modo `server`. O endpoint apresentou `expiresAt: 1797030240393`, com cerca de 475 minutos restantes quando foi consultado. A palavra-passe não passou pela automação. Repetir este percurso na preview final do ramo de integração.
 - [ ] Validação de oito horas no ambiente publicado: o prazo está coberto nos testes de cookie/expiração e o endpoint devolveu `expiresAt`; não se esperou oito horas nem se inspecionou o `Set-Cookie` de um novo login na preview.
 - [x] Lousada: mudar o nome para `Lousada · teste T13`, guardar, confirmar na página pública e usar «Repor dados». Confirmado o nome original `Lousada` no site depois da reposição.
 - [x] Folheto: carregar `folheto-exemplo.pdf` (4 páginas), definir validade de 11 a 17/12/2026 e guardar como ensaio. Confirmados a validade pública e o leitor com «Página 1 de 4».
@@ -87,15 +87,19 @@ A revisão independente encontrou dois problemas importantes no script, corrigid
 
 Dois pontos menores do script ficam para melhoria posterior: tornar exatas as comparações de MIME/diretivas de cache (as expressões atuais aceitam correspondências parciais) e acrescentar a asserção explícita de ausência de `Cookie` depois de um `Set-Cookie`. A implementação usa fetch sem cookie jar, mas este segundo comportamento ainda não tem um teste específico. Estes pontos não fecham nenhum passo pendente do produto.
 
-## SMTP real — bloqueio por resolver
+## SMTP real — envio e receção confirmados; SPF/DKIM por confirmar
 
-- [ ] Configurar **apenas Preview** com SMTP, remetente e `MH_TEST_EMAIL` interno autorizado. Na consulta dos nomes das variáveis de Preview não havia variáveis SMTP nem `MH_TEST_EMAIL`; não foram lidos valores de produção.
+- [x] Configurar **apenas Preview** com SMTP, remetente e `MH_TEST_EMAIL` interno autorizado. A configuração inicial não tinha essas variáveis; foram acrescentadas apenas ao ramo da T13. Não foram lidos valores de produção.
 - Remetente e destinatário de teste confirmados pelo Tomás nesta sessão: **`suporte@marcohorizonte.pt` → `developerplusteam@gmail.com`**. A palavra-passe deve ser introduzida diretamente na Vercel. A preparação fica limitada ao ramo de Preview `codex/t13-verificacao-preview`, mantendo `MH_MAIL_MODE=local` até ao ensaio controlado.
-- Preparação guardada na Vercel, com confirmação individual de sucesso: `MH_SMTP_HOST`, `MH_SMTP_PORT`, `MH_SMTP_SECURITY`, `MH_SMTP_USER` (Secret), `MH_MAIL_FROM`, `MH_TEST_EMAIL` e `MH_MAIL_MODE=local`, todas **apenas Preview + ramo `codex/t13-verificacao-preview`**. Falta `MH_SMTP_PASSWORD` (Secret), a introduzir pelo Tomás na consola. As variáveis só são incorporadas num novo deploy; não se ligou SMTP nem se fez o ensaio real.
-- [ ] Garantir que o teste não envia mensagens pendentes, campanhas ou notificações para endereços de ensaio. As inscrições canceladas e os endereços `example.test` desta execução não são destinatários reais de teste SMTP.
-- [ ] Fazer «Enviar teste» para o endereço interno autorizado; confirmar a receção e os cabeçalhos SPF/DKIM da mensagem recebida.
-- [ ] Repor `MH_MAIL_MODE=local`, fazer o deploy de reposição e confirmar `testMode: true`.
-- [ ] Registar o resultado em `REGISTO.md`. Não foi feita qualquer tentativa de envio SMTP real nesta sessão.
+- Configuração guardada: `MH_SMTP_HOST`, `MH_SMTP_PORT`, `MH_SMTP_SECURITY`, `MH_SMTP_USER` (Secret), `MH_MAIL_FROM`, `MH_TEST_EMAIL` e `MH_MAIL_MODE`, todas **apenas Preview + ramo `codex/t13-verificacao-preview`**. O Tomás introduziu `MH_SMTP_PASSWORD` como Secret diretamente na Vercel; foi confirmada a existência e o âmbito, sem ler ou revelar o valor.
+- [x] Teste limitado ao destinatário interno autorizado. Criado um rascunho próprio, sem ligação ao folheto; usado apenas «Enviar teste». `sendCampaign(..., { test: true })` envia a `MH_TEST_EMAIL` e `dispatchSoon` restringe o despacho aos IDs acabados de criar; o cron não corre na Preview. Os outros 12 envios visíveis permaneceram em «Teste local» e a campanha permaneceu em «Rascunho».
+- [x] Em **11/12/2026 às 15:05 (Europe/Lisbon)**, clicar uma única vez em «Enviar teste» criou a mensagem **`[TESTE] T13 · teste SMTP · 11/12/2026`** para `developerplusteam@gmail.com`. O painel passou de 12 para 13 envios; depois de atualizar, a mensagem passou de «A enviar» para **«Aceite pelo SMTP»**. Isto comprova a aceitação pelo fornecedor, não a entrega na caixa de entrada.
+- [x] O Tomás confirmou nesta conversa que a mensagem chegou à **caixa de entrada** de `developerplusteam@gmail.com`. Verificação manual do destinatário; não houve acesso automatizado à caixa de correio.
+- [ ] Confirmar SPF e DKIM no original da mensagem recebida. Os cabeçalhos ainda não foram consultados ou confirmados; a receção na caixa de entrada não substitui esta verificação.
+- [x] Reposto `MH_MAIL_MODE=local` no mesmo ramo, criado o deploy de reposição e confirmado no alias estável: `GET /api/communications/config` apresentou `available: true`, **`testMode: true`**, `privacyVersion: "2026-12-02"`.
+- [x] Resultado registado em `REGISTO.md`, com os limites acima. Nenhum outro envio SMTP foi pedido; não houve repetição do teste nem envio de campanha.
+
+Deploys desta etapa, todos Preview do commit `8ff8a48`: carregamento da configuração em modo local `dpl_252SEKjJnQLmhSKJCrur8P3q6a4N`; ensaio SMTP `dpl_DEEGLfqeWp3mR72GfvNiWVjJJPnQ` (`marco-horizonte-o37zuq4z8-dev-plus1.vercel.app`); reposição local **`dpl_DVxwUh2i7qeLHLwHGdEZ5U6ackGF`**, estado Ready, URL `marco-horizonte-f6n5wjkvp-dev-plus1.vercel.app`. Alias estável: `marco-horizonte-git-codex-t13-verificacao-preview-dev-plus1.vercel.app`. O redeploy muda o alias; os deploys anteriores permanecem no histórico da Vercel com a configuração incorporada no respetivo build.
 
 ## O que falta para produção
 
