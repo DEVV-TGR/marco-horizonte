@@ -15,6 +15,8 @@ from email.policy import SMTP
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from backend.files import data_file
+
 VERSION = "2026-12-02"
 CONSENT = "Quero receber por e-mail as novidades e o folheto Marco Horizonte. Posso cancelar a qualquer momento."
 MAX_CV = 5 * 1024 * 1024
@@ -87,7 +89,7 @@ class Communications:
                 not self.base_url.startswith('https://')):
             return False
         try:
-            legal = json.loads((self.public_root / 'data/legal.json').read_text())
+            legal = json.loads(data_file(self.public_root, 'data/legal.json').read_text())
             if not isinstance(legal, dict) or legal.get('productionApproved') is not True or legal.get('status') != 'approved':
                 return False
             self.destination('MH_MESSAGES_EMAIL')
@@ -175,7 +177,7 @@ class Communications:
         if data.get('privacy') is not True:
             raise CommunicationError('Confirme a leitura da informação de privacidade.')
         stores = data.get('stores')
-        shops = json.loads((self.public_root / 'data/lojas.json').read_text())
+        shops = json.loads(data_file(self.public_root, 'data/lojas.json').read_text())
         names = {s['id']: s['nome'] for s in shops}
         if not isinstance(stores, list) or any(not isinstance(s, str) or s not in names for s in stores) or len(set(stores)) != len(stores) or (kind == 'career' and not stores) or (kind == 'message' and len(stores) > 1):
             raise CommunicationError('Selecione lojas válidas.')

@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from backend.content import ContentRepository, read_json
-from backend.files import allowed_resource, request_path, resolve_resource, resource_name
+from backend.files import allowed_resource, data_file, locate_resource, request_path, resource_name
 
 ROOT = Path(__file__).resolve().parent / "public"
 
@@ -63,9 +63,9 @@ class MobilePreviewHandler(BaseHTTPRequestHandler):
     def _dynamic_content(self, relative, root):
         repository = getattr(self.server, "content", None)
         if relative == "data/config.json":
-            if resolve_resource(root, relative) is None:
+            if locate_resource(root, relative) is None:
                 return None
-            config = read_json(root / relative)
+            config = read_json(data_file(root, relative))
             return json.dumps({**config, "contentMode": "server" if repository else "local"}, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8"
         if not repository:
             return None
@@ -107,7 +107,7 @@ class MobilePreviewHandler(BaseHTTPRequestHandler):
         if dynamic:
             content, mime = dynamic
         else:
-            resource = resolve_resource(root, relative)
+            resource = locate_resource(root, relative)
             if not resource:
                 self.send_error(404)
                 return

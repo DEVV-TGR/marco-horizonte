@@ -15,10 +15,14 @@
     "db:migrate": "node scripts/db-migrate.mjs"
   },
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
     "@vercel/functions": "^3.12.1",
     "pg": "^8.23.1"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.2"
+  },
+  "overrides": {
+    "zod": "^4.6.7"
   }
 }

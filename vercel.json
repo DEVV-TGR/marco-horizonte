@@ -14,7 +14,12 @@
     { "source": "/js/panel-pdf-preview.js", "destination": "/api/index" },
     { "source": "/js/panel-communications.js", "destination": "/api/index" },
     { "source": "/css/panel.css", "destination": "/api/index" },
-    { "source": "/css/panel-communications.css", "destination": "/api/index" }
+    { "source": "/css/panel-communications.css", "destination": "/api/index" },
+    { "source": "/data/lojas.json", "destination": "/api/index" },
+    { "source": "/data/folheto.json", "destination": "/api/index" },
+    { "source": "/data/config.json", "destination": "/api/index" },
+    { "source": "/data/legal.json", "destination": "/api/index" },
+    { "source": "/data/folheto-publicado.pdf", "destination": "/api/index" }
   ],
   "headers": [
     {

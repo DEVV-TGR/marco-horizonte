@@ -1,5 +1,6 @@
 // Router: encaminha por método e caminho. As tarefas seguintes acrescentam linhas a `routes`.
 import { authRoutes } from './auth.js';
+import { contentRoutes } from './content/routes.js';
 import { HttpError, json } from './http.js';
 import { painelRoutes } from './painel.js';
 
@@ -12,7 +13,8 @@ import { painelRoutes } from './painel.js';
 export const routes = [
   ['GET', '/api/saude', () => json(200, { ok: true })],
   ...authRoutes,
-  ...painelRoutes
+  ...painelRoutes,
+  ...contentRoutes
 ];
 
 function match(pattern, pathname) {
@@ -43,7 +45,10 @@ function fail(route, status, message) {
 /** Ponto de entrada. Um HEAD nunca leva corpo, seja qual for a resposta (incluindo 503, 404 e erros). */
 export async function handle(request, deps, table = routes) {
   const response = await dispatch(request, deps, table);
-  return request.method === 'HEAD' ? new Response(null, { status: response.status, headers: response.headers }) : response;
+  if (request.method !== 'HEAD') return response;
+  // O corpo (por exemplo, um stream do Blob) é cancelado para não ficar uma ligação aberta.
+  response.body?.cancel().catch(() => {});
+  return new Response(null, { status: response.status, headers: response.headers });
 }
 
 async function dispatch(request, deps, table) {
