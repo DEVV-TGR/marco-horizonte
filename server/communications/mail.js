@@ -226,16 +226,17 @@ export async function settleCampaigns(db, ids = null) {
     // da instrução que conta os envios: depois de esperar, essa instrução já vê o commit anterior.
     // Um só UPDATE com subconsultas usaria o snapshot anterior à espera. Ordem fixa evita deadlocks
     // quando um cancelamento afeta várias campanhas. Não se bloqueiam as linhas de mail alheias.
-    await tx.query(
+    const { rows: locked } = await tx.query(
       "SELECT id FROM campaigns WHERE state = 'queued' AND ($1::text[] IS NULL OR id = ANY($1::text[])) ORDER BY id FOR UPDATE",
       [ids]
     );
+    if (locked.length === 0) return;
     await tx.query(
       `UPDATE campaigns c SET state = CASE WHEN EXISTS (SELECT 1 FROM mail m WHERE m.campaign_id = c.id AND m.subscriber_id IS NOT NULL AND m.state IN ('failed', 'uncertain'))
                                          THEN 'failed' ELSE 'sent' END
-     WHERE c.state = 'queued' AND ($1::text[] IS NULL OR c.id = ANY($1::text[]))
+     WHERE c.state = 'queued' AND c.id = ANY($1::text[])
        AND NOT EXISTS (SELECT 1 FROM mail m WHERE m.campaign_id = c.id AND m.subscriber_id IS NOT NULL AND m.state IN ('queued', 'sending'))`,
-      [ids]
+      [locked.map(row => row.id)]
     );
   });
 }
