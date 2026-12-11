@@ -91,6 +91,7 @@ Dois pontos menores do script ficam para melhoria posterior: tornar exatas as co
 
 - [ ] Configurar **apenas Preview** com SMTP, remetente e `MH_TEST_EMAIL` interno autorizado. Na consulta dos nomes das variáveis de Preview não havia variáveis SMTP nem `MH_TEST_EMAIL`; não foram lidos valores de produção.
 - Remetente e destinatário de teste confirmados pelo Tomás nesta sessão: **`suporte@marcohorizonte.pt` → `developerplusteam@gmail.com`**. A palavra-passe deve ser introduzida diretamente na Vercel. A preparação fica limitada ao ramo de Preview `codex/t13-verificacao-preview`, mantendo `MH_MAIL_MODE=local` até ao ensaio controlado.
+- Preparação guardada na Vercel, com confirmação individual de sucesso: `MH_SMTP_HOST`, `MH_SMTP_PORT`, `MH_SMTP_SECURITY`, `MH_SMTP_USER` (Secret), `MH_MAIL_FROM`, `MH_TEST_EMAIL` e `MH_MAIL_MODE=local`, todas **apenas Preview + ramo `codex/t13-verificacao-preview`**. Falta `MH_SMTP_PASSWORD` (Secret), a introduzir pelo Tomás na consola. As variáveis só são incorporadas num novo deploy; não se ligou SMTP nem se fez o ensaio real.
 - [ ] Garantir que o teste não envia mensagens pendentes, campanhas ou notificações para endereços de ensaio. As inscrições canceladas e os endereços `example.test` desta execução não são destinatários reais de teste SMTP.
 - [ ] Fazer «Enviar teste» para o endereço interno autorizado; confirmar a receção e os cabeçalhos SPF/DKIM da mensagem recebida.
 - [ ] Repor `MH_MAIL_MODE=local`, fazer o deploy de reposição e confirmar `testMode: true`.
