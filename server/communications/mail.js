@@ -175,8 +175,8 @@ export function createTransport(config, factory = options => new SMTPConnection(
 const at = ms => ms / 1000;
 
 /**
- * Reclama a próxima mensagem em fila (queued → sending) numa transação. Devolve a linha, 'skip' (campanha para
- * um subscritor que já não está ativo: cancelled) ou null (nada em fila, ou limite por hora atingido).
+ * Reclama a próxima mensagem em fila (queued → sending) numa transação. Devolve a linha, { skipped, campaign_id }
+ * (campanha para um subscritor que já não está ativo: cancelled) ou null (nada em fila, ou limite por hora atingido).
  */
 async function claim(deps, ids) {
   return deps.db.transaction(async tx => {
@@ -202,22 +202,43 @@ async function claim(deps, ids) {
       const { rows: subscriber } = await tx.query('SELECT status FROM subscribers WHERE id = $1', [row.subscriber_id]);
       if (subscriber[0]?.status !== 'active') {
         await tx.query("UPDATE mail SET state = 'cancelled', mime = NULL WHERE id = $1", [row.id]);
-        return 'skip';
+        return { skipped: true, campaign_id: row.campaign_id };
       }
     }
     return row;
   });
 }
 
-/** Fecha a campanha quando já nada dela está em fila ou a sair: sent, ou failed se algum falhou. */
-async function settleCampaign(db, campaignId) {
-  await db.query(
-    `UPDATE campaigns SET state = CASE WHEN EXISTS (SELECT 1 FROM mail WHERE campaign_id = $1 AND state IN ('failed', 'uncertain'))
-                                       THEN 'failed' ELSE 'sent' END
-     WHERE id = $1 AND state = 'queued'
-       AND NOT EXISTS (SELECT 1 FROM mail WHERE campaign_id = $1 AND state IN ('queued', 'sending'))`,
-    [campaignId]
-  );
+/**
+ * Fecha as campanhas em fila (todas, ou só as de `ids`) quando já nada delas está em fila ou a sair: sent, ou failed
+ * se algum envio ficou failed ou uncertain. Só contam os envios aos subscritores: os testes (subscriber_id NULL) não
+ * mudam o estado da campanha. Uma campanha em que todos cancelaram fica sent (não há estado próprio para isso).
+ * Chamado em TODAS as transições terminais de um envio de campanha (revisão do PR #11): depois de cada envio
+ * (sent / failed / uncertain), quando o destinatário já cancelou (cancelled, aqui ou ao cancelar a subscrição),
+ * no markUncertain e, como rede de segurança, no cron. Só mexe em campanhas queued: um retry reabre a campanha.
+ * @param {{ query: Function, transaction: Function }} db  a base ou uma transação
+ * @param {string[] | null} ids
+ */
+export async function settleCampaigns(db, ids = null) {
+  if (ids && ids.length === 0) return;
+  await db.transaction(async tx => {
+    // Duas transações podem ter cancelado destinatários distintos. O lock da campanha é obtido ANTES
+    // da instrução que conta os envios: depois de esperar, essa instrução já vê o commit anterior.
+    // Um só UPDATE com subconsultas usaria o snapshot anterior à espera. Ordem fixa evita deadlocks
+    // quando um cancelamento afeta várias campanhas. Não se bloqueiam as linhas de mail alheias.
+    const { rows: locked } = await tx.query(
+      "SELECT id FROM campaigns WHERE state = 'queued' AND ($1::text[] IS NULL OR id = ANY($1::text[])) ORDER BY id FOR UPDATE",
+      [ids]
+    );
+    if (locked.length === 0) return;
+    await tx.query(
+      `UPDATE campaigns c SET state = CASE WHEN EXISTS (SELECT 1 FROM mail m WHERE m.campaign_id = c.id AND m.subscriber_id IS NOT NULL AND m.state IN ('failed', 'uncertain'))
+                                         THEN 'failed' ELSE 'sent' END
+     WHERE c.state = 'queued' AND c.id = ANY($1::text[])
+       AND NOT EXISTS (SELECT 1 FROM mail m WHERE m.campaign_id = c.id AND m.subscriber_id IS NOT NULL AND m.state IN ('queued', 'sending'))`,
+      [locked.map(row => row.id)]
+    );
+  });
 }
 
 /**
@@ -235,7 +256,11 @@ export async function dispatch(deps, { ids = null, deadlineMs = 20_000, max = 50
     const row = await claim(deps, ids);
     if (row === null) break;
     handled += 1;
-    if (row === 'skip') continue;
+    if (row.skipped) {
+      // O último destinatário pode ter cancelado: a campanha não pode ficar em fila para sempre.
+      await settleCampaigns(deps.db, [row.campaign_id]);
+      continue;
+    }
     let outcome = 'failed';
     if (row.mime) {
       try {
@@ -257,15 +282,18 @@ export async function dispatch(deps, { ids = null, deadlineMs = 20_000, max = 50
         [row.id, outcome, outcome === 'uncertain' ? UNCERTAIN : FAILED]);
       result.failed += 1;
     }
-    if (row.campaign_id) await settleCampaign(deps.db, row.campaign_id);
+    if (row.campaign_id) await settleCampaigns(deps.db, [row.campaign_id]);
   }
   return result;
 }
 
-/** Envia logo a seguir ao pedido, em segundo plano (waitUntil): o visitante não espera pelo SMTP. Nunca rejeita. */
-export function dispatchSoon(deps, ids) {
+/**
+ * Envia logo a seguir ao pedido, em segundo plano (waitUntil): o visitante não espera pelo SMTP. Nunca rejeita.
+ * `deadlineMs` mais longo para as campanhas (até 240 s; a função tem 300 s).
+ */
+export function dispatchSoon(deps, ids, { deadlineMs } = {}) {
   if (!ids?.length || !smtpConfigured(deps.config)) return;
-  deps.waitUntil(dispatch(deps, { ids, max: ids.length }).catch(() => {
+  deps.waitUntil(dispatch(deps, { ids, max: ids.length, ...(deadlineMs ? { deadlineMs } : {}) }).catch(() => {
     // O que não saiu fica em fila (ou em sending → uncertain) para o cron da Tarefa 11.
     console.error('[mh] envio em segundo plano falhou');
   }));
@@ -278,8 +306,32 @@ export function dispatchSoon(deps, ids) {
  */
 export async function markUncertain(db, now) {
   const { rows } = await db.query(
-    "UPDATE mail SET state = 'uncertain', error = $2 WHERE state = 'sending' AND sending_since < to_timestamp($1::float8) RETURNING id",
+    "UPDATE mail SET state = 'uncertain', error = $2 WHERE state = 'sending' AND sending_since < to_timestamp($1::float8) RETURNING id, campaign_id",
     [at(now - UNCERTAIN_AFTER_MS), UNCERTAIN]
   );
+  // O último envio de uma campanha pode ter sido este: fecha-a (como failed).
+  await settleCampaigns(db, [...new Set(rows.map(row => row.campaign_id).filter(Boolean))]);
   return rows.length;
+}
+
+/**
+ * Texto (text/plain) de um MIME composto por `compose`: para a pré-visualização da caixa de saída no painel.
+ * Descodifica quoted-printable e base64 (UTF-8); devolve o texto com mudanças de linha \n.
+ */
+export function readText(mime) {
+  const raw = Buffer.from(mime).toString('latin1');
+  const split = raw.indexOf('\r\n\r\n');
+  if (split < 0) return '';
+  const head = raw.slice(0, split).replace(/\r\n[ \t]+/g, ' ');
+  const body = raw.slice(split + 4);
+  const encoding = (head.match(/^content-transfer-encoding:\s*(\S+)/im)?.[1] ?? '').toLowerCase();
+  let bytes;
+  if (encoding === 'quoted-printable') {
+    bytes = Buffer.from(body.replace(/=\r?\n/g, '').replace(/=([0-9A-F]{2})/gi, (_, code) => String.fromCharCode(parseInt(code, 16))), 'latin1');
+  } else if (encoding === 'base64') {
+    bytes = Buffer.from(body, 'base64');
+  } else {
+    bytes = Buffer.from(body, 'latin1');
+  }
+  return bytes.toString('utf8').replace(/\r\n/g, '\n').replace(/\n$/, '');
 }

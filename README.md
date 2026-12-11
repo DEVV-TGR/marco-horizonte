@@ -88,6 +88,14 @@ npm run check
 npm test
 ```
 
+A regressão de cancelamentos simultâneos também é verificada em PostgreSQL real:
+
+```sh
+npm run test:postgres
+```
+
+Este comando precisa de PostgreSQL instalado (`initdb` e `pg_ctl` no `PATH`). Cria e remove um cluster temporário local, com socket Unix e sem porta TCP; nunca lê `DATABASE_URL` nem acede ao Neon. A suite habitual continua a usar PGlite.
+
 Inclui autenticação, controlo de acesso, conteúdos, galeria, geolocalização, PDFs, consentimento, cancelamento, retenção, anexos e fila SMTP com fornecedor simulado. A entrega SMTP real depende de credenciais e de um fornecedor; não é simulada como sucesso.
 
 A pré-visualização móvel antiga continua disponível com `python3 preview_mobile.py --port 8012`, mas é apenas de leitura e não disponibiliza os novos formulários. Para testar esses percursos, use o servidor principal num navegador com viewport móvel.
