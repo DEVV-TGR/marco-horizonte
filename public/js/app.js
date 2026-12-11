@@ -336,7 +336,7 @@ function home() {
   </div></section>
   <section class="newsletter-section" id="newsletter"><div class="wrap newsletter-layout"><div class="newsletter-copy"><span class="eyebrow">BOAS NOTÍCIAS, DIRETAS A SI</span><h2>O nosso horizonte.<br><em>Na sua caixa de entrada.</em></h2><p>Receba as novidades e o folheto. Mais perto das boas escolhas, sem perder uma oportunidade.</p></div><form class="newsletter-form" method="post" data-public-form="newsletter"><label class="newsletter-email-label">O seu e-mail<input type="email" name="email" autocomplete="email" placeholder="nome@exemplo.pt" maxlength="254" required></label><div class="form-trap" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div><label class="form-check"><input type="checkbox" name="consent" required><span>Quero receber por e-mail as novidades e o folheto Marco Horizonte. Posso cancelar a qualquer momento. <a href="/privacidade/#newsletter">Privacidade</a>.</span></label><p class="form-mode-note" data-form-mode role="status">A verificar disponibilidade…</p><p class="form-feedback" data-form-feedback role="status" tabindex="-1"></p><button class="btn" type="submit" disabled>Quero receber as novidades ↗</button></form></div></section>
  </div>`);
-  import("./forms.js?v=20261202-r4");
+  import("./forms.js?v=20261209-r1");
   initGallery(cfg.galeriaHorizonte);
   initStoreExplorer();
 }

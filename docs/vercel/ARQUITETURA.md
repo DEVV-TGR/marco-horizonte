@@ -107,8 +107,32 @@ painel ── 3. PUT /api/flyer  { flyer: { titulo, inicio, fim, nomeFicheiro, p
 | `PUT /api/flyer` | `{ flyer, pathname }`; até 16 KB | `{ flyer }` (metadados gravados, com `tamanho`, `caminho: "data/folheto-publicado.pdf"`, `exemplo: false` e `updatedAt`) |
 | `DELETE /api/flyer` | `{}` | `{ flyer: null }` |
 
+## Formulários públicos: mensagens e candidaturas (Tarefa 7, decisões D6 e D9)
+
+```
+site ── POST /api/messages  JSON até 64 KB (Origin, se vier, tem de ser a do site)
+site ── POST /api/careers   multipart até 4 500 000 bytes, Origin obrigatória; CV em PDF até 4 MB (decisão D6)
+          │ 1. corpo: 403 (tipo ou origem), 413 (tamanho), 400 (inválido)
+          │ 2. guard: disponível? (só em produção, ver abaixo) → honeypot `website` → 10 pedidos/10 min por IP
+          │    (o IP só entra como HMAC com MH_HASH_KEY, na tabela rate_limits)
+          │ 3. validação: as mesmas regras e mensagens do Python                     ── 400, nada é gravado
+          ▼
+        candidatura: CV → Blob PRIVADO em cv/<id>.pdf (nunca o nome do ficheiro do visitante)  ── falha → 503
+          ▼
+        Postgres: submissions + mail (uma transação)                ── falha → apaga o CV; 503, nada fica gravado
+          ▼
+        { message, reference, testMode }
+```
+
+- **Disponibilidade** (`ready`, decisão D9): fora de produção, sempre. Em produção exige `MH_MAIL_MODE=smtp`, `MH_LEGAL_READY=1`, site em HTTPS, `conteudo/base/legal.json` com `status: "approved"` e `productionApproved: true`, `MH_MESSAGES_EMAIL`, `MH_CAREERS_EMAIL` e `MH_PRIVACY_EMAIL` válidos, `MH_OPERATOR_NAME`, `MH_OPERATOR_ADDRESS`, `MH_SMTP_HOST` e `MH_MAIL_FROM`. Sem isto, os dois formulários respondem «Os formulários estão temporariamente indisponíveis. Contacte a sua loja.».
+- **`GET /api/communications/config`** → `{ available, testMode, privacyVersion }`. O site só ativa o botão de envio com `available` e **sem** `testMode`: com `MH_MAIL_MODE=local` (previews), os formulários aparecem desativados, como no Python.
+- **E-mail para a equipa**: a mensagem leva os dados do pedido; a candidatura só avisa e dá a referência (os dados e o CV ficam no painel). Nesta tarefa a linha em `mail` é gravada sem MIME (`server/communications/mail.js` é um *stub*); a Tarefa 9 compõe o MIME e envia.
+- **Mudanças de linha**: o browser envia as caixas de texto do multipart com CRLF; voltam a LF, como na versão JSON.
+
 ## Ficheiros
 
+- `server/communications/forms.js`: `ready`, `publicConfig`, `guard` (também para a newsletter, Tarefa 8), `submit` e as rotas `/api/messages`, `/api/careers` e `/api/communications/config`.
+- `server/communications/mail.js`: `enqueue` e `dispatchSoon` (versão mínima até à Tarefa 9).
 - `server/content/base.js`: lê `conteudo/base/{lojas,folheto,config,legal}.json` uma vez por instância. Estes ficheiros entram na função pelo `includeFiles` do `vercel.json`.
 - `server/content/validate.js`: `validateStore`, `validateStores`, `validateSlots`, `validateFlyerMetadata` e `inspectPdf`, com as mesmas mensagens do Python.
 - `server/content/repository.js`: lojas e folheto na base de dados.
