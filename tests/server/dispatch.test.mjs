@@ -146,6 +146,21 @@ test('limite por hora: com MH_SMTP_HOURLY_LIMIT=2 e 2 enviados na última hora, 
   assert.deepEqual(await dispatch(deps), { sent: 2, failed: 0 });
 });
 
+test('limite por hora: uma entrega por confirmar (uncertain) ocupa lugar, porque o servidor pode tê-la aceitado', async () => {
+  const { deps, transport, queue, row, setNow } = await setup({ ...SMTP_ENV, MH_SMTP_HOURLY_LIMIT: '1' });
+  const first = await queue('a@example.test');
+  transport.failWith = new SendError(true);
+  assert.deepEqual(await dispatch(deps), { sent: 0, failed: 1 });
+  assert.equal((await row(first)).state, 'uncertain');
+  transport.failWith = null;
+  const second = await queue('b@example.test');
+  setNow(NOW + 59 * MINUTE);
+  assert.deepEqual(await dispatch(deps), { sent: 0, failed: 0 });
+  assert.equal((await row(second)).state, 'queued');
+  setNow(NOW + 60 * MINUTE + 1);
+  assert.deepEqual(await dispatch(deps), { sent: 1, failed: 0 });
+});
+
 test('dispatch com ids só envia esses; max e deadline param o ciclo', async () => {
   const { deps, transport, queue } = await setup();
   const a = await queue('a@example.test');

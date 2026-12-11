@@ -162,7 +162,7 @@ cron de hora a hora (Tarefa 11)  ── markUncertain ──► dispatch (o que 
 
 dispatch, uma mensagem de cada vez:
   1. claim (transação + pg_advisory_xact_lock):
-       limite por hora? (sent + sending com sending_since na última hora ≥ MH_SMTP_HOURLY_LIMIT → pára)
+       limite por hora? (sent + sending + uncertain com sending_since na última hora ≥ MH_SMTP_HOURLY_LIMIT → pára)
        UPDATE … SET state='sending' WHERE id = (SELECT … state='queued' … FOR UPDATE SKIP LOCKED) RETURNING …
        campanha para quem já não está ativo → cancelled (não sai)
   2. SMTP (ligação SMTP do nodemailer: SSL 465 ou STARTTLS obrigatório; certificado verificado; 12 s de timeout)
