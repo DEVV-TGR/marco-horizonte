@@ -126,7 +126,7 @@ site ── POST /api/careers   multipart até 4 500 000 bytes, Origin obrigató
 
 - **Disponibilidade** (`ready`, decisão D9): fora de produção, sempre. Em produção exige `MH_MAIL_MODE=smtp`, `MH_LEGAL_READY=1`, site em HTTPS, `conteudo/base/legal.json` com `status: "approved"` e `productionApproved: true`, `MH_MESSAGES_EMAIL`, `MH_CAREERS_EMAIL` e `MH_PRIVACY_EMAIL` válidos, `MH_OPERATOR_NAME`, `MH_OPERATOR_ADDRESS`, `MH_SMTP_HOST` e `MH_MAIL_FROM`. Sem isto, os dois formulários respondem «Os formulários estão temporariamente indisponíveis. Contacte a sua loja.».
 - **`GET /api/communications/config`** → `{ available, testMode, privacyVersion }`. O site só ativa o botão de envio com `available` e **sem** `testMode`: com `MH_MAIL_MODE=local` (previews), os formulários aparecem desativados, como no Python.
-- **E-mail para a equipa**: a mensagem leva os dados do pedido e `Reply-To` com o e-mail do visitante; a candidatura só avisa e dá a referência (os dados e o CV ficam no painel). O MIME é composto ao pôr em fila (Tarefa 8); o envio é da Tarefa 9.
+- **E-mail para a equipa**: a mensagem leva os dados do pedido e `Reply-To` com o e-mail do visitante; a candidatura só avisa e dá a referência (os dados e o CV ficam no painel). O MIME é composto ao pôr em fila (Tarefa 8) e sai logo a seguir ao pedido (Tarefa 9).
 - **Mudanças de linha**: o browser envia as caixas de texto do multipart com CRLF; voltam a LF, como na versão JSON.
 
 ## Newsletter: dupla confirmação (Tarefa 8)
@@ -150,14 +150,40 @@ site ── POST /api/newsletter/action { action: "unsubscribe", token }    ─�
 
 - **Tokens no fragmento** (`#token=…`): o browser nunca o envia ao servidor, por isso não chega aos logs. O `forms.js` lê-o e apaga-o do endereço.
 - **Token de cancelamento estável**: HMAC do id do subscritor com `MH_NEWSLETTER_KEY`. As campanhas (Tarefa 10) usam o mesmo. **Mudar esta chave invalida todas as ligações de cancelamento já enviadas.**
-- **Composição do e-mail** (`server/communications/mail.js`, `enqueue`): MIME `text/plain` UTF-8 com o `MailComposer` do `nodemailer`: From (`MH_MAIL_FROM`), To, Subject, Date, `Message-ID <id@domínio-do-remetente>`, Reply-To (só mensagens de contacto) e o rodapé com o operador. Fica em `mail.mime` até ser enviado (Tarefa 9).
+- **Composição do e-mail** (`server/communications/mail.js`, `enqueue`): MIME `text/plain` UTF-8 com o `MailComposer` do `nodemailer`: From (`MH_MAIL_FROM`), To, Subject, Date, `Message-ID <id@domínio-do-remetente>`, Reply-To (só mensagens de contacto) e o rodapé com o operador. Fica em `mail.mime` até ser enviado.
+
+## Envio de e-mails por SMTP (Tarefa 9, decisão D5)
+
+```
+pedido (formulário, newsletter) ── commit ──► dispatchSoon(ids) ──► waitUntil(dispatch)   (o visitante não espera pelo SMTP)
+cron de hora a hora (Tarefa 11)  ── markUncertain ──► dispatch (o que ficou em fila)
+
+dispatch, uma mensagem de cada vez:
+  1. claim (transação + pg_advisory_xact_lock):
+       limite por hora? (sent + sending com sending_since na última hora ≥ MH_SMTP_HOURLY_LIMIT → pára)
+       UPDATE … SET state='sending' WHERE id = (SELECT … state='queued' … FOR UPDATE SKIP LOCKED) RETURNING …
+       campanha para quem já não está ativo → cancelled (não sai)
+  2. SMTP (ligação SMTP do nodemailer: SSL 465 ou STARTTLS obrigatório; certificado verificado; 12 s de timeout)
+  3. sent (MIME apagado)
+     | failed    — de certeza não foi aceite: falhou a ligar/autenticar, ou o servidor recusou com código 4xx/5xx
+                   («O servidor SMTP não confirmou a entrega…», MIME fica para repetir à mão)
+     | uncertain — pode ter sido aceite: ligação perdida ou timeout depois de começar a transmitir, sem resposta
+                   («Envio interrompido; confirmar entrega antes de repetir.»; nunca repetido)
+  4. campanha sem mais nada em fila → sent, ou failed se algum falhou
+```
+
+- **Cada mensagem sai uma só vez:** é reclamada (`queued` → `sending`) e o commit acontece **antes** do envio. Dois `dispatch` ao mesmo tempo (o `waitUntil` e o cron) nunca pegam na mesma.
+- **Falha de envio, `failed` ou `uncertain`** (revisão do PR #10): o `createTransport` usa a ligação SMTP do nodemailer diretamente, e não o `sendMail`, para saber em que fase falhou (`deliveryUncertain`). Se a ligação cair depois de o servidor receber os dados, mas antes do «250» final, a mensagem pode já ter sido aceite; repeti-la duplicaria a entrega. Por isso só fica `failed` (e repetível no painel) o que de certeza não saiu, e uma queda antes do DATA também fica `uncertain`, porque não se distingue de uma depois. Qualquer exceção inesperada do transporte também fica `uncertain`. O teste `createTransport com a ligação SMTP real do nodemailer…` prova-o com um servidor SMTP local.
+- **Função interrompida a meio:** a linha fica em `sending`; passados 15 min, `markUncertain` (chamado pelo cron) passa-a a `uncertain` com «Envio interrompido; confirmar entrega antes de repetir.». **Nunca** é repetida automaticamente, nem um `failed`; um `uncertain` também não pode ser repetido pelo painel.
+- **Só envia com `smtpConfigured`** (`MH_MAIL_MODE=smtp`, `MH_SMTP_HOST`, `MH_MAIL_FROM`). Em modo `local` nada sai, nem linhas que estejam em `queued`. A abertura dos formulários ao público continua a exigir `ready` (decisão D9).
+- **Logs:** só «[mh] envio SMTP falhou» ou «[mh] envio em segundo plano falhou»; nunca o erro do servidor (pode ter endereços, o utilizador ou o host).
 
 ## Ficheiros
 
 - `server/communications/fields.js`: `CommunicationError`, `field` e `emailAddress`, partilhados.
 - `server/communications/newsletter.js`: `subscribe`, `tokenAction`, `unsubscribeToken` e as rotas `/api/newsletter/*`.
 - `server/communications/forms.js`: `ready`, `publicConfig`, `guard` e `publicRequest` (também usados pela newsletter), `submit` e as rotas `/api/messages`, `/api/careers` e `/api/communications/config`.
-- `server/communications/mail.js`: `compose`, `enqueue` e `dispatchSoon` (sem efeito até à Tarefa 9).
+- `server/communications/mail.js`: `compose` e `enqueue` (fila), `dispatch`, `dispatchSoon`, `markUncertain`, `smtpConfigured` e `createTransport` (envio).
 - `server/content/base.js`: lê `conteudo/base/{lojas,folheto,config,legal}.json` uma vez por instância. Estes ficheiros entram na função pelo `includeFiles` do `vercel.json`.
 - `server/content/validate.js`: `validateStore`, `validateStores`, `validateSlots`, `validateFlyerMetadata` e `inspectPdf`, com as mesmas mensagens do Python.
 - `server/content/repository.js`: lojas e folheto na base de dados.
