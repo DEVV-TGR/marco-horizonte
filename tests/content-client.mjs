@@ -12,14 +12,29 @@ let localFlyerWrites = 0;
 const localFlyer = { readFlyer: async () => localPDF, saveFlyer: async () => { localFlyerWrites++; }, resetFlyer: async () => { localFlyerWrites++; } };
 const calls = [];
 let authenticated = true, sharedStores = [], sharedPDF = null, sharedVersion = 0;
+const blobUploads = new Map();
+const tokens = [];
+// put() falso do @vercel/blob/client: só aceita o token emitido para aquele caminho.
+const putBlob = async (pathname, blob, options) => {
+  assert.equal(options.token, `token:${pathname}`);
+  assert.equal(options.access, 'public');
+  assert.equal(options.contentType, 'application/pdf');
+  blobUploads.set(pathname, await blob.text());
+  return { pathname };
+};
 const response = (value, status = 200) => ({ ok: status < 400, status, json: async () => value });
 const context = vm.createContext({
-  localContent, localFlyer, Blob, Uint8Array, AbortController, btoa, setTimeout, clearTimeout,
+  localContent, localFlyer, Blob, Uint8Array, AbortController, crypto, setTimeout, clearTimeout,
   async fetch(path, options = {}) {
     if (options.signal?.aborted) throw new DOMException('cancelled', 'AbortError');
     calls.push({ path, options });
     if (path.startsWith('/api/') && !authenticated) return response({ error: 'Sessão terminada.' }, 401);
     const body = options.body ? JSON.parse(options.body) : null;
+    if (path === '/api/flyer/upload-token') {
+      assert.equal(body.type, 'blob.generate-client-token');
+      tokens.push(body.payload.pathname);
+      return response({ type: body.type, clientToken: `token:${body.payload.pathname}` });
+    }
     if (path === '/api/content/import') { sharedStores = body.stores; sharedPDF = body.flyer; sharedVersion++; return response({ ok: true }); }
     if (path === '/api/content') {
       if (options.method === 'PUT') { sharedStores = [...sharedStores.filter(store => store.id !== body.store.id), body.store]; sharedVersion++; }
@@ -44,7 +59,7 @@ assert.equal(calls.length, 0, 'The demo never calls server content APIs.');
 assert.equal((await local.loadStores())[0].nome, 'Loja local');
 const originalLocalBytes = storage.get(localContent.CONTENT_KEY), writesBeforeServer = localWrites;
 
-const shared = context.createContentClient('server', stores);
+const shared = context.createContentClient('server', stores, { putBlob });
 await shared.loadStores();
 assert.equal(shared.summary().editedStores, 0);
 assert.equal(calls.at(-1).path, '/data/lojas.json?v=base', 'Sem gravações, o painel lê o snapshot com v=base.');
@@ -63,18 +78,27 @@ const imported = calls.at(-1);
 assert.equal(imported.path, '/api/content/import');
 assert.equal(imported.options.method, 'POST');
 const payload = JSON.parse(imported.options.body);
-assert.equal(Buffer.from(payload.pdfBase64, 'base64').toString(), await localPDF.blob.text());
+assert.equal(payload.pdfBase64, undefined, 'O PDF já não vai em base64 no corpo do pedido.');
+assert.match(payload.pathname, /^folhetos\/pendentes\/[0-9a-f]{32}\.pdf$/);
+assert.equal(tokens.at(-1), payload.pathname, 'O token é pedido para o mesmo caminho que vai na importação.');
+assert.equal(blobUploads.get(payload.pathname), await localPDF.blob.text(), 'O PDF vai diretamente para o Blob.');
 assert.equal(storage.get(localContent.CONTENT_KEY), originalLocalBytes);
 assert.equal(localFlyerWrites, 0, 'Import never deletes or overwrites the source browser PDF.');
 
 await shared.saveFlyer(localPDF);
+const saved = JSON.parse(calls.at(-1).options.body);
+assert.deepEqual(Object.keys(saved), ['flyer', 'pathname']);
+assert.notEqual(saved.pathname, payload.pathname, 'Cada envio usa um caminho novo.');
+assert.equal(blobUploads.get(saved.pathname), await localPDF.blob.text());
 assert.equal((await shared.readFlyer()).blob.size, localPDF.blob.size);
 await shared.removeStore(stores[0].id);
 await shared.resetAll();
 assert.deepEqual(JSON.parse(calls.at(-1).options.body), { stores: [], flyer: null });
 authenticated = false;
 await assert.rejects(shared.saveStore(stores[0]), error => error.status === 401);
+const uploadsBeforeExpiry = blobUploads.size;
 await assert.rejects(shared.saveFlyer(localPDF), error => error.status === 401);
+assert.equal(blobUploads.size, uploadsBeforeExpiry, 'Sem sessão não há token nem envio para o Blob.');
 assert.equal(localWrites, writesBeforeServer, 'Expired server sessions cannot fall back to browser saves.');
 assert.equal(localFlyerWrites, 0);
 assert.equal(storage.get(localContent.CONTENT_KEY), originalLocalBytes);
@@ -84,4 +108,4 @@ for (const call of calls.filter(value => value.path.startsWith('/api/'))) {
 }
 storage.set(localContent.CONTENT_KEY, '{unreadable');
 await assert.rejects(shared.prepareLocalImport(), /formato/);
-console.log('Conteúdo partilhado: demo local, APIs autenticadas, importação explícita preserva origem, payload PDF, reset atómico e sem fallback após expiração: PASS');
+console.log('Conteúdo partilhado: demo local, APIs autenticadas, importação explícita preserva origem, PDF enviado diretamente para o Blob, reset atómico e sem fallback após expiração: PASS');

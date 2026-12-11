@@ -28,13 +28,22 @@ export async function getContent(db) {
   return { mode: 'server', version: 1, stores: rows.map(row => inBaseOrder(row.value)), updatedAt: iso(state.rows[0]?.updated) };
 }
 
-/** Metadados do folheto publicado, ou null. A gravação do folheto é da Tarefa 6. */
-export async function getFlyer(db) {
-  const { rows } = await db.query('SELECT metadata FROM flyer WHERE id = 1');
-  return rows.length === 0 ? null : rows[0].metadata;
+// Ordem dos campos do folheto no Python (validate_flyer); o jsonb não a guarda.
+const FLYER_KEYS = ['titulo', 'inicio', 'fim', 'nomeFicheiro', 'paginas', 'tamanho', 'caminho', 'exemplo', 'updatedAt'];
+
+/** Metadados do folheto pela ordem do Python, seguidos de campos extra (não há, mas não se perdem). */
+export function inFlyerOrder(metadata) {
+  const keys = [...FLYER_KEYS.filter(key => Object.hasOwn(metadata, key)), ...Object.keys(metadata).filter(key => !FLYER_KEYS.includes(key))];
+  return Object.fromEntries(keys.map(key => [key, metadata[key]]));
 }
 
-async function touch(tx, now) {
+/** Metadados do folheto publicado, ou null. */
+export async function getFlyer(db) {
+  const { rows } = await db.query('SELECT metadata FROM flyer WHERE id = 1');
+  return rows.length === 0 ? null : inFlyerOrder(rows[0].metadata);
+}
+
+export async function touch(tx, now) {
   await tx.query('UPDATE content_state SET updated_at = to_timestamp($1::float8 / 1000.0) WHERE id = 1', [now]);
 }
 
@@ -96,4 +105,26 @@ export async function resetStores(db, payload, now) {
 export function mergeStores(overrides) {
   const byId = new Map(overrides.map(store => [store.id, store]));
   return BASE.stores.map(store => byId.get(store.id) ?? store);
+}
+
+/**
+ * Grava o folheto (metadados + PDF já copiado para folhetos/) e devolve o caminho do PDF anterior, ou null.
+ * O PDF anterior só é apagado por quem chama, depois de publicar (o site pode ainda apontar para ele).
+ */
+export async function writeFlyer(tx, { metadata, url, pathname }, now) {
+  const previous = await tx.query('SELECT blob_pathname FROM flyer WHERE id = 1 FOR UPDATE');
+  await tx.query(
+    `INSERT INTO flyer (id, metadata, blob_url, blob_pathname, updated_at) VALUES (1, $1::jsonb, $2, $3, to_timestamp($4::float8 / 1000.0))
+     ON CONFLICT (id) DO UPDATE SET metadata = EXCLUDED.metadata, blob_url = EXCLUDED.blob_url, blob_pathname = EXCLUDED.blob_pathname, updated_at = EXCLUDED.updated_at`,
+    [JSON.stringify(metadata), url, pathname, now]
+  );
+  await touch(tx, now);
+  return previous.rows[0]?.blob_pathname ?? null;
+}
+
+/** Remove o folheto publicado (volta o exemplo da base) e devolve o caminho do PDF removido, ou null. */
+export async function removeFlyer(tx, now) {
+  const { rows } = await tx.query('DELETE FROM flyer WHERE id = 1 RETURNING blob_pathname');
+  await touch(tx, now);
+  return rows[0]?.blob_pathname ?? null;
 }

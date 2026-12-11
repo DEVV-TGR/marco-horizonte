@@ -1,6 +1,5 @@
-// Validação das lojas: porta de validate_store, validate_stores e validate_slots (backend/content.py).
-// As mensagens são exatamente as do Python, porque o painel mostra-as ao utilizador.
-// A validação do folheto (validate_flyer e a inspeção do PDF) fica para a Tarefa 6.
+// Validação das lojas e do folheto: porta de validate_store, validate_stores, validate_slots e validate_flyer
+// (backend/content.py). As mensagens são exatamente as do Python, porque o painel mostra-as ao utilizador.
 
 export class ContentError extends Error {
   constructor(message) {
@@ -10,6 +9,8 @@ export class ContentError extends Error {
 }
 
 const STORE_JSON_LIMIT = 32 * 1024;
+export const MAX_PDF_BYTES = 30 * 1024 * 1024;
+export const MAX_PDF_PAGES = 40;
 const PERMITTED_EXTRA = ['confirmada', 'coordenadasFonte', 'verificadoEm', 'notaDados', 'moradaPendente'];
 const PHOTO_FIELDS = new Set(['src', 'alt', 'legenda', 'srcset', 'sizes', 'width', 'height', 'recorte']);
 // Espaços segundo o str.isspace() do Python (o \s do JavaScript inclui ﻿ e não inclui \x85 nem \x1c-\x1f).
@@ -175,4 +176,37 @@ export function validateStores(values, storesById, serviceIds) {
   const stores = values.map(value => validateStore(value, storesById, serviceIds));
   if (new Set(stores.map(store => store.id)).size !== stores.length) throw new ContentError('A lista contém lojas repetidas.');
   return stores;
+}
+
+/**
+ * Metadados do folheto enviados pelo painel (a parte de validate_flyer que não depende do PDF).
+ * Devolve { titulo, inicio, fim, nomeFicheiro, paginas }, com o nome do ficheiro reduzido ao nome base.
+ */
+export function validateFlyerMetadata(value) {
+  if (!isObject(value)) throw new ContentError('Verifique os dados do folheto.');
+  const titulo = text(value.titulo, 'o título do folheto', 150, true);
+  const original = text(has(value, 'nomeFicheiro') ? value.nomeFicheiro : 'folheto.pdf', 'o nome do ficheiro', 200, true);
+  const nomeFicheiro = original.replaceAll('\\', '/').split('/').pop();
+  if (!nomeFicheiro.toLowerCase().endsWith('.pdf')) throw new ContentError('O folheto deve ser um ficheiro PDF.');
+  if (!isIsoDate(value.inicio) || !isIsoDate(value.fim)) throw new ContentError('Verifique a validade do folheto.');
+  if (value.fim < value.inicio) throw new ContentError('O fim da validade deve ser posterior ao início.');
+  const paginas = value.paginas;
+  if (!Number.isInteger(paginas) || paginas < 1 || paginas > MAX_PDF_PAGES) throw new ContentError(`O folheto admite até ${MAX_PDF_PAGES} páginas.`);
+  return { titulo, inicio: value.inicio, fim: value.fim, nomeFicheiro, paginas };
+}
+
+// Os mesmos padrões do Python (regex sobre bytes): latin1 mapeia cada byte num carácter, e \b só vê [A-Za-z0-9_].
+const ACTIVE_PDF = /\/(?:JavaScript|JS|Launch|EmbeddedFiles|RichMedia|OpenAction|AA)\b/;
+const PAGE_OBJECT = /\/Type[ \t\n\r\f\v]*\/Page\b/g;
+
+/**
+ * Inspeção do PDF (a parte de validate_flyer sobre os bytes). Recusa ações ativas comuns; não é um antivírus.
+ * @param {Buffer} bytes
+ */
+export function inspectPdf(bytes) {
+  if (bytes.length > MAX_PDF_BYTES) throw new ContentError('O folheto admite PDF até 30 MB.');
+  const pdf = bytes.toString('latin1');
+  if (!pdf || !pdf.startsWith('%PDF-') || !pdf.slice(-2048).includes('%%EOF')) throw new ContentError('O ficheiro PDF não é válido.');
+  if (ACTIVE_PDF.test(pdf)) throw new ContentError('Use um PDF sem scripts, anexos ou ações automáticas.');
+  if ((pdf.match(PAGE_OBJECT) ?? []).length > MAX_PDF_PAGES) throw new ContentError(`O folheto admite até ${MAX_PDF_PAGES} páginas.`);
 }

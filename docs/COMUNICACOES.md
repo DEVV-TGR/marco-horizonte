@@ -2,7 +2,7 @@
 
 ## Configurar o envio
 
-1. Copie `.env.example` para `.env`. O arranque `npm run dev`/`npm start` lê-o sem o expor ao navegador.
+1. Localmente, `npm run dev` (vercel dev) usa as variáveis do ambiente Development da Vercel; os nomes estão em `.env.example` e `docs/vercel/VARIAVEIS.md`.
 2. Em testes, mantenha `MH_MAIL_MODE=local`. As mensagens são MIME reais, conservadas numa base privada, com pré-visualização e download no painel. Não há envio externo nem sucesso de entrega fictício.
 3. Para SMTP real, defina `MH_MAIL_MODE=smtp`, `MH_SMTP_HOST`, `MH_SMTP_PORT`, `MH_SMTP_SECURITY` (`starttls` ou `ssl`), `MH_SMTP_USER`, `MH_SMTP_PASSWORD` e `MH_MAIL_FROM`. O fornecedor deve autorizar o remetente e configurar SPF/DKIM/DMARC no domínio.
 4. Defina as caixas autorizadas em `MH_MESSAGES_EMAIL` e `MH_CAREERS_EMAIL`. Para testar campanhas com SMTP, defina `MH_TEST_EMAIL`. O modo local pode usar `caixa-local@example.test` quando falta um destino. Com SMTP, configure o destino de cada envio explicitamente.

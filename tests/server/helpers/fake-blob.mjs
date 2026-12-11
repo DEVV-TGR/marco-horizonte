@@ -34,6 +34,18 @@ function createStore(access) {
       store.maybeFail('del');
       for (const name of [pathnames].flat()) files.delete(name.replace(/^https:\/\/[^/]+\//, ''));
     },
+    async copy(from, toPathname, options = {}) {
+      store.maybeFail('copy');
+      const source = files.get(from.replace(/^https:\/\/[^/]+\//, ''));
+      if (!source) throw new Error('origem inexistente');
+      if (files.has(toPathname)) throw new Error('já existe');
+      const url = `https://teste.${access}.blob.vercel-storage.com/${toPathname}`;
+      files.set(toPathname, { body: source.body, contentType: options.contentType ?? source.contentType, options, url });
+      return { url, pathname: toPathname };
+    },
+    has(pathname) {
+      return files.has(pathname);
+    },
     async list(prefix = '') {
       store.maybeFail('list');
       return [...files.entries()].filter(([name]) => name.startsWith(prefix)).map(([pathname, file]) => ({ pathname, url: file.url, size: file.body.length }));
@@ -48,7 +60,15 @@ function createStore(access) {
 }
 
 export function createFakeBlob() {
-  return { privado: createStore('private'), publico: createStore('public') };
+  const publico = createStore('public');
+  // Só o store público emite tokens de envio direto do browser (folheto).
+  publico.tokens = [];
+  publico.clientToken = async (pathname, options) => {
+    publico.maybeFail('clientToken');
+    publico.tokens.push({ pathname, ...options });
+    return `vercel_blob_client_teste_${Buffer.from(pathname).toString('base64url')}`;
+  };
+  return { privado: createStore('private'), publico };
 }
 
 /** CDN falsa: regista as etiquetas acrescentadas às respostas e as purgas pedidas. */

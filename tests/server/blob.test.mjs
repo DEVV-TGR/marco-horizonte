@@ -1,6 +1,7 @@
 // server/blob.js: cada store usa sempre o seu token e o seu tipo de acesso (o privado nunca fica público).
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { getPayloadFromClientToken } from '@vercel/blob/client';
 import { createBlobStores } from '../../server/blob.js';
 import { loadConfig } from '../../server/config.js';
 import { BLOB_TOKENS, prodEnv } from './helpers/request.mjs';
@@ -24,6 +25,7 @@ function fakeSdk() {
         return { statusCode: 200, stream: new Response('{}').body, headers: new Headers(), blob: { contentType: 'application/json', size: 2, url: `https://x/${pathname}` } };
       },
       async del(target, options) { calls.push(['del', target, options]); },
+      async copy(from, to, options) { calls.push(['copy', from, to, options]); return { url: `https://x/${to}`, pathname: to, downloadUrl: 'ignorado' }; },
       async list(options) { calls.push(['list', options]); return pages[options.cursor ? 1 : 0]; }
     }
   };
@@ -101,4 +103,32 @@ test('@vercel/blob: useCache:false só evita a cache nos stores privados (por is
     await get('publicado/lojas.json', { access, token: 'vercel_blob_rw_loja123_x', useCache: false });
   }
   assert.deepEqual([...seen], ['private /publicado/lojas.json?cache=0', 'public /publicado/lojas.json']);
+});
+
+test('copy usa o token e o acesso do store, sem sufixo aleatório e sem sobrescrever', async () => {
+  const { sdk, calls } = fakeSdk();
+  const { publico } = createBlobStores(config, sdk);
+  const result = await publico.copy('folhetos/pendentes/a.pdf', 'folhetos/1-b.pdf', { contentType: 'application/pdf' });
+  assert.deepEqual(result, { url: 'https://x/folhetos/1-b.pdf', pathname: 'folhetos/1-b.pdf' });
+  assert.deepEqual(calls[0], ['copy', 'folhetos/pendentes/a.pdf', 'folhetos/1-b.pdf',
+    { access: 'public', token: PUBLICO, contentType: 'application/pdf', addRandomSuffix: false, allowOverwrite: false }]);
+});
+
+test('token de envio direto: só no store público, para um caminho, com tipo, tamanho e validade fixados', async () => {
+  const { sdk } = fakeSdk();
+  const stores = createBlobStores(config, sdk);
+  assert.equal(stores.privado.clientToken, undefined, 'o store dos CV nunca recebe envios diretos do browser');
+  const validUntil = Date.now() + 60_000;
+  const token = await stores.publico.clientToken('folhetos/pendentes/0123456789abcdef0123456789abcdef.pdf',
+    { allowedContentTypes: ['application/pdf'], maximumSizeInBytes: 30 * 1024 * 1024, validUntil });
+  // Token real do SDK (assinado com o token do store público), não um falso.
+  assert.match(token, /^vercel_blob_client_publicoteste_/);
+  assert.ok(!token.includes(PUBLICO), 'o token de leitura e escrita nunca sai para o browser');
+  const payload = getPayloadFromClientToken(token);
+  assert.equal(payload.pathname, 'folhetos/pendentes/0123456789abcdef0123456789abcdef.pdf');
+  assert.deepEqual(payload.allowedContentTypes, ['application/pdf']);
+  assert.equal(payload.maximumSizeInBytes, 30 * 1024 * 1024);
+  assert.equal(payload.validUntil, validUntil);
+  assert.equal(payload.addRandomSuffix, false);
+  assert.equal(payload.allowOverwrite, false);
 });
