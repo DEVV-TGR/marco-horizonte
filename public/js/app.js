@@ -4,6 +4,7 @@ import {
   initLocation,
 } from "./nearest.js?v=20261202";
 import { readFlyer } from "./flyer-store.js?v=20261014-r2";
+import { initMenu } from "./menu.js?v=20261211-r2";
 import { applyStoreOverrides, getContentDiagnostics } from "./content-store.js?v=20261014-r2";
 import {
   galleryMarkup,
@@ -117,27 +118,18 @@ function shell(content) {
   root.removeAttribute("aria-busy");
   const menu = document.querySelector(".menu"),
     nav = document.querySelector(".nav");
-  menu.onclick = () => {
-    const open = menu.getAttribute("aria-expanded") === "true";
-    menu.setAttribute("aria-expanded", String(!open));
-    menu.setAttribute("aria-label", open ? t.ui.menu : "Fechar menu");
-    nav.classList.toggle("open", !open);
-  };
-  nav.addEventListener("click", () => {
-    nav.classList.remove("open");
-    menu.setAttribute("aria-expanded", "false");
-    menu.setAttribute("aria-label", t.ui.menu);
+  const mobileMenu = initMenu({
+    button: menu,
+    menu: nav,
+    labels: { open: t.ui.menu, close: "Fechar menu" },
+    setOpen: (open) => nav.classList.toggle("open", open),
+    signal: pageEvents.signal,
   });
+  nav.addEventListener("click", () => mobileMenu.close());
   document.addEventListener(
     "keydown",
     (ev) => {
       if (ev.key === "Escape") {
-        if (nav.classList.contains("open")) {
-          nav.classList.remove("open");
-          menu.setAttribute("aria-expanded", "false");
-          menu.setAttribute("aria-label", t.ui.menu);
-          menu.focus();
-        }
         if (document.querySelector(".map-panel.map-expanded")) {
           document.querySelector(".map-panel").classList.remove("map-expanded");
           const expand = document.querySelector("#map-expand");

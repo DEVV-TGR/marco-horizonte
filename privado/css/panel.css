@@ -261,3 +261,6 @@ html.panel-motion-off *{animation:none!important;transition:none!important;scrol
  .panel-minimal .metric>div>span{font-size:10px}
  .panel-minimal .metric strong{font-size:23px}
 }
+
+/* T13: com 320 px as datas lado a lado saíam do ecrã (reflow); abaixo de 400 px ficam uma por linha. */
+@media(max-width:400px){.field-pair{grid-template-columns:1fr}}

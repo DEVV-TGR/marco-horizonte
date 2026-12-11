@@ -12,7 +12,7 @@ async function load() {
 }
 function notice(container, message, error = false) {
   const node = container.querySelector('[data-comms-feedback]');
-  if (node) { node.textContent = message; node.classList.toggle('is-error', error); node.focus({ preventScroll: true }); }
+  if (node) { node.textContent = message; node.classList.toggle('is-error', error); node.focus(); }
 }
 function confirmation(container, message, onConfirm) {
   const dialog = document.createElement('dialog'); dialog.className = 'comms-dialog'; dialog.setAttribute('aria-labelledby', 'comms-confirm-title');
@@ -26,13 +26,19 @@ function confirmation(container, message, onConfirm) {
     catch (error) { dialog.close(); notice(container, error.message, true); }
   };
 }
-export async function renderCommunications(container, mode, stores) {
+/**
+ * Desenha a secção. `view` vem de uma atualização: o separador aberto e onde pôr o foco a seguir
+ * ({ selector, open } para um elemento, ou { message } para a mensagem de estado), para quem usa o
+ * teclado continuar no mesmo sítio depois de a lista ser desenhada de novo.
+ */
+export async function renderCommunications(container, mode, stores, view = {}) {
   container.innerHTML = '<p class="comms-loading" role="status">A carregar as comunicações…</p>';
   let data;
   try { data = await load(); }
-  catch (error) { if (container.isConnected) container.innerHTML = `<p class="comms-feedback is-error" role="alert">${e(error.message)}</p><button class="pbtn secondary" data-comms-reload>Tentar novamente</button>`; container.querySelector('[data-comms-reload]')?.addEventListener('click', () => renderCommunications(container, mode, stores)); return; }
+  catch (error) { if (container.isConnected) container.innerHTML = `<p class="comms-feedback is-error" role="alert">${e(error.message)}</p><button class="pbtn secondary" data-comms-reload>Tentar novamente</button>`; const reload = container.querySelector('[data-comms-reload]'); reload?.addEventListener('click', () => renderCommunications(container, mode, stores, { ...view, focus: { selector: '[data-comms-reload]' } })); if (view.focus) reload?.focus(); return; }
   if (!container.isConnected) return;
-  const refresh = () => renderCommunications(container, mode, stores);
+  let tab = view.tab || 'message';
+  const refresh = focus => renderCommunications(container, mode, stores, { tab, focus });
   const storeNames = ids => JSON.parse(ids).map(id => stores.find(s => s.id === id)?.nome || id).join(', ') || 'Empresa / todas as lojas';
   const counts = data.counts;
   const pendingMessages = data.submissions.filter(s => s.kind === 'message' && s.status === 'new').length;
@@ -40,21 +46,28 @@ export async function renderCommunications(container, mode, stores) {
   const stats = mode === 'newsletter' ? [['Subscritores confirmados', counts.active || 0], ['Inscrições por confirmar', counts.pending || 0]] : [['Mensagens por ler', pendingMessages], ['Novas candidaturas', pendingCareers]];
   const header = `<div class="comms-top"><div><p>${data.config.testMode ? 'Modo de teste: os e-mails ficam na caixa de saída local.' : 'Envios em segundo plano. Consulte o estado na caixa de saída.'}</p></div><button type="button" class="pbtn secondary" data-refresh>Atualizar</button></div><div class="comms-stats">${stats.map(([label, count]) => `<div><span>${label}</span><strong>${count}</strong></div>`).join('')}</div><p class="comms-feedback" data-comms-feedback role="status" tabindex="-1"></p>`;
   container.innerHTML = header + (mode === 'newsletter' ? newsletter(data) : inbox(data));
-  container.querySelector('[data-refresh]').onclick = refresh;
+  container.querySelector('[data-refresh]').onclick = () => refresh({ selector: '[data-refresh]' });
   if (mode === 'newsletter') wireNewsletter(container, data, refresh);
   else {
     const list = container.querySelector('[data-submission-list]');
     const display = kind => {
       const rows = data.submissions.filter(s => s.kind === kind);
       list.innerHTML = rows.length ? rows.map(row => `<article class="comms-message"><details><summary><span class="comms-message-mark" aria-hidden="true">${row.kind === 'career' ? 'CV' : '↗'}</span><span><b>${e(row.name)}</b><small>${e(row.category)} · ${e(storeNames(row.stores))}</small><small>${date(row.created)}</small></span>${badge(row.status)}</summary><div class="comms-message-body"><dl><div><dt>E-mail</dt><dd><a href="mailto:${e(row.email)}">${e(row.email)}</a></dd></div><div><dt>Telefone</dt><dd>${e(row.phone || 'Não indicado')}</dd></div><div><dt>Lojas</dt><dd>${e(storeNames(row.stores))}</dd></div></dl><p class="message-text">${e(row.message || 'Sem mensagem adicional.')}</p><div class="comms-actions">${row.filename ? `<a class="pbtn secondary" href="/api/communications/cv/${e(row.id)}" download>Descarregar currículo ↓</a>` : ''}<button class="pbtn secondary" data-handle="${e(row.id)}" data-status="${row.status === 'new' ? 'handled' : 'new'}">${row.status === 'new' ? 'Marcar como tratado' : 'Marcar por ler'}</button><button class="comms-delete" data-delete="${e(row.id)}">Eliminar pedido</button></div></div></details></article>`).join('') : `<div class="comms-empty"><span aria-hidden="true">${kind === 'career' ? 'CV' : '↗'}</span><h3>${kind === 'career' ? 'Sem candidaturas' : 'Sem mensagens'}</h3><p>${kind === 'career' ? 'As novas candidaturas aparecerão aqui.' : 'Os novos pedidos aparecerão aqui.'}</p></div>`;
-      list.querySelectorAll('[data-handle]').forEach(button => button.onclick = async () => { button.disabled = true; try { await api('/api/communications/status', { id: button.dataset.handle, status: button.dataset.status }); await refresh(); } catch (error) { button.disabled = false; notice(container, error.message, true); } });
-      list.querySelectorAll('[data-delete]').forEach(button => button.onclick = () => confirmation(container, 'Eliminar este pedido, o currículo e as cópias na caixa de saída? Esta ação não elimina e-mails já recebidos noutra aplicação.', async () => { await api('/api/communications/delete', { id: button.dataset.delete }); await refresh(); }));
+      list.querySelectorAll('[data-handle]').forEach(button => button.onclick = async () => { button.disabled = true; try { await api('/api/communications/status', { id: button.dataset.handle, status: button.dataset.status }); await refresh({ selector: `[data-handle="${button.dataset.handle}"]`, open: true }); } catch (error) { button.disabled = false; notice(container, error.message, true); } });
+      list.querySelectorAll('[data-delete]').forEach(button => button.onclick = () => confirmation(container, 'Eliminar este pedido, o currículo e as cópias na caixa de saída? Esta ação não elimina e-mails já recebidos noutra aplicação.', async () => { await api('/api/communications/delete', { id: button.dataset.delete }); await refresh({ message: 'Pedido eliminado.' }); }));
     };
     const tabs = container.querySelectorAll('[data-inbox-tab]');
-    tabs.forEach(button => button.onclick = () => { tabs.forEach(tab => { tab.classList.toggle('active', tab === button); tab.setAttribute('aria-pressed', String(tab === button)); }); display(button.dataset.inboxTab); });
-    display('message');
+    const select = kind => { tab = kind; tabs.forEach(button => { button.classList.toggle('active', button.dataset.inboxTab === kind); button.setAttribute('aria-pressed', String(button.dataset.inboxTab === kind)); }); display(kind); };
+    tabs.forEach(button => button.onclick = () => select(button.dataset.inboxTab));
+    select(tab);
   }
   wireOutbox(container, data, refresh);
+  if (view.focus?.message) notice(container, view.focus.message);
+  else if (view.focus?.selector) {
+    const target = container.querySelector(view.focus.selector) || container.querySelector('[data-refresh]');
+    if (view.focus.open) { const details = target.closest('details'); if (details) details.open = true; }
+    target.focus();
+  }
 }
 function inbox(data) {
   return `<section class="pcard comms-inbox"><div class="comms-tabs" aria-label="Tipo de pedidos"><button type="button" class="active" data-inbox-tab="message" aria-pressed="true">Mensagens <small>${data.submissions.filter(s => s.kind === 'message').length}</small></button><button type="button" data-inbox-tab="career" aria-pressed="false">Candidaturas <small>${data.submissions.filter(s => s.kind === 'career').length}</small></button></div><div data-submission-list></div><p class="comms-retention">Mostram-se os 200 pedidos mais recentes. Os pedidos e currículos são eliminados do servidor após 180 dias. A equipa deve aplicar os mesmos prazos às cópias recebidas por e-mail.</p></section>${outbox(data)}`;
@@ -75,8 +88,8 @@ function wireNewsletter(container, data, refresh) {
     catch (error) { notice(container, error.message, true); button.disabled = false; }
   };
   container.querySelector('[data-preview]').onclick = () => {
-    draft = read(); const dialog = document.createElement('dialog'); dialog.className = 'comms-dialog';
-    dialog.innerHTML = `<span class="eyebrow">PRÉ-VISUALIZAÇÃO · TEXTO DO E-MAIL</span><h2>${e(draft.subject || 'O assunto da sua newsletter')}</h2><p class="message-text">${e(draft.body || 'A sua mensagem aparece aqui.')}</p>${draft.flyer ? '<p>Consulte o folheto atualizado: [ligação para o site]</p>' : ''}<hr><p class="comms-retention">O envio inclui a identidade do operador e uma ligação pessoal para cancelar a subscrição.</p><button class="pbtn" data-close>Fechar</button>`;
+    draft = read(); const dialog = document.createElement('dialog'); dialog.className = 'comms-dialog'; dialog.setAttribute('aria-labelledby', 'comms-preview-title');
+    dialog.innerHTML = `<span class="eyebrow">PRÉ-VISUALIZAÇÃO · TEXTO DO E-MAIL</span><h2 id="comms-preview-title">${e(draft.subject || 'O assunto da sua newsletter')}</h2><p class="message-text">${e(draft.body || 'A sua mensagem aparece aqui.')}</p>${draft.flyer ? '<p>Consulte o folheto atualizado: [ligação para o site]</p>' : ''}<hr><p class="comms-retention">O envio inclui a identidade do operador e uma ligação pessoal para cancelar a subscrição.</p><button class="pbtn" data-close>Fechar</button>`;
     container.append(dialog); dialog.showModal(); dialog.querySelector('[data-close]').onclick = () => dialog.close(); dialog.onclose = () => dialog.remove();
   };
   container.querySelectorAll('[data-edit]').forEach(button => button.onclick = () => {
@@ -98,8 +111,8 @@ function wireOutbox(container, data, refresh) {
     try {
       const response = await fetch(`/api/communications/mail/${button.dataset.mailPreview}?preview=1`, { cache: 'no-store' }); const message = await response.json();
       if (!response.ok) throw new Error(message.error || 'Mensagem indisponível.');
-      const dialog = document.createElement('dialog'); dialog.className = 'comms-dialog';
-      dialog.innerHTML = `<span class="eyebrow">MENSAGEM LOCAL · NÃO ENVIADA</span><h2>${e(message.subject)}</h2><pre class="message-text"></pre><div class="comms-preview-links"></div><button class="pbtn" data-close>Fechar</button>`;
+      const dialog = document.createElement('dialog'); dialog.className = 'comms-dialog'; dialog.setAttribute('aria-labelledby', 'comms-mail-title');
+      dialog.innerHTML = `<span class="eyebrow">MENSAGEM LOCAL · NÃO ENVIADA</span><h2 id="comms-mail-title">${e(message.subject)}</h2><pre class="message-text"></pre><div class="comms-preview-links"></div><button class="pbtn" data-close>Fechar</button>`;
       dialog.querySelector('pre').textContent = message.body;
       for (const match of message.body.matchAll(/https?:\/\/[^\s<>]+/g)) {
         try { const url = new URL(match[0]); if (url.origin !== location.origin) continue;
@@ -109,5 +122,5 @@ function wireOutbox(container, data, refresh) {
       container.append(dialog); dialog.showModal(); dialog.querySelector('[data-close]').onclick = () => dialog.close(); dialog.onclose = () => dialog.remove();
     } catch (error) { notice(container, error.message, true); } finally { button.disabled = false; }
   });
-  container.querySelectorAll('[data-retry]').forEach(button => button.onclick = () => confirmation(container, 'Confirmou com o fornecedor que a mensagem não foi entregue? Repetir um envio com entrega incerta pode duplicar a mensagem.', async () => { await api('/api/communications/retry', { id: button.dataset.retry }); await refresh(); }));
+  container.querySelectorAll('[data-retry]').forEach(button => button.onclick = () => confirmation(container, 'Confirmou com o fornecedor que a mensagem não foi entregue? Repetir um envio com entrega incerta pode duplicar a mensagem.', async () => { await api('/api/communications/retry', { id: button.dataset.retry }); await refresh({ message: 'Envio colocado de novo na fila.' }); }));
 }
