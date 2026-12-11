@@ -211,6 +211,23 @@ test('mais de 500 CV antigos sempre a falhar: a execução seguinte passa aos pe
   assert.equal((await ctx.db.query('SELECT count(*)::int AS n FROM submissions')).rows[0].n, 600);
 });
 
+test('os cinco lotes a falhar: 100 CV antigos sempre indisponíveis e um em cada outro lote não impedem apagar os outros 396', async () => {
+  const ctx = await setup();
+  const bad = n => n <= 100 || [150, 250, 350, 450].includes(n);
+  const blob = await expiredWithFailingCvs(ctx, 500, bad);
+  const runs = [];
+  for (let run = 0; run < 10; run++) {
+    const before = blob.calls.length;
+    runs.push((await purge(ctx.deps, NOW + run * HOUR)).submissions);
+    assert.ok(blob.calls.length - before <= 40, `execução ${run + 1}: ${blob.calls.length - before} chamadas`);
+  }
+  // Antes: zero em todas as horas. Agora as duas primeiras apagam quase tudo e as seguintes acabam de isolar.
+  assert.ok(runs[0] > 0 && runs[1] > 0 && runs[0] + runs[1] >= 350, `eliminados por execução: ${runs}`);
+  assert.equal(runs.reduce((a, b) => a + b, 0), 396, `eliminados por execução: ${runs}`);
+  const left = (await ctx.ids('submissions')).map(id => Number.parseInt(id, 16));
+  assert.deepEqual(left, Array.from({ length: 500 }, (_, i) => i + 1).filter(bad));
+});
+
 test('inscrições pendentes são apagadas 24 h depois de expirarem, com os e-mails ligados', async () => {
   const { db, deps, ids } = await setup();
   await subscriber(db, hex(1), { status: 'pending', expires: NOW - DAY + SECOND });
