@@ -16,6 +16,7 @@
   "dependencies": {
     "@vercel/blob": "^2.9.0",
     "@vercel/functions": "^3.12.1",
+    "nodemailer": "^10.6.5",
     "pg": "^8.23.1"
   },
   "devDependencies": {

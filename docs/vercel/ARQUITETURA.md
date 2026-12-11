@@ -126,13 +126,38 @@ site ── POST /api/careers   multipart até 4 500 000 bytes, Origin obrigató
 
 - **Disponibilidade** (`ready`, decisão D9): fora de produção, sempre. Em produção exige `MH_MAIL_MODE=smtp`, `MH_LEGAL_READY=1`, site em HTTPS, `conteudo/base/legal.json` com `status: "approved"` e `productionApproved: true`, `MH_MESSAGES_EMAIL`, `MH_CAREERS_EMAIL` e `MH_PRIVACY_EMAIL` válidos, `MH_OPERATOR_NAME`, `MH_OPERATOR_ADDRESS`, `MH_SMTP_HOST` e `MH_MAIL_FROM`. Sem isto, os dois formulários respondem «Os formulários estão temporariamente indisponíveis. Contacte a sua loja.».
 - **`GET /api/communications/config`** → `{ available, testMode, privacyVersion }`. O site só ativa o botão de envio com `available` e **sem** `testMode`: com `MH_MAIL_MODE=local` (previews), os formulários aparecem desativados, como no Python.
-- **E-mail para a equipa**: a mensagem leva os dados do pedido; a candidatura só avisa e dá a referência (os dados e o CV ficam no painel). Nesta tarefa a linha em `mail` é gravada sem MIME (`server/communications/mail.js` é um *stub*); a Tarefa 9 compõe o MIME e envia.
+- **E-mail para a equipa**: a mensagem leva os dados do pedido e `Reply-To` com o e-mail do visitante; a candidatura só avisa e dá a referência (os dados e o CV ficam no painel). O MIME é composto ao pôr em fila (Tarefa 8); o envio é da Tarefa 9.
 - **Mudanças de linha**: o browser envia as caixas de texto do multipart com CRLF; voltam a LF, como na versão JSON.
+
+## Newsletter: dupla confirmação (Tarefa 8)
+
+```
+site ── POST /api/newsletter/subscribe { email, consent: true }   JSON até 64 KB; guard como os formulários
+          │ uma só instrução (INSERT … ON CONFLICT … WHERE): novo pedido só se o e-mail não está ativo
+          │ e o último pedido tem 15 min ou mais (pedidos simultâneos → um só e-mail)
+          ▼
+        subscribers: pending, expira em 24 h, token SÓ em hash (SHA-256)
+        mail: «Confirme a sua newsletter…» com <site>/newsletter/?action=confirm#token=<43 caracteres>
+          ▼  (a resposta é sempre a mesma: não revela quem está inscrito)
+site ── POST /api/newsletter/action { action: "confirm", token }        ── exige formulários disponíveis
+          │ SELECT … FOR UPDATE (pendente e dentro do prazo) → active; token de confirmação apagado
+          ▼
+        mail: «Bem-vindo ao nosso horizonte» com ?action=unsubscribe#token=<HMAC-SHA256(id, MH_NEWSLETTER_KEY)>
+site ── POST /api/newsletter/action { action: "unsubscribe", token }    ── permitido mesmo com os formulários fechados
+          ▼
+        unsubscribed (a data do primeiro cancelamento mantém-se) + campanhas em fila desse subscritor → cancelled
+```
+
+- **Tokens no fragmento** (`#token=…`): o browser nunca o envia ao servidor, por isso não chega aos logs. O `forms.js` lê-o e apaga-o do endereço.
+- **Token de cancelamento estável**: HMAC do id do subscritor com `MH_NEWSLETTER_KEY`. As campanhas (Tarefa 10) usam o mesmo. **Mudar esta chave invalida todas as ligações de cancelamento já enviadas.**
+- **Composição do e-mail** (`server/communications/mail.js`, `enqueue`): MIME `text/plain` UTF-8 com o `MailComposer` do `nodemailer`: From (`MH_MAIL_FROM`), To, Subject, Date, `Message-ID <id@domínio-do-remetente>`, Reply-To (só mensagens de contacto) e o rodapé com o operador. Fica em `mail.mime` até ser enviado (Tarefa 9).
 
 ## Ficheiros
 
-- `server/communications/forms.js`: `ready`, `publicConfig`, `guard` (também para a newsletter, Tarefa 8), `submit` e as rotas `/api/messages`, `/api/careers` e `/api/communications/config`.
-- `server/communications/mail.js`: `enqueue` e `dispatchSoon` (versão mínima até à Tarefa 9).
+- `server/communications/fields.js`: `CommunicationError`, `field` e `emailAddress`, partilhados.
+- `server/communications/newsletter.js`: `subscribe`, `tokenAction`, `unsubscribeToken` e as rotas `/api/newsletter/*`.
+- `server/communications/forms.js`: `ready`, `publicConfig`, `guard` e `publicRequest` (também usados pela newsletter), `submit` e as rotas `/api/messages`, `/api/careers` e `/api/communications/config`.
+- `server/communications/mail.js`: `compose`, `enqueue` e `dispatchSoon` (sem efeito até à Tarefa 9).
 - `server/content/base.js`: lê `conteudo/base/{lojas,folheto,config,legal}.json` uma vez por instância. Estes ficheiros entram na função pelo `includeFiles` do `vercel.json`.
 - `server/content/validate.js`: `validateStore`, `validateStores`, `validateSlots`, `validateFlyerMetadata` e `inspectPdf`, com as mesmas mensagens do Python.
 - `server/content/repository.js`: lojas e folheto na base de dados.
