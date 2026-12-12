@@ -75,7 +75,7 @@ async function tag(deps) {
 const unavailable = () => json(503, { error: 'Conteúdo temporariamente indisponível. Tente novamente dentro de momentos.' });
 
 /** O snapshot publicado ({ lojas, folheto, pdf }), ou null se ainda não houve publicação. Lança se o Blob falhar. */
-async function readSnapshot(deps) {
+export async function readSnapshot(deps) {
   const file = await deps.blob.privado.get(SNAPSHOT);
   return file ? new Response(file.stream).json() : null;
 }

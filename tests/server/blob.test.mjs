@@ -132,3 +132,15 @@ test('token de envio direto: só no store público, para um caminho, com tipo, t
   assert.equal(payload.addRandomSuffix, false);
   assert.equal(payload.allowOverwrite, false);
 });
+
+test('del permite abortar uma eliminação lenta sem trocar o token do store', async () => {
+  const { sdk } = fakeSdk();
+  sdk.del = async (_target, options) => {
+    assert.equal(options.token, PRIVADO);
+    options.abortSignal?.throwIfAborted();
+  };
+  const { privado } = createBlobStores(config, sdk);
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(privado.del('cv/x.pdf', { abortSignal: controller.signal }), { name: 'AbortError' });
+});

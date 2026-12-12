@@ -129,3 +129,15 @@ test('reconciliação global só atualiza as campanhas que bloqueou antes de ler
   } })) });
   assert.deepEqual((await db.query('SELECT state FROM campaigns ORDER BY id')).rows.map(row => row.state), ['queued', 'sent']);
 });
+
+test('0002 atualiza uma campanha existente sem mudar o resultado e não se repete', { timeout: 15000 }, async t => {
+  const { db } = await postgres(t);
+  // Reconstitui o esquema 0001 no cluster descartável para provar o upgrade, além da instalação vazia.
+  await db.query('ALTER TABLE campaigns DROP COLUMN had_purged_failure');
+  await db.query("DELETE FROM schema_migrations WHERE version = '0002_falhas_campanha'");
+  await db.query("INSERT INTO campaigns(id, subject, body, state) VALUES ($1, 'Existente', 'Corpo', 'failed')", [hex(1)]);
+  assert.deepEqual(await applyMigrations(db, 'db/migrations'), ['0002_falhas_campanha']);
+  assert.deepEqual((await db.query('SELECT subject, body, state, had_purged_failure FROM campaigns')).rows,
+    [{ subject: 'Existente', body: 'Corpo', state: 'failed', had_purged_failure: false }]);
+  assert.deepEqual(await applyMigrations(db, 'db/migrations'), []);
+});

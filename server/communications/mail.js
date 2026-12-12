@@ -232,7 +232,7 @@ export async function settleCampaigns(db, ids = null) {
     );
     if (locked.length === 0) return;
     await tx.query(
-      `UPDATE campaigns c SET state = CASE WHEN EXISTS (SELECT 1 FROM mail m WHERE m.campaign_id = c.id AND m.subscriber_id IS NOT NULL AND m.state IN ('failed', 'uncertain'))
+      `UPDATE campaigns c SET state = CASE WHEN c.had_purged_failure OR EXISTS (SELECT 1 FROM mail m WHERE m.campaign_id = c.id AND m.subscriber_id IS NOT NULL AND m.state IN ('failed', 'uncertain'))
                                          THEN 'failed' ELSE 'sent' END
      WHERE c.state = 'queued' AND c.id = ANY($1::text[])
        AND NOT EXISTS (SELECT 1 FROM mail m WHERE m.campaign_id = c.id AND m.subscriber_id IS NOT NULL AND m.state IN ('queued', 'sending'))`,

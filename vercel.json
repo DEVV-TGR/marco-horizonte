@@ -1,6 +1,7 @@
 {
   "outputDirectory": "public",
   "regions": ["fra1"],
+  "crons": [{ "path": "/api/cron/hourly", "schedule": "0 * * * *" }],
   "functions": {
     "api/index.js": { "maxDuration": 300, "includeFiles": "{conteudo,privado,db}/**" }
   },

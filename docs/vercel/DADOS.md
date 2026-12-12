@@ -39,10 +39,14 @@ Todas as datas em `timestamptz`. Nas respostas JSON são convertidas em segundos
 - `flyer(id integer PK CHECK (id = 1), metadata jsonb NOT NULL, blob_url text NOT NULL, blob_pathname text NOT NULL, updated_at)`
 - `submissions(id text PK, kind text CHECK (kind IN ('message','career')), name, email, phone, stores jsonb, category, message, cv_pathname text NULL, created_at, status text CHECK (status IN ('new','handled')), privacy_version text)`
 - `subscribers(id text PK, email text UNIQUE NOT NULL, status text CHECK (status IN ('pending','active','unsubscribed')), token_hash text NULL, expires_at, unsubscribe_token_hash text NULL, created_at, confirmed_at NULL, withdrawn_at NULL, version text, consent text)`
-- `campaigns(id text PK, subject, body, flyer boolean, state text CHECK (state IN ('draft','local','queued','sent','failed')), created_at)`
+- `campaigns(id text PK, subject, body, flyer boolean, state text CHECK (state IN ('draft','local','queued','sent','failed')), created_at, had_purged_failure boolean NOT NULL DEFAULT false)`
 - `mail(id text PK, recipient, subject, mime bytea NULL, state text CHECK (state IN ('local','queued','sending','sent','failed','uncertain','cancelled')), created_at, sending_since timestamptz NULL, campaign_id text NULL, subscriber_id text NULL, submission_id text NULL, error text NULL)`, com índice em `(state, created_at)`
 
 Os IDs são `randomBytes(16).toString('hex')` (32 caracteres hexadecimais), como hoje.
+
+**Migração `0002_falhas_campanha` (PR #12):** acrescenta `campaigns.had_purged_failure`, inicialmente `false`, sem alterar dados existentes. Quando a retenção elimina um envio `failed`/`uncertain` de um subscritor, guarda apenas esse indicador na mesma transação. Não conserva destinatário, MIME ou datas do envio, e permite que a campanha continue a mostrar falha depois dos sete dias. Envios de teste não marcam o indicador. Aplicar em `dev` e `preview` antes de validar o código do #12 nesses ambientes, e em `main` na passagem a produção, sempre com cópia anterior e pelo procedimento abaixo. Nunca no build. A coluna pode ficar se o código for revertido; não a apagar num rollback.
+
+**Migração `0003_cursor_limpeza_cv` (PR #12):** acrescenta `submissions.cv_failed_at` (`timestamptz`) e `submissions.cv_retry_size` (`smallint` entre 1 e 100), ambas inicialmente nulas, sem alterar dados existentes. A limpeza preenche-as quando o CV de um pedido esteve numa chamada ao Blob que falhou: quando falhou e em que tamanho de grupo volta a ser tentado. Assim os pedidos que ainda não falharam passam à frente e a subdivisão continua entre execuções. Não guarda dados pessoais; sai com o pedido. Aplicar em `dev` e `preview` antes de validar o código do #12 nesses ambientes, e em `main` na passagem a produção, com cópia anterior e pelo procedimento abaixo. Nunca no build. Pode ficar num rollback.
 
 ## Aplicar as migrações (à mão)
 
