@@ -5,3 +5,6 @@
 .subscriber-list>.comms-empty{display:block;border:0;padding:28px 0}
 
 @media(max-width:600px){.comms-actions .pbtn,.comms-tabs button,.comms-delete,.comms-check{min-height:44px}.comms-small-link{min-height:44px;display:inline-flex;align-items:center}}
+
+/* T13: a mensagem de estado recebe o foco depois de uma ação; fica abaixo da barra superior fixa. */
+.comms-feedback{scroll-margin-top:96px}

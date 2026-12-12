@@ -182,9 +182,10 @@ async function claim(deps, ids) {
   return deps.db.transaction(async tx => {
     await tx.query('SELECT pg_advisory_xact_lock($1::bigint)', [DISPATCH_LOCK]);
     const now = deps.now();
-    // Limite por hora: os enviados e os que estão a sair na última hora (os falhados não foram aceites).
+    // Limite por hora: os enviados, os que estão a sair e os de entrega por confirmar na última hora (estes
+    // podem ter sido aceites pelo servidor). Os falhados não contam: o servidor recusou-os.
     const { rows: [{ n }] } = await tx.query(
-      "SELECT count(*)::int AS n FROM mail WHERE state IN ('sent', 'sending') AND sending_since > to_timestamp($1::float8)",
+      "SELECT count(*)::int AS n FROM mail WHERE state IN ('sent', 'sending', 'uncertain') AND sending_since > to_timestamp($1::float8)",
       [at(now - HOUR_MS)]
     );
     if (n >= deps.config.mail.hourlyLimit) return null;

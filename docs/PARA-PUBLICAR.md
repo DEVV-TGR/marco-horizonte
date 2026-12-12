@@ -11,6 +11,8 @@ A reescrita usa Node.js 24 na Vercel, Postgres no Neon e Vercel Blob. A produç�
 
 O [plano da migração](superpowers/plans/2026-12-07-reescrita-backend-vercel.md) contém a checklist da Tarefa 13 e a Parte D da passagem a produção. Não marcar essas etapas como concluídas só por os testes locais passarem.
 
+Os [resultados da verificação de 11/12/2026](vercel/VERIFICACAO.md) registam os percursos aprovados e os passos ainda pendentes. A verificação foi feita na preview acumulada da Tarefa 12; a Tarefa 13 continua por fechar na preview final do ramo de integração.
+
 ## Preparar dados, acessos e fornecedores
 
 - Confirmar as nove lojas, horários/feriados, moradas, contactos, serviços e imagens. Publicar apenas um folheto aprovado, com datas e lojas abrangidas.

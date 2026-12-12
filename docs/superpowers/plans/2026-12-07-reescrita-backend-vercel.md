@@ -611,7 +611,7 @@ test('nenhum console.log contém o e-mail do destinatário', /* espiar console *
 **Ficheiros:**
 - Criar: `scripts/smoke.mjs <url>`, que verifica (sem escrever dados) `/api/saude`, os cabeçalhos de segurança, `/data/*.json` e o redirecionamento do `/painel/`; `docs/vercel/VERIFICACAO.md` (checklist manual com resultados)
 
-- [ ] **Passo 1:** `node scripts/smoke.mjs https://<preview-de-reescrita-vercel>` → tudo OK.
+- [ ] **Passo 1:** `node scripts/smoke.mjs https://<preview-de-reescrita-vercel>` → tudo OK. (17/17 na preview acumulada da T12 e no servidor local; falta a preview final de `reescrita/vercel`.)
 - [ ] **Passo 2: Checklist manual (a preencher por quem verifica):**
   - login, sessão de 8 h, logout;
   - editar uma loja e confirmar no site; repor;
@@ -622,8 +622,10 @@ test('nenhum console.log contém o e-mail do destinatário', /* espiar console *
   - eliminar um pedido e confirmar que o CV desapareceu do Blob;
   - `/painel/` numa janela anónima;
   - telemóvel e computador.
-- [ ] **Passo 3: SMTP real (só aqui):** na Preview, mudar `MH_MAIL_MODE=smtp` com as credenciais da caixa de suporte e `MH_TEST_EMAIL` interno; fazer «Enviar teste»; confirmar a receção e os cabeçalhos SPF/DKIM; repor `MH_MAIL_MODE=local`. Registar no `REGISTO.md`.
-- [ ] **Passo 4:** commit `test: verificação ponta a ponta` + PR.
+
+  Estado a 11/12/2026: quase tudo verificado na preview acumulada da T12/T13 e, para os percursos que a preview em modo local não permite (formulários públicos, download do CV, teclado, diálogos, telemóvel), num servidor local com o mesmo código (`npm run e2e:server`). Sete defeitos encontrados e corrigidos. Falta repetir na preview final de `reescrita/vercel` e ler o `Set-Cookie` de um novo login publicado. Detalhe em [VERIFICACAO.md](../../vercel/VERIFICACAO.md).
+- [x] **Passo 3: SMTP real (só aqui):** na Preview, mudar `MH_MAIL_MODE=smtp` com as credenciais da caixa de suporte e `MH_TEST_EMAIL` interno; fazer «Enviar teste»; confirmar a receção e os cabeçalhos SPF/DKIM; repor `MH_MAIL_MODE=local`. Registar no `REGISTO.md`. Verificado em 11/12/2026 na Preview da T13: envio único, receção na caixa de entrada e SPF/DKIM/DMARC PASS; modo local reposto e confirmado. Evidência em [VERIFICACAO.md](../../vercel/VERIFICACAO.md).
+- [x] **Passo 4:** commit `test: verificação ponta a ponta` + PR. Commit `c92b669`, PR #14 em rascunho; os passos 1 e 2 continuam pendentes de fecho no ramo de integração.
 
 ---
 
