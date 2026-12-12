@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const source=fs.readFileSync(new URL('../public/js/utils.js',import.meta.url),'utf8');
 const {openingStatus,leafletActive,coordinates,validDate,known,safeUrl}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
-const stores=JSON.parse(fs.readFileSync(new URL('../public/data/lojas.json',import.meta.url)));
-const config=JSON.parse(fs.readFileSync(new URL('../public/data/config.json',import.meta.url)));
-JSON.parse(fs.readFileSync(new URL('../public/data/folheto.json',import.meta.url)));
+const stores=JSON.parse(fs.readFileSync(new URL('../conteudo/base/lojas.json',import.meta.url)));
+const config=JSON.parse(fs.readFileSync(new URL('../conteudo/base/config.json',import.meta.url)));
+JSON.parse(fs.readFileSync(new URL('../conteudo/base/folheto.json',import.meta.url)));
 assert.equal(stores.length,9);assert.equal(new Set(stores.map(s=>s.slug)).size,9);
 for(const s of stores){assert.ok(s.fontes.length);assert.equal(coordinates(s),true);assert.ok(s.mapsUrl.startsWith("https://www.google.com/maps/"));assert.ok(Array.isArray(s.servicos));assert.equal(Object.keys(s.horario.semana).length,7);}
 assert.equal(coordinates(stores.find(s=>s.slug==='boelhe')),true);

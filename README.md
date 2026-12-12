@@ -1,79 +1,93 @@
 # Marco Horizonte
 
-Site e painel das nove lojas. HTML/CSS e módulos JavaScript no navegador; Python e SQLite no servidor. Sem dependências npm ou Python externas.
+Site e painel das nove lojas: HTML/CSS e JavaScript no navegador, uma função Node.js 24 na Vercel, Postgres no Neon e ficheiros no Vercel Blob. Este ramo contém a reescrita; a passagem a produção depende do PR final para `main` e da verificação da Tarefa 13.
 
 ## Correr localmente
 
-Requisitos: Node.js 20+ e Python 3.9+.
+Requisitos: Node.js 24.x, npm e a CLI da Vercel. O desenvolvimento usa a mesma função da preview, ligada ao ramo `dev` do Neon e aos Blob stores de testes.
+
+Primeira configuração:
 
 ```sh
+npm ci
+npm i -g vercel
+vercel login
+vercel link        # equipa dev-plus1, projeto marco-horizonte
 npm run dev
 ```
 
-Abra http://127.0.0.1:8011. Painel: http://127.0.0.1:8011/painel/.
-Conta local de demonstração: `adminlogin` / `123456`.
-Se a porta estiver ocupada, o comando escolhe outra e mostra o endereço. Pode fixar a porta: `npm run dev -- --port 8013`.
+Abra http://localhost:3000; painel em http://localhost:3000/painel/. Use `localhost`, que é a origem aceite em Development, e Chrome ou Firefox para o cookie `Secure` em HTTP local.
 
-Não é necessário executar `npm install`. O comando carrega `.env`, inicia o servidor e usa conteúdo partilhado por defeito: o que guardar no painel fica visível no site. Atualize a página pública após guardar.
+`npm run dev` passa por `scripts/dev.mjs`: fixa a porta 3000, verifica a CLI e a ligação ao projeto e impede que o Development Command da Vercel invoque o próprio script em ciclo. No projeto Vercel, use preset **Other**, sem Development Command personalizado. O lançador é mantido por essas verificações.
+
+As variáveis são lidas do ambiente **Development** da Vercel. `.env.example` lista apenas os nomes; não contém configuração utilizável nem segredos. Se precisar das variáveis para um comando local separado:
+
+```sh
+vercel env pull .env.local --environment=development
+```
+
+O ficheiro é privado e ignorado pelo Git. Este comando não exporta as variáveis para a shell; carregue-as no processo que precisa delas. As credenciais de produção permanecem nas consolas Vercel/Neon. Ver [variáveis por ambiente](docs/vercel/VARIAVEIS.md).
+
+As contas pertencem a cada ramo do Neon. Para criar uma conta de desenvolvimento, execute `node scripts/conta.mjs adicionar <email>` e aplique o SQL no ramo `dev`, como descrito em [Operação](docs/vercel/OPERACAO.md). A palavra-passe é pedida sem eco. Não existe conta de demonstração de acesso automático.
+
+Em Development e Preview mantenha `MH_MAIL_MODE=local`: as mensagens ficam na caixa de saída do painel e nenhum e-mail é enviado. O teste com SMTP real é uma etapa própria da Tarefa 13.
 
 ## Estrutura
 
 ```text
-public/                 Única raiz pública: páginas, css, js, assets e dados públicos
-backend/                HTTP, autenticação, conteúdos e comunicações
-scripts/                Arranque e verificações
-.runtime/               SQLite, currículos e fila de e-mail privados (ignorado no Git)
-tests/                  Suites JavaScript e Python
-docs/                   Documentação e auditorias
-archive/                ZIPs e materiais históricos preservados
-server.py               Entrada compatível para Python
-preview_mobile.py       Pré-visualização pública isolada, sem APIs de escrita
-.env.example            Configuração de exemplo, sem segredos
+public/                 Raiz estática pública: páginas, estilos, módulos e assets
+privado/                HTML, JS e CSS do painel, servidos só com sessão
+api/index.js            Entrada da função da Vercel
+server/                 Rotas, autenticação, conteúdo, comunicações e retenção
+conteudo/base/          Dados base e configuração legal pública
+db/migrations/         Migrações SQL versionadas, aplicadas manualmente
+scripts/                Arranque, contas, verificações e migrações
+tests/                  Testes JavaScript do site e do servidor
+docs/vercel/            Arquitetura, segurança, dados, variáveis e operação
+docs/historico/         Guias antigos, conservados como registo
+archive/                Materiais históricos preservados
+.env.example            Referência de nomes de variáveis, sem segredos
 ```
 
-O servidor usa uma lista explícita de recursos públicos e protege páginas, módulos e APIs do painel por sessão HttpOnly. Nunca sirva a raiz do repositório com um servidor estático. O site necessita do backend para formulários, login, newsletter e publicação de conteúdos.
+Só `public/` é publicado como estático. Os caminhos reservados do painel e dos dados públicos são servidos pela função; não coloque ficheiros estáticos nesses caminhos, porque na Vercel ganham aos rewrites. O site público lê o snapshot do Blob, sem consultar o Neon a cada visita. [Arquitetura](docs/vercel/ARQUITETURA.md).
 
 ## Funcionalidades
 
-- `/contactos/`: comentários, sugestões e reclamações; seleção de uma loja ou da empresa.
-- `/trabalhe-connosco/`: candidatura com informação básica, várias lojas e currículo PDF até 5 MB.
-- `/#newsletter`: inscrição com consentimento separado, confirmação por e-mail e cancelamento.
-- Painel → **Mensagens e CV**: consultar, marcar como tratado, descarregar CV e eliminar pedidos.
-- Painel → **Newsletter**: rascunhos, pré-visualização, teste, envio e estado da caixa de saída.
-- Folheto sem animação de folhear, com navegação direta, teclado, zoom e ecrã inteiro.
-- Transições entre páginas, movimento reduzido e 404 com verdadeiro estado HTTP 404.
+- Contactos: mensagens, sugestões e reclamações, dirigidas à empresa ou a uma loja.
+- Candidaturas: várias lojas e currículo PDF até **4 MB**, enviado em multipart e guardado no Blob privado.
+- Newsletter com consentimento separado, dupla confirmação e cancelamento.
+- Painel: edição e reposição de lojas, upload direto do folheto, pedidos, CV, campanhas e caixa de saída.
+- Folheto até 30 MB e 40 páginas, com validação antes de publicar.
+- Sessões de oito horas; acesso ao painel e às suas APIs protegido em cada pedido.
 
-## E-mail e testes locais
-
-Sem configuração adicional, `MH_MAIL_MODE=local`: nenhum e-mail sai do computador. O painel mostra as mensagens, permite pré-visualizá-las e descarregar `.eml`, incluindo anexos. As ligações de confirmação podem ser abertas nessa pré-visualização. O site apresenta explicitamente o modo de teste.
-
-No modo local, a caixa de saída pode usar um endereço fictício. O SMTP exige destinos explícitos em `MH_MESSAGES_EMAIL` e `MH_CAREERS_EMAIL`. Para testar campanhas por SMTP, preencha também `MH_TEST_EMAIL`.
-
-Para ativar o envio real, copie `.env.example` para `.env`, configure `MH_MAIL_MODE=smtp`, servidor SMTP, remetente verificado, credenciais e `MH_SITE_URL` com a origem pública. Reinicie o servidor. Não coloque palavras-passe no JavaScript, em `public/` ou no Git. Se usar Gmail como SMTP, utilize a credencial de aplicação permitida pela conta, nunca a palavra-passe normal no código.
-
-A fila é persistente; o envio decorre em segundo plano. Falhas não são repetidas automaticamente, para evitar duplicados. Após interrupção durante um envio, o estado fica «Entrega por confirmar» e exige verificação junto do fornecedor. «Aceite pelo SMTP» não garante chegada à caixa de entrada. A subscrição é verificada novamente antes de cada envio de campanha. Não existem píxeis de rastreio.
-
-O que falta para o lançamento está explicado em [Preparação para publicação](docs/PARA-PUBLICAR.md).
-
-## Produção e informação legal
-
-A página de contactos reúne o atendimento em loja, o formulário e o e-mail geral quando configurado. A página inicial e a informação legal incluem acesso destacado à plataforma oficial do Livro de Reclamações. As políticas descrevem formulários, recrutamento, newsletter, destinatários, prazos e armazenamento no navegador.
-
-Faltam dados reais da entidade, NIF, registo, sede, contactos de privacidade, entidades das lojas, registos no Livro de Reclamações, alojamento e contratos de fornecedores. Consulte `public/data/legal.json` e [o guia das comunicações](docs/COMUNICACOES.md). Não use dados reais no ambiente de teste.
-
-`npm start` exige as salvaguardas de produção já existentes: contas individuais fora da raiz pública e HTTPS com cookie Secure. Os novos formulários ficam bloqueados em produção até configurar SMTP com destinatários explícitos, origem HTTPS, identidade e contacto de privacidade, definir `MH_LEGAL_READY=1` e aprovar o documento em `public/data/legal.json` (`status: "approved"`, `productionApproved: true`) após completar os dados e rever o texto. Não publique apenas alterando estas flags.
-
-Coloque um proxy HTTPS à frente do servidor, preserve o Host e defina `MH_SECURE_COOKIE=1`. Em produção, use uma pasta privada de dados (`MH_DATA_DIR`) e faça cópias das duas bases SQLite e de `newsletter.key`. O servidor não é um serviço de envio de e-mail em massa; para listas grandes, adote um fornecedor com filas, limites e gestão de devoluções.
+O modo `local` do correio significa caixa de saída de teste. O conteúdo partilhado é sempre `server`; não é necessário ativar um segundo backend. Os percursos móveis são testados no mesmo servidor, com o viewport do navegador ou um dispositivo de teste.
 
 ## Verificar
 
 ```sh
-npm run check
 npm test
+npm run check
+npm run test:postgres
 ```
 
-Inclui autenticação, controlo de acesso, conteúdos, galeria, geolocalização, PDFs, consentimento, cancelamento, retenção, anexos e fila SMTP com fornecedor simulado. A entrega SMTP real depende de credenciais e de um fornecedor; não é simulada como sucesso.
+`npm test` executa os testes JavaScript do site e do servidor com Node. Inclui um fixture independente de hash do backend anterior, preservando a compatibilidade das palavras-passe sem executar esse backend.
 
-A pré-visualização móvel antiga continua disponível com `python3 preview_mobile.py --port 8012`, mas é apenas de leitura e não disponibiliza os novos formulários. Para testar esses percursos, use o servidor principal num navegador com viewport móvel.
+`npm run test:postgres` precisa de PostgreSQL instalado (`initdb` e `pg_ctl` no PATH). Cria e remove um cluster local descartável, só com socket Unix, sem ler `DATABASE_URL` nem aceder ao Neon. Cobre concorrência real e migrações. Os testes HTTP/SMTP usam servidores locais e precisam de permissão para abrir portas de teste.
 
-Histórico anterior: [documentação de outubro](docs/README-ANTERIOR-20261014.md).
+`npm run e2e:server` arranca, em `http://localhost:3100` (outra porta com `PORT`), o site e a função reais com um Postgres local descartável, Blob em memória e um servidor SMTP de captura: os formulários públicos ficam ativos sem enviar nenhum e-mail para fora do computador. Serve para verificar percursos no navegador; as mensagens capturadas veem-se em `/__e2e/mail` e a conta do painel está no próprio ficheiro (`tests/e2e/server.mjs`). Precisa do mesmo PostgreSQL local que `test:postgres`.
+
+A suite não prova a entrega pelo fornecedor SMTP nem substitui a checklist completa do produto na preview. Estas verificações ficam na Tarefa 13 do [plano da migração](docs/superpowers/plans/2026-12-07-reescrita-backend-vercel.md).
+
+## Publicação e operação
+
+O `main` continua a definir a produção. Os PRs da migração são integrados por ordem em `reescrita/vercel`; só o PR final passa a produção. Migrações de base de dados são manuais, com cópia anterior e pela ordem `dev` → `preview` → `main`, nunca no build.
+
+Os formulários de produção só abrem com SMTP, destinos explícitos, identidade do operador e contacto de privacidade configurados, `MH_LEGAL_READY=1` e `conteudo/base/legal.json` aprovado (`status: "approved"`, `productionApproved: true`). O conteúdo legal continua sujeito a revisão humana; alterar flags não a substitui. O envio interno de teste de campanhas tem a exceção documentada em [Comunicações](docs/COMUNICACOES.md).
+
+- [Guias da Vercel](docs/vercel/README.md)
+- [Segurança](docs/vercel/SEGURANCA.md)
+- [Comunicações e retenção](docs/COMUNICACOES.md)
+- [Preparação para publicação](docs/PARA-PUBLICAR.md)
+- [Contas, cópias, recuperação e incidentes](docs/vercel/OPERACAO.md)
+
+Os guias datados de outubro/novembro e o plano original são registos históricos. As instruções atuais estão neste README e em `docs/vercel/`. Dados privados antigos em `.runtime/` não são importados, publicados ou eliminados por esta limpeza do código.

@@ -4,6 +4,7 @@ import {
   initLocation,
 } from "./nearest.js?v=20261202";
 import { readFlyer } from "./flyer-store.js?v=20261014-r2";
+import { initMenu } from "./menu.js?v=20261211-r2";
 import { applyStoreOverrides, getContentDiagnostics } from "./content-store.js?v=20261014-r2";
 import {
   galleryMarkup,
@@ -117,27 +118,18 @@ function shell(content) {
   root.removeAttribute("aria-busy");
   const menu = document.querySelector(".menu"),
     nav = document.querySelector(".nav");
-  menu.onclick = () => {
-    const open = menu.getAttribute("aria-expanded") === "true";
-    menu.setAttribute("aria-expanded", String(!open));
-    menu.setAttribute("aria-label", open ? t.ui.menu : "Fechar menu");
-    nav.classList.toggle("open", !open);
-  };
-  nav.addEventListener("click", () => {
-    nav.classList.remove("open");
-    menu.setAttribute("aria-expanded", "false");
-    menu.setAttribute("aria-label", t.ui.menu);
+  const mobileMenu = initMenu({
+    button: menu,
+    menu: nav,
+    labels: { open: t.ui.menu, close: "Fechar menu" },
+    setOpen: (open) => nav.classList.toggle("open", open),
+    signal: pageEvents.signal,
   });
+  nav.addEventListener("click", () => mobileMenu.close());
   document.addEventListener(
     "keydown",
     (ev) => {
       if (ev.key === "Escape") {
-        if (nav.classList.contains("open")) {
-          nav.classList.remove("open");
-          menu.setAttribute("aria-expanded", "false");
-          menu.setAttribute("aria-label", t.ui.menu);
-          menu.focus();
-        }
         if (document.querySelector(".map-panel.map-expanded")) {
           document.querySelector(".map-panel").classList.remove("map-expanded");
           const expand = document.querySelector("#map-expand");
@@ -336,7 +328,7 @@ function home() {
   </div></section>
   <section class="newsletter-section" id="newsletter"><div class="wrap newsletter-layout"><div class="newsletter-copy"><span class="eyebrow">BOAS NOTÍCIAS, DIRETAS A SI</span><h2>O nosso horizonte.<br><em>Na sua caixa de entrada.</em></h2><p>Receba as novidades e o folheto. Mais perto das boas escolhas, sem perder uma oportunidade.</p></div><form class="newsletter-form" method="post" data-public-form="newsletter"><label class="newsletter-email-label">O seu e-mail<input type="email" name="email" autocomplete="email" placeholder="nome@exemplo.pt" maxlength="254" required></label><div class="form-trap" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div><label class="form-check"><input type="checkbox" name="consent" required><span>Quero receber por e-mail as novidades e o folheto Marco Horizonte. Posso cancelar a qualquer momento. <a href="/privacidade/#newsletter">Privacidade</a>.</span></label><p class="form-mode-note" data-form-mode role="status">A verificar disponibilidade…</p><p class="form-feedback" data-form-feedback role="status" tabindex="-1"></p><button class="btn" type="submit" disabled>Quero receber as novidades ↗</button></form></div></section>
  </div>`);
-  import("./forms.js?v=20261202-r4");
+  import("./forms.js?v=20261209-r1");
   initGallery(cfg.galeriaHorizonte);
   initStoreExplorer();
 }

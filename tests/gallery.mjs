@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const utilitySource = fs.readFileSync(new URL('../public/js/utils.js', import.meta.url), 'utf8');
 const utilities = await import(`data:text/javascript;base64,${Buffer.from(utilitySource).toString('base64')}`);
 const source = fs.readFileSync(new URL('../public/js/gallery.js', import.meta.url), 'utf8').replace(/^import .*\n/m, '').replace(/export function /g, 'function ');
-const config = JSON.parse(fs.readFileSync(new URL('../public/data/config.json', import.meta.url))).galeriaHorizonte;
+const config = JSON.parse(fs.readFileSync(new URL('../conteudo/base/config.json', import.meta.url))).galeriaHorizonte;
 const context = vm.createContext({ escape: utilities.esc, safeUrl: utilities.safeUrl });
 vm.runInContext(source, context);
 

@@ -9,7 +9,7 @@ assert.deepEqual(telephone('255 539 430'),{label:'255 539 430',href:'tel:+351255
 assert.equal(telephone('+351 912 345 678').cost,'Chamada para a rede móvel nacional.');
 assert.equal(telephone('800 123 456').cost,'Chamada gratuita.');
 for(const invalid of ['[A PREENCHER]','tel:javascript:alert(1)','123','+44255539430',null])assert.equal(telephone(invalid),null);
-const stores=JSON.parse(fs.readFileSync('public/data/lojas.json'));
+const stores=JSON.parse(fs.readFileSync('conteudo/base/lojas.json'));
 assert.equal(stores.filter(store=>telephone(store.telefone)).length,9);
 for(const store of stores){const url=new URL(storeDirections(store));assert.equal(url.searchParams.has('origin'),false);assert.ok(url.searchParams.get('destination'));}
 assert.equal(storePhoto({nome:'Loja',fotos:[{src:'https://untrusted.example/photo.jpg'}]}),null);
@@ -19,7 +19,7 @@ const storage={getItem:key=>backing.get(key)??null,setItem:(key,value)=>backing.
 let favorites=createFavorites(storage);assert.equal(favorites.has('1'),true);favorites.toggle('2');favorites=createFavorites(storage);assert.equal(favorites.has('2'),true);favorites.clear();assert.equal(backing.get('mh-favorites'),'[]');
 backing.set('mh-favorites','{"future":true}');favorites=createFavorites(storage);assert.equal(favorites.toggle('1').saved,false);assert.equal(backing.get('mh-favorites'),'{"future":true}','Unknown content is never overwritten');
 favorites=createFavorites({getItem:()=>null,setItem(){throw Error('QuotaExceededError');}});assert.equal(favorites.toggle('1').saved,false);assert.equal(favorites.has('1'),true,'Fallback is explicitly limited to the current visit');
-for(const file of ['public/index.html','public/login/index.html','public/painel/index.html'])assert.doesNotMatch(fs.readFileSync(file,'utf8'),/https:\/\/fonts\.(googleapis|gstatic)/);
+for(const file of ['public/index.html','public/login/index.html','privado/painel/index.html'])assert.doesNotMatch(fs.readFileSync(file,'utf8'),/https:\/\/fonts\.(googleapis|gstatic)/);
 const vendor=JSON.parse(fs.readFileSync('public/assets/vendor/manifest.json'));
 for(const entry of vendor)assert.ok(fs.existsSync('public/assets/vendor/'+entry.file));
 console.log('Contactos reais/formatação/custo/fallback, direções sem origem, favoritas antigas/corrupção/quota e assets locais: PASS');
@@ -28,7 +28,7 @@ const {createStoreMap}=await load('public/js/store-map.js');
 const selection={hidden:true,innerHTML:''},note={hidden:false};
 globalThis.document={querySelector:selector=>selector==='#map-selection'?selection:selector==='#explorer-map-note'?note:null,querySelectorAll:()=>[]};
 globalThis.matchMedia=()=>({matches:false});
-const controller=createStoreMap({cfg:JSON.parse(fs.readFileSync('public/data/config.json')),stores,t:{},icon:()=>'<svg></svg>',statusMarkup:()=>'',button:(label,href)=>`<a href="${href}">${label}</a>`,storeUrl:store=>`?loja=${store.slug}`,directions:storeDirections,address:store=>store.morada,favoriteButton:()=>'',photoMarkup:()=>'<span class="store-thumbnail"></span>'});
+const controller=createStoreMap({cfg:JSON.parse(fs.readFileSync('conteudo/base/config.json')),stores,t:{},icon:()=>'<svg></svg>',statusMarkup:()=>'',button:(label,href)=>`<a href="${href}">${label}</a>`,storeUrl:store=>`?loja=${store.slug}`,directions:storeDirections,address:store=>store.morada,favoriteButton:()=>'',photoMarkup:()=>'<span class="store-thumbnail"></span>'});
 controller.focusStore(stores[0].id);
 assert.equal(controller.selectedId,stores[0].id);
 assert.equal(selection.hidden,false);

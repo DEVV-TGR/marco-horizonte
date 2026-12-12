@@ -1,0 +1,136 @@
+// Foco do teclado no painel (Tarefa 13): depois de uma ação, quem usa só o teclado continua no mesmo sítio.
+// Defeitos encontrados no navegador: «Marcar como tratado» voltava ao separador Mensagens e o foco caía no body.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+import { createDocument, until } from './helpers/mini-dom.mjs';
+import { importPage } from './helpers/mini-dom.mjs';
+
+const submission = (id, kind, extra = {}) => ({ id, kind, status: 'new', name: `Pessoa ${id}`, email: `${id}@example.test`, phone: '', category: kind === 'career' ? 'Candidatura' : 'Pedido', stores: '["1"]', created: 1797000000, message: 'Texto sintético.', filename: kind === 'career' ? 'cv.pdf' : null, ...extra });
+
+function server() {
+  const data = {
+    config: { available: true, testMode: false }, counts: { active: 1, pending: 0 },
+    submissions: [submission('m1', 'message'), submission('c1', 'career'), submission('c2', 'career')],
+    subscribers: [], campaigns: [], mail: [{ id: 'mail1', subject: 'Confirme', recipient: 'x@example.test', created: 1797000000, state: 'local', error: null }]
+  };
+  const reply = (value, status = 200) => ({ ok: status < 400, status, json: async () => value });
+  const fetch = async (path, init = {}) => {
+    const body = init.body ? JSON.parse(init.body) : null;
+    if (path === '/api/communications') return reply(structuredClone(data));
+    if (path === '/api/communications/status') { data.submissions.find(s => s.id === body.id).status = body.status; return reply({ ok: true }); }
+    if (path === '/api/communications/delete') { data.submissions = data.submissions.filter(s => s.id !== body.id); return reply({ ok: true }); }
+    if (path.startsWith('/api/communications/mail/mail1?preview=1')) return reply({ subject: 'Confirme', body: 'Texto' });
+    throw new Error(`Pedido inesperado no teste: ${path}`);
+  };
+  return { data, fetch };
+}
+
+async function panel(mode = 'inbox') {
+  const document = createDocument();
+  const { fetch } = server();
+  Object.assign(globalThis, { document, fetch, location: { origin: 'http://localhost' } });
+  const { renderCommunications } = await importPage(fs, 'privado/js/panel-communications.js', { 'utils.js': 'public/js/utils.js', 'forms.js': 'public/js/forms.js' });
+  const container = document.createElement('div');
+  document.body.append(container);
+  await renderCommunications(container, mode, [{ id: '1', nome: 'Lousada' }]);
+  const tab = kind => container.querySelector(`[data-inbox-tab="${kind}"]`);
+  return { document, container, tab };
+}
+
+test('«Marcar como tratado» mantém o separador Candidaturas e devolve o foco ao botão da mesma linha', async () => {
+  const { document, container, tab } = await panel();
+  tab('career').click();
+  const button = container.querySelector('[data-handle="c2"]');
+  button.focus();
+  button.click();
+  await until(() => container.querySelector('[data-handle="c2"]')?.textContent === 'Marcar por ler', 'novo estado');
+  assert.equal(tab('career').getAttribute('aria-pressed'), 'true');
+  assert.equal(tab('message').getAttribute('aria-pressed'), 'false');
+  assert.equal(container.querySelector('[data-handle="m1"]'), null, 'a lista continua a mostrar só candidaturas');
+  const again = container.querySelector('[data-handle="c2"]');
+  assert.equal(document.activeElement, again);
+  assert.equal(again.closest('details').open, true, 'o pedido continua aberto');
+});
+
+test('eliminar um pedido mantém o separador e põe o foco na mensagem de confirmação', async () => {
+  const { document, container, tab } = await panel();
+  tab('career').click();
+  container.querySelector('[data-delete="c1"]').click();
+  const dialog = container.querySelector('dialog');
+  dialog.querySelector('[data-confirm]').click();
+  await until(() => !container.querySelector('[data-delete="c1"]') && !container.querySelector('dialog'), 'pedido eliminado');
+  assert.equal(tab('career').getAttribute('aria-pressed'), 'true');
+  assert.ok(container.querySelector('[data-delete="c2"]'));
+  const feedback = container.querySelector('[data-comms-feedback]');
+  assert.equal(document.activeElement, feedback);
+  assert.equal(feedback.textContent, 'Pedido eliminado.');
+});
+
+test('«Atualizar» mantém o separador e devolve o foco ao botão Atualizar', async () => {
+  const { document, container, tab } = await panel();
+  tab('career').click();
+  container.querySelector('[data-refresh]').focus();
+  container.querySelector('[data-refresh]').click();
+  await until(() => document.activeElement.matches('[data-refresh]'), 'foco no botão Atualizar');
+  assert.equal(tab('career').getAttribute('aria-pressed'), 'true');
+});
+
+test('a mensagem de estado recebe o foco sem impedir o navegador de a mostrar', async () => {
+  const { document, container, tab } = await panel();
+  tab('career').click();
+  container.querySelector('[data-delete="c1"]').click();
+  container.querySelector('dialog').querySelector('[data-confirm]').click();
+  await until(() => document.activeElement.matches('[data-comms-feedback]'), 'foco na mensagem');
+  assert.deepEqual(document.activeElement.focusCalls.filter(options => options?.preventScroll), []);
+});
+
+test('os diálogos de pré-visualização têm nome acessível (aria-labelledby aponta para o título)', async () => {
+  const named = dialog => {
+    const id = dialog.getAttribute('aria-labelledby');
+    return !!id && dialog.querySelector(`#${id}`)?.textContent.trim().length > 0;
+  };
+  const inbox = await panel();
+  inbox.container.querySelector('[data-mail-preview="mail1"]').click();
+  await until(() => inbox.container.querySelector('dialog'), 'diálogo da caixa de saída');
+  assert.ok(named(inbox.container.querySelector('dialog')));
+
+  const newsletter = await panel('newsletter');
+  newsletter.container.querySelector('[data-preview]').click();
+  assert.ok(named(newsletter.container.querySelector('dialog')));
+});
+
+// Funções do próprio panel.js (o módulo inteiro precisa de sessão, dados e PDF.js para arrancar).
+async function inlineConfirmation() {
+  const { default: vm } = await import('node:vm');
+  const { esc } = await import(`data:text/javascript;base64,${Buffer.from(fs.readFileSync('public/js/utils.js')).toString('base64')}`);
+  const source = fs.readFileSync('privado/js/panel.js', 'utf8');
+  const fn = name => source.match(new RegExp(`^function ${name}\\(.*$`, 'm'))?.[0] ?? '';
+  const document = createDocument();
+  document.body.innerHTML = '<main id="workspace" tabindex="-1"><button id="reset-store">Repor</button><div id="confirm"></div></main>';
+  const context = vm.createContext({ document, e: esc, toast() {}, friendlyError: (_, fallback) => fallback, panelEvents: new AbortController() });
+  vm.runInContext(`${fn('restoreFocus')}\n${fn('confirmInline')}`, context);
+  const open = callback => { document.querySelector('#reset-store').focus(); context.confirmInline(document.querySelector('#confirm'), 'Repor?', callback); };
+  return { document, open, buttons: () => document.querySelector('#confirm').querySelectorAll('button') };
+}
+
+test('cancelar uma confirmação do painel devolve o foco ao botão que a abriu', async () => {
+  const { document, open, buttons } = await inlineConfirmation();
+  open(async () => {});
+  assert.equal(document.activeElement.textContent, 'Confirmar reposição');
+  buttons()[1].click();
+  assert.equal(document.activeElement, document.querySelector('#reset-store'));
+});
+
+test('depois de confirmar e o painel ser desenhado de novo, o foco vai para o botão equivalente ou para o conteúdo', async () => {
+  const { document, open, buttons } = await inlineConfirmation();
+  open(async () => { document.querySelector('#workspace').innerHTML = '<button id="reset-store">Repor</button><div id="confirm"></div>'; });
+  buttons()[0].click();
+  await until(() => document.activeElement !== document.body, 'foco reposto');
+  assert.equal(document.activeElement, document.querySelector('#reset-store'));
+
+  open(async () => { document.querySelector('#workspace').innerHTML = '<p>Sem botões.</p>'; });
+  buttons()[0].click();
+  await until(() => document.activeElement !== document.body, 'foco no conteúdo');
+  assert.equal(document.activeElement, document.querySelector('#workspace'));
+});

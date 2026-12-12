@@ -1,3 +1,5 @@
+> **Registo histórico, anterior à Tarefa 12.** Os comandos do servidor e da preview antigos foram retirados. Para operação atual, seguir o [README](../README.md) e os [guias da Vercel](vercel/README.md).
+
 # Marco Horizonte — demo
 
 ## Atualização de 14 de outubro de 2026
