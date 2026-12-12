@@ -632,7 +632,7 @@ test('nenhum console.log contém o e-mail do destinatário', /* espiar console *
 # Parte D — Passagem a produção
 
 - [ ] **D.1** Todos os PRs das tarefas 1 a 13 integrados em `reescrita/vercel`, com a checklist da T13 completa e assinada por quem verificou.
-- [ ] **D.2** Criar o ramo Neon `backup-AAAAMMDD` a partir de `main` (vazio, mas fica o hábito) e aplicar `npm run db:migrate` no `main`, confirmando o host.
+- [x] **D.2** Criar o ramo Neon `backup-AAAAMMDD` a partir de `main` (vazio, mas fica o hábito) e aplicar `npm run db:migrate` no `main`, confirmando o host. Feito a 12/12/2026: cópia `backup-20261212-main` e migrações `0001`–`0003` aplicadas no SQL Editor (ver REGISTO.md).
 - [ ] **D.3** Criar as contas reais no `main` com `scripts/conta.mjs` + consola Neon. Cada pessoa recebe a própria palavra-passe por um canal seguro, nunca por e-mail em claro.
 - [ ] **D.4** Confirmar as variáveis de **Production** (A6), com `MH_LEGAL_READY=0` enquanto o legal não estiver aprovado.
 - [ ] **D.5** Abrir o PR `reescrita/vercel → main` com o resumo de tudo, a lista de variáveis e o plano de reversão. Revisão por uma segunda pessoa.
