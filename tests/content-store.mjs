@@ -4,7 +4,7 @@ const storage=new Map();
 globalThis.localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)};
 const source=fs.readFileSync(new URL('../public/js/content-store.js',import.meta.url),'utf8');
 const {CONTENT_KEY,readContent,saveStore,applyStoreOverrides,removeStoreOverride,resetContent,getContentSummary,getContentDiagnostics}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
-const stores=JSON.parse(fs.readFileSync(new URL('../public/data/lojas.json',import.meta.url)));
+const stores=JSON.parse(fs.readFileSync(new URL('../conteudo/base/lojas.json',import.meta.url)));
 const original=JSON.stringify(stores);
 assert.deepEqual(applyStoreOverrides(stores),stores);
 const changed={...stores[0],morada:'Rua de teste 42',telefone:'255 123 456',slug:'outro-slug',horario:{...stores[0].horario,semana:{...stores[0].horario.semana,0:[]}}};

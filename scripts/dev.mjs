@@ -1,36 +1,43 @@
-import { readFileSync, existsSync } from 'node:fs';
-import { spawn } from 'node:child_process';
-import { createServer } from 'node:net';
+// Arranque local: a função da Vercel (api/index.js) com `vercel dev`, igual à preview e à produção.
+// O lançador mantém a porta/origem e a guarda contra recursão do Development Command da Vercel.
+//
+// Uso: npm run dev            (porta 3000, a origem que o servidor aceita em Development)
+//
+// Primeira vez, uma só vez por computador (ver o README):
+//   npm i -g vercel   →   vercel login   →   vercel link (equipa dev-plus1, projeto marco-horizonte)
+//
+// O `vercel dev` lê sozinho as variáveis do ambiente Development da Vercel (ramo `dev` do Neon,
+// Blob stores de testes, chaves de desenvolvimento). Nenhum valor fica neste repositório.
+import { existsSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+
 const root = fileURLToPath(new URL('../', import.meta.url));
-// Environment values provided by the host always take precedence over .env.
-if (existsSync(`${root}.env`)) for (const line of readFileSync(`${root}.env`, 'utf8').split(/\r?\n/)) {
-  const match = line.match(/^\s*([A-Z][A-Z0-9_]*)\s*=\s*(.*?)\s*$/);
-  if (match && process.env[match[1]] === undefined) process.env[match[1]] = match[2].replace(/^(['"])(.*)\1$/, '$2');
+const PORT = '3000'; // MH_SITE_URL por omissão em Development: http://localhost:3000 (server/config.js)
+const GUARD = 'MH_DEV_LAUNCHER';
+
+function stop(message) {
+  console.error(message);
+  process.exit(1);
 }
-const production = process.argv.includes('--production');
-const portIndex = process.argv.indexOf('--port');
-let port = Number(portIndex >= 0 ? process.argv[portIndex + 1] : process.env.PORT || 8011);
-if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Indique uma porta entre 1 e 65535.');
-const host = process.env.HOST || '127.0.0.1';
-async function available(candidate) {
-  return new Promise((resolve, reject) => {
-    const socket = createServer();
-    socket.once('error', error => error.code === 'EADDRINUSE' ? resolve(false) : reject(error));
-    socket.listen(candidate, host, () => socket.close(() => resolve(true)));
-  });
+
+// O `vercel dev` pode correr o script `dev` do package.json como comando de desenvolvimento. Se o fizer,
+// este script seria chamado por ele próprio, sem fim. A variável marca a primeira chamada e trava a segunda.
+if (process.env[GUARD]) {
+  stop('O `vercel dev` tentou correr `npm run dev` (ciclo). Na Vercel, em Settings → Build and Deployment, '
+    + 'deixe o «Development Command» vazio (preset «Other»).');
 }
-if (!production && portIndex < 0) {
-  const initial = port;
-  while (!(await available(port))) {
-    if (port >= Math.min(65535, initial + 20)) throw new Error('Não foi encontrada uma porta livre. Use --port.');
-    port++;
-  }
-  if (port !== initial) console.log(`A porta ${initial} está ocupada. A usar ${port} para esta sessão.`);
+
+const cli = spawnSync('vercel', ['--version'], { stdio: 'ignore' });
+if (cli.error || cli.status !== 0) {
+  stop('Falta a CLI da Vercel. Instale-a uma vez com `npm i -g vercel` e entre com `vercel login`.');
 }
-const child = spawn(process.env.PYTHON || 'python3', ['server.py', '--host', host, '--port', String(port)], {
-  cwd: root, stdio: 'inherit', env: { ...process.env, MH_CONTENT_MODE: process.env.MH_CONTENT_MODE || 'server', ...(production ? { MH_ENV: 'production' } : {}) }
-});
+if (!existsSync(`${root}.vercel/project.json`)) {
+  stop('Esta pasta ainda não está ligada ao projeto da Vercel. Corra `vercel link` '
+    + '(equipa dev-plus1, projeto marco-horizonte) e depois `npm run dev` outra vez.');
+}
+
+const child = spawn('vercel', ['dev', '--listen', PORT], { cwd: root, stdio: 'inherit', env: { ...process.env, [GUARD]: '1' } });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
-child.on('error', error => { console.error(`Não foi possível iniciar Python 3.9+: ${error.message}`); process.exitCode = 1; });
-child.on('exit', code => { process.exitCode = code || 0; });
+child.on('error', error => stop(`Não foi possível iniciar o vercel dev: ${error.message}`));
+child.on('exit', code => { process.exitCode = code ?? 0; });
