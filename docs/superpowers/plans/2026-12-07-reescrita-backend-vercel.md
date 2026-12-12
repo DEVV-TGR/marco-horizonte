@@ -633,8 +633,8 @@ test('nenhum console.log contém o e-mail do destinatário', /* espiar console *
 
 - [ ] **D.1** Todos os PRs das tarefas 1 a 13 integrados em `reescrita/vercel`, com a checklist da T13 completa e assinada por quem verificou.
 - [x] **D.2** Criar o ramo Neon `backup-AAAAMMDD` a partir de `main` (vazio, mas fica o hábito) e aplicar `npm run db:migrate` no `main`, confirmando o host. Feito a 12/12/2026: cópia `backup-20261212-main` e migrações `0001`–`0003` aplicadas no SQL Editor (ver REGISTO.md).
-- [ ] **D.3** Criar as contas reais no `main` com `scripts/conta.mjs` + consola Neon. Cada pessoa recebe a própria palavra-passe por um canal seguro, nunca por e-mail em claro.
-- [ ] **D.4** Confirmar as variáveis de **Production** (A6), com `MH_LEGAL_READY=0` enquanto o legal não estiver aprovado.
+- [x] **D.3** Criar as contas reais no `main` com `scripts/conta.mjs` + consola Neon. Cada pessoa recebe a própria palavra-passe por um canal seguro, nunca por e-mail em claro. Feito a 12/12/2026: 4 contas ativas no `main` (ver REGISTO.md).
+- [x] **D.4** Confirmar as variáveis de **Production** (A6), com `MH_LEGAL_READY=0` enquanto o legal não estiver aprovado. Feito a 12/12/2026: 16 variáveis criadas em Production, `MH_LEGAL_READY=0` (ver REGISTO.md).
 - [ ] **D.5** Abrir o PR `reescrita/vercel → main` com o resumo de tudo, a lista de variáveis e o plano de reversão. Revisão por uma segunda pessoa.
 - [ ] **D.6** Integrar e ver o deploy de produção. Correr `node scripts/smoke.mjs https://marcohorizonte.pt`.
 - [ ] **D.7** Em produção: login, editar uma loja de forma reversível e repor, e confirmar que `/painel/` está fechado. Fazer «Enviar teste» de uma campanha para `MH_TEST_EMAIL` (D9).
