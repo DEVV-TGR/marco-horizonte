@@ -4,29 +4,29 @@ Onde fica cada dado guardado pelo Marco Horizonte na Vercel, e como se aplica o 
 
 ## Inventário de todos os dados guardados
 
-| Dado | Hoje (Python) | Na Vercel | Dados pessoais? | Retenção |
-|---|---|---|---|---|
-| Contas do painel (e-mail, hash, ativa) | ficheiro `MH_ACCOUNTS_FILE` | tabela `accounts` (Neon) | sim (e-mail profissional) | enquanto a pessoa tiver acesso |
-| Sessões do painel | memória do processo | tabela `sessions`, só com o **hash SHA-256** do token | sim (e-mail) | 8 h, depois apagadas pelo cron |
-| Tentativas de login por IP | memória | tabela `rate_limits`, com o IP em **HMAC** e nunca em claro | pseudonimizado | fim da janela de 60 s |
-| Limite dos formulários por IP | memória, com *salt* aleatório | tabela `rate_limits`, HMAC com `MH_HASH_KEY` | pseudonimizado | fim da janela de 10 min |
-| Alterações às lojas | SQLite `stores` | tabela `store_overrides` (jsonb) + parte `lojas` do snapshot `publicado/conteudo.json` no Blob privado (lido só pela função) | não | até serem repostas |
-| Snapshot do folheto publicado | — | partes `folheto` (folheto da base + metadados publicados) e `pdf` (`{ url }` do PDF publicado) do mesmo `publicado/conteudo.json` no Blob privado (lido só pela função) | não | regravados a cada publicação |
-| Data da última publicação | SQLite `state` | tabela `content_state` | não | — |
-| Folheto (metadados + PDF) | SQLite `flyer` (PDF em BLOB) | tabela `flyer` (metadados + URL) + PDF em `mh-publico-*`, em `folhetos/` | não | até ser substituído (o anterior é apagado) |
-| Mensagens de contacto | SQLite `submissions` | tabela `submissions` | **sim** | 180 dias |
-| Candidaturas | SQLite `submissions` + CV em BLOB | tabela `submissions` + CV em `mh-privado-*`, em `cv/<id>.pdf` | **sim** (CV) | 180 dias; o CV é apagado com o pedido |
-| Subscritores da newsletter | SQLite `subscribers` | tabela `subscribers`, com tokens só em hash | **sim** | pendentes 48 h; cancelados 90 dias |
-| Registo do consentimento | coluna `consent` + `version` | as mesmas colunas | **sim** | o mesmo que o subscritor |
-| Campanhas | SQLite `campaigns` | tabela `campaigns` | não | sem limite |
-| Fila e histórico de e-mails (MIME completo) | SQLite `mail` | tabela `mail` (MIME em `bytea`, apagado depois de enviado) | **sim** | 7 dias, exceto em fila ou a enviar |
-| Chave dos links de cancelamento | ficheiro `newsletter.key` | variável `MH_NEWSLETTER_KEY` (Sensitive) | segredo | permanente: **não rodar** sem plano |
-| Folhetos pendentes (carregados e ainda não validados) | — | `mh-publico-*`, em `folhetos/pendentes/` | não | apagados pelo cron ao fim de 24 h |
-| Dados base (lojas, folheto exemplo, config, legal) | `public/data/*.json` | `conteudo/base/*.json`, incluídos na função | não | no Git |
+| Dado | Armazenamento | Dados pessoais? | Retenção |
+|---|---|---|---|
+| Contas do painel (e-mail, hash, ativa) | tabela `accounts` (Neon) | sim (e-mail profissional) | enquanto a pessoa tiver acesso |
+| Sessões do painel | tabela `sessions`, só com o **hash SHA-256** do token | sim (e-mail) | 8 h, depois apagadas pelo cron |
+| Tentativas de login por IP | tabela `rate_limits`, com o IP em **HMAC** e nunca em claro | pseudonimizado | fim da janela de 60 s |
+| Limite dos formulários por IP | tabela `rate_limits`, HMAC com `MH_HASH_KEY` | pseudonimizado | fim da janela de 10 min |
+| Alterações às lojas | tabela `store_overrides` (jsonb) + parte `lojas` do snapshot `publicado/conteudo.json` no Blob privado (lido só pela função) | não | até serem repostas |
+| Snapshot do folheto publicado | partes `folheto` (folheto da base + metadados publicados) e `pdf` (`{ url }` do PDF publicado) do mesmo `publicado/conteudo.json` no Blob privado (lido só pela função) | não | regravados a cada publicação |
+| Data da última publicação | tabela `content_state` | não | — |
+| Folheto (metadados + PDF) | tabela `flyer` (metadados + URL) + PDF em `mh-publico-*`, em `folhetos/` | não | até ser substituído (o anterior é apagado) |
+| Mensagens de contacto | tabela `submissions` | **sim** | 180 dias |
+| Candidaturas | tabela `submissions` + CV em `mh-privado-*`, em `cv/<id>.pdf` | **sim** (CV) | 180 dias; o CV é apagado com o pedido |
+| Subscritores da newsletter | tabela `subscribers`, com tokens só em hash | **sim** | pendentes 48 h; cancelados 90 dias |
+| Registo do consentimento | `subscribers.consent` e `subscribers.version` | **sim** | o mesmo que o subscritor |
+| Campanhas | tabela `campaigns` | não | sem limite |
+| Fila e histórico de e-mails (MIME completo) | tabela `mail` (MIME em `bytea`, apagado depois de enviado) | **sim** | 7 dias, exceto em fila ou a enviar |
+| Chave dos links de cancelamento | variável `MH_NEWSLETTER_KEY` (Sensitive) | segredo | permanente: **não rodar** sem plano |
+| Folhetos pendentes (carregados e ainda não validados) | `mh-publico-*`, em `folhetos/pendentes/` | não | apagados pelo cron ao fim de 24 h |
+| Dados base (lojas, folheto exemplo, config, legal) | `conteudo/base/*.json`, incluídos na função | não | no Git |
 
 Tudo o que não está nesta tabela não é guardado.
 
-## Esquema da base de dados (`db/migrations/0001_inicial.sql`)
+## Esquema da base de dados (`db/migrations/`)
 
 Todas as datas em `timestamptz`. Nas respostas JSON são convertidas em segundos *epoch* (`created`, `confirmed`, `withdrawn`).
 

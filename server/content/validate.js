@@ -1,5 +1,5 @@
 // Validação das lojas e do folheto: porta de validate_store, validate_stores, validate_slots e validate_flyer
-// (backend/content.py). As mensagens são exatamente as do Python, porque o painel mostra-as ao utilizador.
+// Referência histórica ao backend removido: (backend/content.py). As mensagens são exatamente as do Python, porque o painel mostra-as ao utilizador.
 
 export class ContentError extends Error {
   constructor(message) {

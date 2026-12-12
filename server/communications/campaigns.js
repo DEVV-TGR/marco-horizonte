@@ -1,5 +1,5 @@
 // Campanhas da newsletter (Tarefa 10): guardar o rascunho e enviar (teste ou real).
-// Porta Communications.campaign e send_campaign de backend/communications.py.
+// Referência histórica ao backend removido: Porta Communications.campaign e send_campaign de backend/communications.py.
 import { createHash, randomBytes } from 'node:crypto';
 import { CommunicationError, emailAddress, field } from './fields.js';
 import { LOCAL_DESTINATION, ready } from './forms.js';

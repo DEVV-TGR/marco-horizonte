@@ -2,6 +2,8 @@
 
 Só nomes: os valores nunca são escritos no repositório. As marcadas com † são criadas como **Sensitive** na Vercel. A função valida tudo no arranque; se algo falta ou é inválido, a API responde 503 «Serviço em configuração. Tente mais tarde.» e o registo mostra apenas o nome da variável.
 
+Em Development a Vercel não permite marcar variáveis como Sensitive; os valores continuam privados e não são colocados no Git. As credenciais de produção não são descarregadas para o portátil.
+
 ## Por ambiente
 
 | Variável | Production | Preview | Development (local) |
@@ -35,6 +37,6 @@ Só nomes: os valores nunca são escritos no repositório. As marcadas com † s
 - `MH_LEGAL_READY=1` abre a parte legal dos formulários; qualquer outro valor mantém-na fechada.
 - Correio: `MH_MAIL_MODE` é `local` (omissão) ou `smtp`; `MH_SMTP_SECURITY` é `ssl` (omissão) ou `starttls`; `MH_SMTP_PORT` omite-se para 465 (`ssl`) ou 587 (`starttls`); `MH_SMTP_HOURLY_LIMIT` é um inteiro positivo (omissão 100). Anfitrião, utilizador, palavra-passe e destinos em falta não são erro de configuração: as tarefas de correio decidem se o envio está disponível.
 
-## Variáveis do servidor Python que deixam de existir
+## Histórico: variáveis removidas com o servidor anterior
 
-`MH_SECURE_COOKIE`, `MH_ACCOUNTS_FILE`, `MH_CONTENT_MODE`, `MH_DATA_DIR`, `MH_ADMIN_USERNAME`, `MH_ADMIN_PASSWORD`, `PORT`. O `npm run dev` já lança a função da Vercel (`vercel dev`), com as variáveis do ambiente Development; o servidor Python fica só para os testes Python até à Tarefa 12.
+`MH_SECURE_COOKIE`, `MH_ACCOUNTS_FILE`, `MH_CONTENT_MODE`, `MH_DATA_DIR`, `MH_ADMIN_USERNAME`, `MH_ADMIN_PASSWORD`, `MH_ADMIN_EMAIL`, `MH_LOG_REQUESTS`, `PORT`. Não são lidas pelo backend atual. `npm run dev` lança apenas a função da Vercel, com as variáveis Development. Não existe servidor alternativo ou conta de demonstração configurada por estas variáveis.

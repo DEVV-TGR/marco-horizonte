@@ -1,5 +1,5 @@
 // Validação partilhada pelos formulários, pela newsletter e pela fila de e-mails.
-// Porta de field() e email_address() de backend/communications.py, com as mesmas mensagens.
+// Referência histórica ao backend removido: Porta de field() e email_address() de backend/communications.py, com as mesmas mensagens.
 
 export class CommunicationError extends Error {
   constructor(message, { retryAfter } = {}) {

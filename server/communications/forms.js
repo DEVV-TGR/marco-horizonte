@@ -1,5 +1,5 @@
 // Formulários públicos: mensagens de contacto (JSON) e candidaturas (multipart, com o CV em PDF).
-// Porta de Communications.ready/guard/submit (backend/communications.py), com as mesmas mensagens.
+// Referência histórica ao backend removido: Porta de Communications.ready/guard/submit (backend/communications.py), com as mesmas mensagens.
 //
 //   POST /api/messages  → JSON até 64 KB  → guard → submit → submissions + mail (uma transação)
 //   POST /api/careers   → multipart até 4,5 MB (Origin obrigatória) → guard → CV no Blob privado (cv/<id>.pdf)

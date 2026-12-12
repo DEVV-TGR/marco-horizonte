@@ -1,5 +1,5 @@
 // Tarefa 5: conteúdo das lojas, dados públicos e snapshot.
-// Porta tests/test_shared_content.py (o que se aplica sem SQLite e sem PDF) e acrescenta os casos do plano.
+// Proveniência histórica: tests/test_shared_content.py do backend removido (o que se aplica sem SQLite e sem PDF) e acrescenta os casos do plano.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -263,6 +263,7 @@ test('/data/legal.json sobrepõe o operador com MH_OPERATOR_* e MH_PRIVACY_EMAIL
 
 test('fotografia com URL externo é recusada com a mensagem atual', () => {
   const store = copy(BASE.stores[0]);
+  // O caminho server.py é um payload de ataque histórico, não um ficheiro lido por este teste.
   for (const src of ['https://tracker.example/photo.jpg', 'assets/../server.py', 'assets\\x.jpg', 'assets/x.jpg?track=1', 'assets/x.jpg#a', 'img/x.jpg']) {
     store.fotos = [{ src, alt: 'photo' }];
     assert.throws(() => validateStore(store, BASE.storesById, BASE.serviceIds), new ContentError('As fotografias devem usar os recursos públicos locais.'), src);

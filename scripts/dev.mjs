@@ -1,6 +1,5 @@
 // Arranque local: a função da Vercel (api/index.js) com `vercel dev`, igual à preview e à produção.
-// Antecipado da Tarefa 12 (revisão dos PRs #7 e #8): o servidor Python já não sabe receber o folheto
-// nem as candidaturas no formato novo.
+// O lançador mantém a porta/origem e a guarda contra recursão do Development Command da Vercel.
 //
 // Uso: npm run dev            (porta 3000, a origem que o servidor aceita em Development)
 //

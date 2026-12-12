@@ -1,5 +1,5 @@
 // Tarefa 11: cron de hora a hora (GET /api/cron/hourly) e limpezas de retenção (server/maintenance.js).
-// Porta Communications.purge de backend/communications.py e acrescenta as limpezas que só existem na Vercel
+// Referência histórica ao backend removido: Porta Communications.purge de backend/communications.py e acrescenta as limpezas que só existem na Vercel
 // (sessões, limites, folhetos pendentes, CV e PDF sem dono). Cada regra é testada no limite com um relógio falso:
 // um segundo antes do prazo mantém-se, um segundo depois é apagado.
 import assert from 'node:assert/strict';
