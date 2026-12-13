@@ -66,6 +66,22 @@ test('botão, ligação de recurso e rodapé', () => {
   assert.ok(html.includes('Operador de teste, Lda.') && html.includes('Rua de Teste, 1') && html.includes('Privacidade: privacidade@example.test'));
 });
 
+test('rodapé HTML com morada de várias linhas mantém o contacto de privacidade', () => {
+  const multi = loadConfig({ ...devEnv, ...OPERATOR, MH_OPERATOR_ADDRESS: 'Rua de Teste, 1\n4000-000 Porto <Portugal>' });
+  const html = renderHtml(multi, base);
+  const foot = html.slice(html.indexOf('class="foot'));
+  assert.ok(foot.includes('<strong>Operador de teste, Lda.</strong>'));
+  assert.ok(foot.includes('Rua de Teste, 1<br>4000-000 Porto &lt;Portugal&gt;'));
+  assert.ok(foot.includes('Privacidade: privacidade@example.test'));
+  // A versão de texto continua igual: nome, morada (com as suas linhas) e privacidade.
+  assert.equal(identity(multi), 'Operador de teste, Lda.\nRua de Teste, 1\n4000-000 Porto <Portugal>\nPrivacidade: privacidade@example.test');
+});
+
+test('rodapé HTML sem operador configurado usa os textos de recurso', () => {
+  const html = renderHtml(loadConfig(devEnv), base);
+  assert.ok(html.includes('<strong>Marco Horizonte · ambiente de teste</strong><br>Morada do operador por configurar<br>Privacidade: contactar a equipa da loja'));
+});
+
 test('detalhes e mensagem', () => {
   const html = renderHtml(config, { ...base, details: [['E-mail', 'a@b.pt', 'mailto:a@b.pt']], message: 'Pão & leite' });
   assert.ok(html.includes('href="mailto:a@b.pt"'));

@@ -15,10 +15,20 @@ const COLORS = {
   btnBg: '#b84a16', btnText: '#ffffff', radius: 10, quoteBg: '#f8f5ee', footText: '#dce3ec', footLink: '#ffb77d'
 };
 
+/** Os três campos da identidade do operador, já com os textos de recurso. Cada um pode ter várias linhas. */
+function identityParts(config) {
+  const { name, address, privacyEmail } = config.operator;
+  return {
+    name: name || 'Marco Horizonte · ambiente de teste',
+    address: address || 'Morada do operador por configurar',
+    privacy: `Privacidade: ${privacyEmail || 'contactar a equipa da loja'}`
+  };
+}
+
 /** Rodapé com a identidade do operador, em todos os e-mails (texto do Python). */
 export function identity(config) {
-  const { name, address, privacyEmail } = config.operator;
-  return `${name || 'Marco Horizonte · ambiente de teste'}\n${address || 'Morada do operador por configurar'}\nPrivacidade: ${privacyEmail || 'contactar a equipa da loja'}`;
+  const { name, address, privacy } = identityParts(config);
+  return `${name}\n${address}\n${privacy}`;
 }
 
 /** Escapa `& < > " '` para pôr texto em HTML ou em atributos. */
@@ -106,8 +116,10 @@ function footerLines(config, c, footer) {
     const link = footer.link ? ` <a href="${href(footer.link.url)}" style="color:${c.footLink};text-decoration:underline;">${escapeHtml(footer.link.label)}</a>` : '';
     h += `<p class="f-text" style="${s}">${escapeHtml(footer.note)}${link}</p>`;
   }
-  const [name, address, privacy] = identity(config).split('\n').map(escapeHtml);
-  h += `<p class="f-text" style="${s}margin-bottom:0;"><strong>${name}</strong><br>${address}<br>${privacy}</p>`;
+  // Campo a campo (e não a partir de `identity`), porque a morada pode ter várias linhas.
+  const lines = value => escapeHtml(value).replace(/\r?\n/g, '<br>');
+  const { name, address, privacy } = identityParts(config);
+  h += `<p class="f-text" style="${s}margin-bottom:0;"><strong>${lines(name)}</strong><br>${lines(address)}<br>${lines(privacy)}</p>`;
   return h;
 }
 
