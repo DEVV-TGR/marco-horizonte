@@ -221,6 +221,14 @@ test('notification devolve HTML escapado', () => {
   assert.ok(career.includes(reference));
 });
 
+test('notification codifica o endereço do visitante no mailto:', () => {
+  const config = loadConfig(devEnv);
+  const { subject, html } = notification('message', { reference: 'c'.repeat(32), category: 'Sugestão', name: 'Ana', email: 'a?cc=b%40x.pt@site.pt', phone: '', stores: ['5'], message: 'Olá' }, config);
+  const out = renderHtml(config, { subject, ...html });
+  assert.ok(out.includes('href="mailto:a%3Fcc%3Db%2540x.pt@site.pt"'), out);
+  assert.ok(!out.includes('mailto:a?cc='));  // o texto visível mantém o endereço tal como foi escrito
+});
+
 // ---------------------------------------------------------------------------------------------
 // Candidaturas (POST /api/careers, multipart)
 // ---------------------------------------------------------------------------------------------

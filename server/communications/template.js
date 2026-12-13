@@ -46,6 +46,7 @@ function paras(text, style) {
 
 /** Texto de pré-visualização da caixa de entrada, escondido no corpo. */
 function preheader(text) {
+  if (typeof text !== 'string' || text === '') return '';
   return `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:transparent;opacity:0;">${escapeHtml(text)}&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;</div>`;
 }
 
@@ -130,6 +131,7 @@ export function renderHtml(config, content_) {
   const base = escapeHtml(config.siteUrl + IMAGES);
   let hero = '';
   if (e.hero) {
+    if (!Object.hasOwn(HERO, e.hero)) throw new TypeError(`hero desconhecido: ${String(e.hero)}`);
     const { file, alt } = HERO[e.hero];
     const extra = campaign ? `background:#e9dfcf;color:#52617a;font-family:${FONT};font-size:14px;line-height:20px;` : '';
     hero = `<tr><td style="padding:0;font-size:0;line-height:0;"><img src="${base}${file}" width="600" alt="${escapeHtml(alt)}" style="display:block;width:100%;max-width:600px;height:auto;border:0;${extra}"></td></tr>`;
@@ -140,7 +142,7 @@ export function renderHtml(config, content_) {
           ${STRIP.map(t => `<td class="stack" width="33%" align="center" style="padding:4px 6px;"><p style="margin:0;font-family:${FONT};font-size:13px;font-weight:700;line-height:1.35;color:#173c72;">${escapeHtml(t)}</p></td>`).join('')}
         </tr></table>
       </td></tr>` : '';
-  const inner = `${preheader(e.preheader ?? '')}
+  const inner = `${preheader(e.preheader)}
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="bg" style="background:#f8f5ee;">
   <tr><td align="center" style="padding:24px 12px;" class="pad-out">
     <!--[if mso]><table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0"><tr><td><![endif]-->
@@ -176,5 +178,5 @@ export function renderHtml(config, content_) {
   @media (prefers-color-scheme: dark){ ${DARK} }
 </style>
 </head>
-<body style="margin:0;padding:0;background:#f8f5ee;">${inner}</body></html>`;
+<body class="bg" style="margin:0;padding:0;background:#f8f5ee;">${inner}</body></html>`;
 }

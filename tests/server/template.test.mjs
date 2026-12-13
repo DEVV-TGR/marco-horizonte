@@ -85,3 +85,20 @@ test('modo escuro e telemóvel', () => {
   assert.ok(html.includes('max-width:620px'));
   assert.ok(html.includes('<meta name="color-scheme" content="light dark">'));
 });
+
+test('o preheader só sai quando existe, com o texto e o enchimento', () => {
+  assert.ok(!renderHtml(config, base).includes('&#8203;'));
+  assert.ok(!renderHtml(config, { ...base, preheader: '' }).includes('&#8203;'));
+  const html = renderHtml(config, { ...base, preheader: 'Resumo da semana' });
+  assert.ok(html.includes('Resumo da semana&#8203;&nbsp;'));
+});
+
+test('no modo escuro o corpo da página também muda de fundo', () => {
+  const html = renderHtml(config, base);
+  assert.ok(/<body[^>]*class="bg"/.test(html));
+  assert.ok(html.slice(html.indexOf('prefers-color-scheme: dark')).includes('.bg { background:#0e1c33'));
+});
+
+test('hero desconhecido dá um erro claro', () => {
+  assert.throws(() => renderHtml(config, { ...base, hero: 'x' }), /hero/);
+});

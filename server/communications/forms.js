@@ -98,12 +98,18 @@ export function notification(kind, { reference, category, name, email, phone, st
     html: {
       eyebrow: 'Aviso do site',
       title: `Nova mensagem: ${category}`,
-      details: [['Nome', name], ['E-mail', email, `mailto:${email}`], ['Telefone', phone || 'Não indicado'], ['Lojas', names], ['Referência', reference]],
+      details: [['Nome', name], ['E-mail', email, mailto(email)], ['Telefone', phone || 'Não indicado'], ['Lojas', names], ['Referência', reference]],
       message,
       hint: 'Para responder a esta pessoa, basta responder a este e-mail.',
       compact: true
     }
   };
+}
+
+/** `mailto:` com a parte local codificada (parte no último @), para o visitante não acrescentar `?cc=`, `&bcc=`. */
+function mailto(email) {
+  const at = email.lastIndexOf('@');
+  return `mailto:${encodeURIComponent(email.slice(0, at))}@${email.slice(at + 1)}`;
 }
 
 function validStores(kind, stores) {

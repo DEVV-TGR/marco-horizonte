@@ -80,9 +80,11 @@ export async function sendCampaign(deps, data, { test = false } = {}) {
     }
     const ids = [];
     // Texto de pré-visualização da caixa de entrada: os primeiros 100 caracteres, com as mudanças de linha em espaços.
-    const preheader = campaign.body.replace(/\s+/g, ' ').trim().slice(0, 100);
+    // Corta por pontos de código, para nunca partir um emoji ao meio.
+    const preheader = Array.from(campaign.body.replace(/\s+/g, ' ').trim()).slice(0, 100).join('');
     for (const person of audience) {
-      const unsubscribeUrl = `${config.siteUrl}/newsletter/?action=unsubscribe#token=${tokens.get(person.id)}`;
+      // Só nos envios reais: no teste não há token.
+      const unsubscribeUrl = test ? null : `${config.siteUrl}/newsletter/?action=unsubscribe#token=${tokens.get(person.id)}`;
       const footer = test
         ? '\n\nMensagem de teste.'
         : `\n\nRecebe esta mensagem porque confirmou a inscrição.\nCancelar subscrição: ${unsubscribeUrl}`;

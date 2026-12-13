@@ -569,3 +569,14 @@ test('settleCampaigns fecha campanhas em fila sem nada pendente e não mexe nas 
   const after = Object.fromEntries((await db.query('SELECT id, state FROM campaigns')).rows.map(r => [r.id, r.state]));
   assert.deepEqual(after, { [hex(71)]: 'sent', [hex(72)]: 'queued', [hex(73)]: 'draft', [hex(74)]: 'local', [hex(75)]: 'failed' });
 });
+
+test('o preheader corta por pontos de código: um emoji no limite não fica partido', async () => {
+  const { db, post, mails } = await setup();
+  await subscriber(db, 1);
+  const id = await draft(post, { body: `${'a'.repeat(99)}😀 e mais texto depois` });
+  await post('/api/communications/send', { id });
+  const { html } = parseMail((await mails())[0].mime);
+  assert.ok(!html.includes('�'));
+  assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(html));
+  assert.ok(html.includes(`${'a'.repeat(99)}😀`));
+});
