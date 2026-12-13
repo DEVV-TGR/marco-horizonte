@@ -106,10 +106,12 @@ export function notification(kind, { reference, category, name, email, phone, st
   };
 }
 
-/** `mailto:` com a parte local codificada (parte no último @), para o visitante não acrescentar `?cc=`, `&bcc=`. */
+/**
+ * `mailto:` com o endereço todo codificado (parte local e domínio), para o visitante não acrescentar `?cc=`,
+ * `&body=`. O endereço validado tem um só @: volta a ficar legível; um `%40` escrito pelo visitante fica `%2540`.
+ */
 function mailto(email) {
-  const at = email.lastIndexOf('@');
-  return `mailto:${encodeURIComponent(email.slice(0, at))}@${email.slice(at + 1)}`;
+  return `mailto:${encodeURIComponent(email).replace('%40', '@')}`;
 }
 
 function validStores(kind, stores) {

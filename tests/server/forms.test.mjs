@@ -227,6 +227,11 @@ test('notification codifica o endereço do visitante no mailto:', () => {
   const out = renderHtml(config, { subject, ...html });
   assert.ok(out.includes('href="mailto:a%3Fcc%3Db%2540x.pt@site.pt"'), out);
   assert.ok(!out.includes('mailto:a?cc='));  // o texto visível mantém o endereço tal como foi escrito
+  // O domínio também é codificado: `?`, `&`, `=` e `%` passam a validação do endereço.
+  const domain = notification('message', { reference: 'c'.repeat(32), category: 'Sugestão', name: 'Ana', email: 'a@x.pt?cc=evil%40y.pt&body=oi', phone: '', stores: ['5'], message: 'Olá' }, config);
+  const out2 = renderHtml(config, { subject: domain.subject, ...domain.html });
+  assert.ok(out2.includes('href="mailto:a@x.pt%3Fcc%3Devil%2540y.pt%26body%3Doi"'), out2);
+  assert.ok(!out2.includes('mailto:a@x.pt?'));
 });
 
 // ---------------------------------------------------------------------------------------------

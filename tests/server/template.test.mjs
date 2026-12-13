@@ -100,5 +100,5 @@ test('no modo escuro o corpo da página também muda de fundo', () => {
 });
 
 test('hero desconhecido dá um erro claro', () => {
-  assert.throws(() => renderHtml(config, { ...base, hero: 'x' }), /hero/);
+  assert.throws(() => renderHtml(config, { ...base, hero: 'x' }), { name: 'TypeError', message: /^hero desconhecido/ });
 });
