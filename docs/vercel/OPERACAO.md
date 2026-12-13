@@ -4,10 +4,13 @@ Como manter o Marco Horizonte a funcionar na Vercel no dia a dia. Os valores sec
 
 ## Cron de hora a hora (Tarefa 11)
 
-A Vercel chama `GET /api/cron/hourly` ao minuto 0 de cada hora (`"schedule": "0 * * * *"` no `vercel.json`, em UTC), **só em produção**, com o cabeçalho `Authorization: Bearer <CRON_SECRET>`. Sem esse cabeçalho, ou com outro valor, a rota responde 401 «Pedido não autorizado.» sem tocar na base de dados. Fora de produção não há `CRON_SECRET`, por isso a rota responde sempre 401.
+A Vercel chama `GET /api/cron/hourly` ao **minuto 17** de cada hora (`"schedule": "17 * * * *"` no `vercel.json`, em UTC), **só em produção**, com o cabeçalho `Authorization: Bearer <CRON_SECRET>`. Sem esse cabeçalho, ou com outro valor, a rota responde 401 «Pedido não autorizado.» sem tocar na base de dados. Fora de produção não há `CRON_SECRET`, por isso a rota responde sempre 401.
+
+**Porquê o minuto 17 (PR #17):** às 22:00, 23:00 e 00:00 UTC de 12/12/2026, o Neon (plano gratuito) demorou 29 s, 46 s e 47 s a acordar a base de dados suspensa (Neon → Monitoring → System operations → «Start compute»); nas outras horas, menos de 1 s. O pool desiste de cada ligação aos 10 s, por isso as três execuções falharam (500). Longe da hora certa, o arranque deve ser mais rápido.
 
 Cada execução faz, por esta ordem (um passo que falhe não impede os seguintes):
 
+0. **Espera pela base de dados**: `SELECT 1` até responder, uma tentativa por cada 10 s, no máximo **90 s no total**. O prazo é verificado antes de cada tentativa e cada sonda só tem o tempo que resta: um `SELECT 1` sem resposta numa ligação aberta é cortado pelo `query_timeout` do pg e a ligação é descartada. Se a base não responder em 90 s, os passos seguintes correm na mesma e a execução fica falhada (500). Nos logs: `[mh] cron: base de dados pronta ao fim de N s` (quando foram precisas várias tentativas) ou `[mh] cron: base de dados indisponível`. Esta espera conta para os 240 s do envio.
 1. **`markUncertain`**: e-mails em `sending` há mais de 15 minutos (função interrompida a meio) passam a `uncertain`. Nunca são repetidos automaticamente.
 2. **`purge`**: apaga o que passou do prazo de retenção, antes de entrar no SMTP.
 3. **`settleCampaigns`**: fecha campanhas em fila sem envios pendentes, como recuperação de uma execução anterior interrompida.

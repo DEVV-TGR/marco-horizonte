@@ -1,7 +1,8 @@
 // Cron de hora a hora (Tarefa 11): GET /api/cron/hourly, chamado pela Vercel com `Authorization: Bearer $CRON_SECRET`.
 //
-//   markUncertain (sending há > 15 min → uncertain) → purge → settleCampaigns → dispatch
-//   O envio só usa o que resta dos primeiros 240 s da execução. A retenção termina ANTES de entrar no SMTP:
+//   espera pela base de dados (até 90 s) → markUncertain (sending há > 15 min → uncertain) → purge
+//   → settleCampaigns → dispatch
+//   O envio só usa o que resta dos primeiros 240 s da execução (a espera também conta). A retenção termina ANTES de entrar no SMTP:
 //   um envio iniciado perto do limite pode demorar mais, e a Vercel termina a função aos 300 s sem executar catch.
 //
 // Cada passo, e cada regra da limpeza, corre mesmo que o anterior falhe: um SMTP em baixo nunca impede que os
@@ -42,6 +43,12 @@ const BLOB_BATCH = 100;
 const CV_DELETE_MS = 20 * SECOND;
 const CV_DELETE_CALLS = 40;
 const DISPATCH = { max: 200, deadlineMs: 240 * SECOND };
+// O Neon (plano gratuito) desliga a base de dados sem uso e volta a ligá-la no primeiro pedido. À hora certa chegou a
+// demorar 47 s, e o pool desiste de cada ligação aos 10 s: sem esta espera, os primeiros passos falhavam todos.
+// Uma tentativa por cada 10 s (a que esgota o tempo do pool já os gastou); depois de 90 s, os passos correm na mesma.
+// O prazo verifica-se antes de cada tentativa, e cada sonda só tem o tempo que resta (nunca mais de 10 s).
+const DB_WAIT = { maxMs: 90 * SECOND, everyMs: 10 * SECOND };
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 const at = ms => ms / 1000;
 const FILE_CV = /^cv\/[^/]+\.pdf$/;
@@ -273,12 +280,50 @@ export async function purge(deps, now) {
 }
 
 /**
+ * `SELECT 1` com no máximo `ms`, em duas camadas:
+ *   - `timeoutMs` (query_timeout do pg) corta a espera pela resposta numa ligação aberta e o pool descarta-a;
+ *   - o temporizador corta também a espera pela ligação (o connectionTimeoutMillis do pool é fixo em 10 s).
+ *     Uma ligação que chegue depois é libertada pelo próprio pool.query quando a consulta acabar.
+ */
+async function probe(deps, ms) {
+  let timer;
+  const expired = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('sonda sem resposta')), ms); });
+  try {
+    await Promise.race([deps.db.query('SELECT 1', [], { timeoutMs: ms }), expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Espera até a base de dados responder a `SELECT 1`, no máximo DB_WAIT.maxMs no total. Nunca lança. */
+async function waitForDatabase(deps) {
+  const started = deps.now();
+  const deadline = started + DB_WAIT.maxMs;
+  for (let attempt = 1; ; attempt++) {
+    const tried = deps.now();
+    if (tried >= deadline) {
+      console.error('[mh] cron: base de dados indisponível');
+      return;
+    }
+    try {
+      await probe(deps, Math.min(DB_WAIT.everyMs, deadline - tried));
+      if (attempt > 1) console.error(`[mh] cron: base de dados pronta ao fim de ${Math.round((deps.now() - started) / SECOND)} s`);
+      return;
+    } catch {
+      const pause = Math.min(DB_WAIT.everyMs - (deps.now() - tried), deadline - deps.now());
+      if (pause > 0) await (deps.sleep ?? sleep)(pause);
+    }
+  }
+}
+
+/**
  * Execução de hora a hora. Nunca lança.
  * @returns {Promise<{ uncertain: number, sent: number, failed: number, purged: Record<string, number>, errors: string[] }>}
  */
 export async function runHourly(deps) {
   const started = deps.now();
   const result = { uncertain: 0, sent: 0, failed: 0, purged: {}, errors: [] };
+  await waitForDatabase(deps);
   try {
     result.uncertain = await markUncertain(deps.db, deps.now());
   } catch {

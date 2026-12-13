@@ -489,6 +489,147 @@ test('runHourly: o envio falhar não impede as limpezas', async () => {
   assert.equal(result.purged.mail, 1);
 });
 
+// A base de dados do Neon a acordar: em produção, às 22:00, 23:00 e 00:00 de 12/12, demorou 29 s, 46 s e 47 s.
+// Cada tentativa falhada demora o connectionTimeoutMillis do pool (10 s) ou falha logo (ligação recusada).
+
+/** Base de dados que recusa as primeiras `failures` consultas, cada uma a gastar `costMs` do relógio falso. */
+function wakingDb(db, deps, setNow, { failures, costMs }) {
+  const calls = [];
+  // Cada consulta com o instante (relógio falso, desde NOW) e o limite pedido à sonda (timeoutMs).
+  calls.log = [];
+  deps.db = {
+    query: (sql, params, options) => {
+      calls.push(sql);
+      calls.log.push({ sql, at: deps.now() - NOW, timeoutMs: options?.timeoutMs });
+      if (calls.length <= failures) {
+        setNow(deps.now() + costMs);
+        return Promise.reject(new Error('timeout exceeded when trying to connect'));
+      }
+      return db.query(sql, params);
+    },
+    transaction: work => db.transaction(work)
+  };
+  return calls;
+}
+
+test('runHourly espera pela base de dados a acordar (47 s) e depois faz todos os passos sem erros', async () => {
+  const { db, deps, setNow } = await setup();
+  await mail(db, hex(2), { state: 'sent', created: NOW - 8 * DAY });
+  const calls = wakingDb(db, deps, setNow, { failures: 4, costMs: 10 * SECOND });
+  const pauses = [];
+  deps.sleep = async ms => { pauses.push(ms); setNow(deps.now() + ms); };
+
+  const result = await runHourly(deps);
+
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.purged.mail, 1);
+  assert.deepEqual(calls.slice(0, 5), Array(5).fill('SELECT 1'), 'quatro tentativas falhadas e a quinta responde');
+  assert.deepEqual(pauses, [], 'cada tentativa já gastou os 10 s: tenta outra vez logo');
+});
+
+test('runHourly: com a ligação recusada de imediato, tenta de 10 em 10 s', async () => {
+  const { db, deps, setNow } = await setup();
+  const calls = wakingDb(db, deps, setNow, { failures: 3, costMs: 0 });
+  const pauses = [];
+  deps.sleep = async ms => { pauses.push(ms); setNow(deps.now() + ms); };
+
+  const result = await runHourly(deps);
+
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(calls.slice(0, 4), Array(4).fill('SELECT 1'));
+  assert.deepEqual(pauses, [10 * SECOND, 10 * SECOND, 10 * SECOND]);
+});
+
+test('runHourly desiste de esperar aos 90 s; os passos correm na mesma e a execução fica marcada como falhada', async () => {
+  const { db, deps, setNow } = await setup();
+  const calls = wakingDb(db, deps, setNow, { failures: Infinity, costMs: 10 * SECOND });
+  deps.sleep = async ms => { setNow(deps.now() + ms); };
+
+  const result = await runHourly(deps);
+
+  assert.equal(calls.filter(sql => sql === 'SELECT 1').length, 9, 'tentativas começadas aos 0, 10, …, 80 s; a última acaba aos 90 s');
+  assert.ok(result.errors.includes('uncertain'));
+  assert.ok(result.errors.includes('submissions'));
+});
+
+test('runHourly com a base de dados pronta: uma só verificação, sem pausas', async () => {
+  const { db, deps, setNow } = await setup();
+  const calls = wakingDb(db, deps, setNow, { failures: 0, costMs: 0 });
+  deps.sleep = async () => { throw new Error('não devia esperar'); };
+
+  const result = await runHourly(deps);
+
+  assert.deepEqual(result.errors, []);
+  assert.equal(calls.filter(sql => sql === 'SELECT 1').length, 1);
+});
+
+// Revisão do PR #17: o prazo verifica-se ANTES de cada tentativa e cada sonda só tem o tempo que resta.
+
+test('runHourly: recusas imediatas até ao limite — nenhuma sonda começa aos 90 s e os passos começam aos 90 s', async () => {
+  const { db, deps, setNow } = await setup();
+  const calls = wakingDb(db, deps, setNow, { failures: Infinity, costMs: 0 });
+  deps.sleep = async ms => { setNow(deps.now() + ms); };
+
+  await runHourly(deps);
+
+  const probes = calls.log.filter(call => call.sql === 'SELECT 1');
+  assert.deepEqual(probes.map(call => call.at / SECOND), [0, 10, 20, 30, 40, 50, 60, 70, 80]);
+  for (const call of probes) assert.ok(call.timeoutMs > 0 && call.timeoutMs <= 90 * SECOND - call.at, JSON.stringify(call));
+  assert.equal(calls.log.find(call => call.sql !== 'SELECT 1').at, 90 * SECOND, 'a espera acaba aos 90 s, não aos 100 s');
+});
+
+test('runHourly: uma sonda sem resposta só tem o tempo que resta e é cortada pelo limite da consulta (query_timeout)', async () => {
+  const { db, deps, setNow } = await setup();
+  const calls = [];
+  deps.db = {
+    query: (sql, params, options) => {
+      calls.push({ sql, at: deps.now() - NOW, timeoutMs: options?.timeoutMs });
+      if (sql !== 'SELECT 1') return db.query(sql, params);
+      if (calls.length === 1) {
+        setNow(deps.now() + 85 * SECOND);
+        return Promise.reject(new Error('timeout exceeded when trying to connect'));
+      }
+      // Ligação aberta, SELECT 1 sem resposta: o pg devolve 'Query read timeout' ao fim de query_timeout e liberta a ligação.
+      setNow(deps.now() + options.timeoutMs);
+      return Promise.reject(new Error('Query read timeout'));
+    },
+    transaction: work => db.transaction(work)
+  };
+  deps.sleep = async ms => { setNow(deps.now() + ms); };
+
+  const result = await runHourly(deps);
+
+  assert.deepEqual(calls.filter(call => call.sql === 'SELECT 1'), [
+    { sql: 'SELECT 1', at: 0, timeoutMs: 10 * SECOND },
+    { sql: 'SELECT 1', at: 85 * SECOND, timeoutMs: 5 * SECOND }
+  ]);
+  assert.equal(calls.find(call => call.sql !== 'SELECT 1').at, 90 * SECOND);
+  assert.deepEqual(result.errors, [], 'os passos correm depois da espera');
+});
+
+test('runHourly: uma sonda que nunca termina não prende a execução', async () => {
+  const { db, deps, setNow } = await setup();
+  let probes = 0;
+  deps.db = {
+    query: (sql, params) => {
+      if (sql !== 'SELECT 1') return db.query(sql, params);
+      probes++;
+      if (probes === 1) {
+        setNow(deps.now() + 90 * SECOND - 20);
+        return Promise.reject(new Error('timeout exceeded when trying to connect'));
+      }
+      return new Promise(() => {});
+    },
+    transaction: work => db.transaction(work)
+  };
+  deps.sleep = async ms => { setNow(deps.now() + ms); };
+
+  const result = await runHourly(deps);
+
+  assert.equal(probes, 2);
+  assert.deepEqual(result.errors, []);
+});
+
 test('cron sem segredo → 401, sem tocar na base de dados', async () => {
   const touched = [];
   const db = { query: async () => { touched.push('query'); return { rows: [] }; }, transaction: async () => { touched.push('tx'); } };

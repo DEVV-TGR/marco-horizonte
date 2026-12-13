@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyMigrations } from '../../server/db.js';
+import { applyMigrations, createDb } from '../../server/db.js';
 import { MIGRATIONS_DIR, createEmptyPglite, createTestDb } from './helpers/db.mjs';
 
 const TABLES = ['schema_migrations', 'accounts', 'sessions', 'rate_limits', 'store_overrides', 'content_state', 'flyer', 'submissions', 'subscribers', 'campaigns', 'mail'];
@@ -19,6 +19,18 @@ test('todas as tabelas de A4 existem', async () => {
   const names = rows.map(row => row.table_name);
   for (const table of TABLES) assert.ok(names.includes(table), `falta a tabela ${table}`);
   assert.equal(names.length, TABLES.length);
+});
+
+test('query com timeoutMs passa query_timeout ao pg; sem ele, a chamada fica igual', async () => {
+  const seen = [];
+  const pool = { query: async (...args) => { seen.push(args); return { rows: [{ ok: 1 }] }; }, connect: async () => { throw new Error('sem uso'); } };
+  const db = createDb(pool);
+  assert.deepEqual(await db.query('SELECT 1', [], { timeoutMs: 5000 }), { rows: [{ ok: 1 }] });
+  await db.query('SELECT $1::int', [2]);
+  assert.deepEqual(seen, [
+    [{ text: 'SELECT 1', values: [], query_timeout: 5000 }],
+    ['SELECT $1::int', [2]]
+  ]);
 });
 
 test('content_state tem a linha inicial (1, NULL)', async () => {

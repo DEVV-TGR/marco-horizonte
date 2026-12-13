@@ -204,7 +204,8 @@ Todas as rotas exigem sessão (401 antes de ler o corpo); os POST exigem JSON da
 ## Cron de hora a hora e retenção (Tarefa 11)
 
 ```
-Vercel (só produção, minuto 0 de cada hora) ── GET /api/cron/hourly + Authorization: Bearer $CRON_SECRET
+Vercel (só produção, minuto 17 de cada hora) ── GET /api/cron/hourly + Authorization: Bearer $CRON_SECRET
+  0. espera          SELECT 1 até a base responder: uma tentativa por 10 s, no máximo 90 s (Neon a acordar)
   1. markUncertain   sending há > 15 min → uncertain
   2. purge           uma regra de cada vez; uma regra que falhe não impede as outras
   3. settleCampaigns rede de segurança: fecha as campanhas em fila sem envios pendentes

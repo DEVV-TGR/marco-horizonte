@@ -20,7 +20,9 @@ export function createPglite() {
 /** Adaptador com `query` e `connect()` → { query, release }. O PGlite tem uma só ligação: serializa-se o acesso. */
 function poolLike(pglite) {
   let tail = Promise.resolve();
-  const run = async (text, params) => {
+  const run = async (textOrConfig, values) => {
+    // Como o pg, aceita também { text, values } (com query_timeout, que aqui não se aplica: o PGlite responde logo).
+    const [text, params] = typeof textOrConfig === 'object' ? [textOrConfig.text, textOrConfig.values] : [textOrConfig, values];
     // Sem parâmetros usa-se exec, que aceita vários comandos (migrações), como o pg.
     if (params === undefined || params.length === 0) {
       const results = await pglite.exec(text);
