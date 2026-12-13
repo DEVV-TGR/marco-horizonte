@@ -202,6 +202,38 @@ test('envio em modo local: só para os ativos, com folheto e ligação de cancel
   assert.equal((await db.query('SELECT status FROM subscribers WHERE id = $1', [rows[0].subscriber_id])).rows[0].status, 'unsubscribed');
 });
 
+test('a campanha real leva HTML com fotografia, folheto e cancelar', async () => {
+  const { db, post, mails } = await setup();
+  await subscriber(db, 1);
+  const id = await draft(post, { body: 'Promoção <b>já</b> & mais', flyer: true });
+  await post('/api/communications/send', { id });
+  const [row] = await mails();
+  const { text, html } = parseMail(row.mime);
+  assert.ok(text.startsWith('Promoção <b>já</b> & mais\n\nConsulte o folheto atualizado: http://localhost:3000/#folheto'), text);
+  assert.ok(html.includes('frescos-campanha-1024.jpg'));
+  assert.ok(html.includes('Promoção &lt;b&gt;já&lt;/b&gt; &amp; mais'));
+  assert.ok(!html.includes('<b>já</b>'));
+  assert.ok(html.includes('/#folheto'));
+  assert.ok(html.includes('Cancelar subscrição'));
+  const token = linkToken(text, 'unsubscribe');
+  assert.ok(html.includes(`href="http://localhost:3000/newsletter/?action=unsubscribe#token=${token}"`), html);
+});
+
+test('campanha sem folheto não tem botão; o teste diz Mensagem de teste.', async () => {
+  const { db, post, mails } = await setup();
+  await subscriber(db, 1);
+  const noFlyer = await draft(post, { flyer: false });
+  await post('/api/communications/send', { id: noFlyer });
+  assert.ok(!parseMail((await mails())[0].mime).html.includes('/#folheto'));
+  const testId = await draft(post, { subject: 'Outra', flyer: false });
+  await post('/api/communications/test', { id: testId });
+  const { html } = parseMail((await mails()).find(row => row.subject === '[TESTE] Outra').mime);
+  assert.ok(html.includes('Mensagem de teste.'));
+  assert.ok(!html.includes('Cancelar subscrição'));
+  // O título é o assunto sem o prefixo de teste.
+  assert.ok(!/<h1[^>]*>\s*\[TESTE\]/.test(html));
+});
+
 test('sem subscritores ativos → «Ainda não existem subscritores confirmados.»', async () => {
   const { db, post, mails } = await setup();
   await subscriber(db, 1, 'pending');

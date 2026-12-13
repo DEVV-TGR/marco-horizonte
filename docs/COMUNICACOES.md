@@ -22,6 +22,8 @@ A mudança de variáveis na Vercel exige novo deploy para afetar as funções pu
 - **Campanhas:** texto simples, assunto, ligação opcional ao folheto, rodapé do operador e cancelamento pessoal. Só vão para subscritores confirmados; a fila volta a verificar a subscrição antes de enviar. Um rascunho enviado não volta a ser editável.
 - **Fila:** pedidos e envios ficam transacionados no Postgres. `waitUntil` despacha depois da resposta; o cron retoma o que sobrar. A reclamação atómica de cada envio impede que dois workers peguem na mesma linha. A reconciliação do estado das campanhas coordena cancelamentos e retries concorrentes com locks por campanha.
 
+- **Formato dos e-mails:** todos saem em texto e em HTML (`multipart/alternative`), com o mesmo conteúdo; o texto é o que as regras e os testes comparam. O modelo está em `server/communications/template.js`. As imagens ficam em `public/assets/email/` com nomes estáveis, porque os e-mails já enviados continuam a pedi-las; não se renomeiam nem se apagam. Nas pré-visualizações protegidas da Vercel as imagens não carregam no Gmail (o endereço exige sessão); em produção carregam.
+
 Não há importação automática de contactos, partilha de destinatários por CC/BCC, píxeis de abertura ou rastreio de cliques. O modo de conteúdo do navegador antigo permanece apenas como compatibilidade do frontend; a função publica sempre conteúdo partilhado.
 
 ## Estados e repetição

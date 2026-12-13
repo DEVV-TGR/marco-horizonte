@@ -79,14 +79,30 @@ export async function sendCampaign(deps, data, { test = false } = {}) {
       );
     }
     const ids = [];
+    // Texto de pré-visualização da caixa de entrada: os primeiros 100 caracteres, com as mudanças de linha em espaços.
+    const preheader = campaign.body.replace(/\s+/g, ' ').trim().slice(0, 100);
     for (const person of audience) {
+      const unsubscribeUrl = `${config.siteUrl}/newsletter/?action=unsubscribe#token=${tokens.get(person.id)}`;
       const footer = test
         ? '\n\nMensagem de teste.'
-        : `\n\nRecebe esta mensagem porque confirmou a inscrição.\nCancelar subscrição: ${config.siteUrl}/newsletter/?action=unsubscribe#token=${tokens.get(person.id)}`;
+        : `\n\nRecebe esta mensagem porque confirmou a inscrição.\nCancelar subscrição: ${unsubscribeUrl}`;
+      // O título é o assunto da campanha, sem o prefixo [TESTE].
+      const html = {
+        preheader,
+        eyebrow: 'Esta semana nas nossas lojas',
+        title: campaign.subject,
+        body: campaign.body,
+        ...(campaign.flyer ? { button: { label: 'Ver o folheto', url: `${config.siteUrl}/#folheto` } } : {}),
+        hero: 'campaign',
+        footer: test
+          ? { note: 'Mensagem de teste.' }
+          : { note: 'Recebe esta mensagem porque confirmou a inscrição.', link: { label: 'Cancelar subscrição', url: unsubscribeUrl } }
+      };
       ids.push(await enqueue(tx, deps, {
         recipient: person.email,
         subject: (test ? '[TESTE] ' : '') + campaign.subject,
         body: campaign.body + suffix + footer,
+        html,
         campaignId: id,
         subscriberId: person.id
       }));

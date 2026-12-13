@@ -54,10 +54,20 @@ export async function subscribe(deps, data) {
       [randomBytes(16).toString('hex'), email, tokenHash(token), at(now + CONFIRM_MS), tokenHash(newToken()), at(now), PRIVACY_VERSION, CONSENT, at(now - REPEAT_MS)]
     );
     if (rows.length === 0) return [];
+    const url = link(deps.config, 'confirm', token);
+    const ignore = 'Se não fez este pedido, ignore esta mensagem. Não receberá campanhas sem confirmar.';
     return [await enqueue(tx, deps, {
       recipient: email,
       subject: 'Confirme a sua newsletter Marco Horizonte',
-      body: `Pediu para receber as novidades e o folheto.\n\nConfirme a inscrição nas próximas 24 horas:\n${link(deps.config, 'confirm', token)}\n\nSe não fez este pedido, ignore esta mensagem. Não receberá campanhas sem confirmar.`,
+      body: `Pediu para receber as novidades e o folheto.\n\nConfirme a inscrição nas próximas 24 horas:\n${url}\n\n${ignore}`,
+      html: {
+        title: 'Confirme a sua inscrição',
+        body: 'Pediu para receber as novidades e o folheto.\n\nConfirme a inscrição nas próximas 24 horas:',
+        button: { label: 'Confirmar inscrição', url },
+        after: ignore,
+        fallback: url,
+        hero: 'banner'
+      },
       subscriberId: rows[0].id
     })];
   });
@@ -79,10 +89,17 @@ async function confirm(deps, token) {
       "UPDATE subscribers SET status = 'active', confirmed_at = to_timestamp($2::float8), token_hash = NULL, unsubscribe_token_hash = $3 WHERE id = $1",
       [id, at(now), tokenHash(unsubscribe)]
     );
+    const cancelUrl = link(deps.config, 'unsubscribe', unsubscribe);
     return [await enqueue(tx, deps, {
       recipient: email,
       subject: 'Bem-vindo ao nosso horizonte',
-      body: `A sua inscrição está confirmada.\n\nPode cancelar a qualquer momento:\n${link(deps.config, 'unsubscribe', unsubscribe)}`,
+      body: `A sua inscrição está confirmada.\n\nPode cancelar a qualquer momento:\n${cancelUrl}`,
+      html: {
+        title: 'Bem-vindo ao nosso horizonte',
+        body: 'A sua inscrição está confirmada.',
+        footer: { note: 'Pode cancelar a qualquer momento.', link: { label: 'Cancelar subscrição', url: cancelUrl } },
+        hero: 'banner'
+      },
       subscriberId: id
     })];
   });
