@@ -1,0 +1,87 @@
+// Modelo HTML dos e-mails (B+C): escape, imagens por URL absoluto, ligações seguras, modo escuro e telemóvel.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { escapeHtml, identity, renderHtml } from '../../server/communications/template.js';
+import { loadConfig } from '../../server/config.js';
+import { devEnv } from './helpers/request.mjs';
+
+const OPERATOR = {
+  MH_MAIL_FROM: 'Marco Horizonte <suporte@marcohorizonte.pt>',
+  MH_OPERATOR_NAME: 'Operador de teste, Lda.',
+  MH_OPERATOR_ADDRESS: 'Rua de Teste, 1',
+  MH_PRIVACY_EMAIL: 'privacidade@example.test'
+};
+const config = loadConfig({ ...devEnv, ...OPERATOR });
+const base = { subject: 'Assunto', title: 'Título' };
+
+test('escapeHtml escapa & < > " e \'', () => {
+  assert.equal(escapeHtml('<a href="x">&\''), '&lt;a href=&quot;x&quot;&gt;&amp;&#39;');
+});
+
+test('renderHtml escapa o texto e faz parágrafos', () => {
+  const html = renderHtml(config, { ...base, body: 'Olá <script>alert(1)</script>\n\nPão & leite\nlinha dois' });
+  assert.ok(html.startsWith('<!DOCTYPE html>'));
+  assert.ok(!html.includes('<script>'));
+  assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+  assert.ok(html.includes('Pão &amp; leite<br>linha dois'));
+  assert.match(html, /<p [^>]*>Olá &lt;script/);
+  assert.match(html, /<p [^>]*>Pão &amp; leite/);
+});
+
+test('o título e o assunto são escapados', () => {
+  const html = renderHtml(config, { subject: 'A </title> "B"', title: 'T <b>' });
+  assert.ok(html.includes('<title>A &lt;/title&gt; &quot;B&quot;</title>'));
+  assert.ok(html.includes('T &lt;b&gt;'));
+});
+
+test('imagens por URL absoluto do site', () => {
+  const plain = renderHtml(config, base);
+  assert.ok(plain.includes(`src="${config.siteUrl}/assets/email/logo-marco-horizonte-466.png"`));
+  assert.ok(plain.includes('alt="Marco Horizonte"'));
+  assert.ok(!plain.includes('.jpg'));
+  const campaign = renderHtml(config, { ...base, hero: 'campaign' });
+  assert.ok(campaign.includes(`${config.siteUrl}/assets/email/frescos-campanha-1024.jpg`));
+  assert.ok(campaign.includes('alt="Saco de compras Marco Horizonte com fruta, legumes e pão"'));
+  assert.ok(campaign.includes('Frescos todos os dias'));
+  const banner = renderHtml(config, { ...base, hero: 'banner' });
+  assert.ok(banner.includes(`${config.siteUrl}/assets/email/panorama-frescos-1024.jpg`));
+  assert.ok(!banner.includes('Frescos todos os dias'));
+});
+
+test('logo mais pequeno com compact', () => {
+  assert.match(renderHtml(config, base), /width="220"/);
+  assert.match(renderHtml(config, { ...base, compact: true }), /width="170"/);
+});
+
+test('botão, ligação de recurso e rodapé', () => {
+  const html = renderHtml(config, {
+    ...base,
+    button: { label: 'Confirmar inscrição', url: 'https://x.test/a?b=1&c=2' },
+    fallback: 'https://x.test/a?b=1&c=2',
+    footer: { note: 'Recebe isto porque sim.', link: { label: 'Cancelar subscrição', url: 'https://x.test/u' } }
+  });
+  assert.ok(html.includes('href="https://x.test/a?b=1&amp;c=2"'));
+  assert.match(html, /<a href="https:\/\/x\.test\/u"[^>]*>Cancelar subscrição<\/a>/);
+  for (const line of identity(config).split('\n')) assert.ok(html.includes(escapeHtml(line)), line);
+  assert.ok(html.includes('Operador de teste, Lda.') && html.includes('Rua de Teste, 1') && html.includes('Privacidade: privacidade@example.test'));
+});
+
+test('detalhes e mensagem', () => {
+  const html = renderHtml(config, { ...base, details: [['E-mail', 'a@b.pt', 'mailto:a@b.pt']], message: 'Pão & leite' });
+  assert.ok(html.includes('href="mailto:a@b.pt"'));
+  assert.ok(html.includes('Pão &amp; leite'));
+});
+
+test('esquemas perigosos são recusados', () => {
+  assert.throws(() => renderHtml(config, { ...base, button: { label: 'x', url: 'javascript:alert(1)' } }), TypeError);
+  assert.throws(() => renderHtml(config, { ...base, details: [['x', 'y', 'data:text/html,x']] }), TypeError);
+  assert.throws(() => renderHtml(config, { ...base, footer: { note: 'n', link: { label: 'l', url: 'not a url' } } }), TypeError);
+  assert.throws(() => renderHtml(config, { ...base, fallback: 'javascript:alert(1)' }), TypeError);
+});
+
+test('modo escuro e telemóvel', () => {
+  const html = renderHtml(config, base);
+  assert.ok(html.includes('prefers-color-scheme: dark'));
+  assert.ok(html.includes('max-width:620px'));
+  assert.ok(html.includes('<meta name="color-scheme" content="light dark">'));
+});

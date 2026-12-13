@@ -12,15 +12,13 @@ import { randomBytes } from 'node:crypto';
 import MailComposer from 'nodemailer/lib/mail-composer';
 import SMTPConnection from 'nodemailer/lib/smtp-connection';
 import { emailAddress } from './fields.js';
+import { identity } from './template.js';
+
+// A identidade vive em template.js (evita um ciclo de imports); continua exportada daqui.
+export { identity };
 
 // Valores do Python quando a variável não existe (modo local / testes).
 const FALLBACK_FROM = 'Marco Horizonte <teste@localhost>';
-
-/** Rodapé com a identidade do operador, em todos os e-mails (texto do Python). */
-export function identity(config) {
-  const { name, address, privacyEmail } = config.operator;
-  return `${name || 'Marco Horizonte · ambiente de teste'}\n${address || 'Morada do operador por configurar'}\nPrivacidade: ${privacyEmail || 'contactar a equipa da loja'}`;
-}
 
 /** Domínio do remetente, para o Message-ID (`Nome <x@dominio>` ou `x@dominio`). */
 function senderDomain(from) {
