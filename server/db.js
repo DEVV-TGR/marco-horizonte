@@ -5,8 +5,14 @@ import { join } from 'node:path';
 
 function bound(runner, transaction) {
   return {
-    async query(text, params) {
-      const result = await runner.query(text, params);
+    /**
+     * `timeoutMs` limita a espera pela resposta numa ligação já aberta (`query_timeout` do pg, que o
+     * `connectionTimeoutMillis` do pool não cobre). Ao fim desse tempo o pg rejeita e o pool descarta a ligação.
+     */
+    async query(text, params, { timeoutMs } = {}) {
+      const result = await (timeoutMs
+        ? runner.query({ text, values: params, query_timeout: timeoutMs })
+        : runner.query(text, params));
       return { rows: result.rows };
     },
     transaction

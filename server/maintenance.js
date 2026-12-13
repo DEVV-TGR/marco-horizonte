@@ -46,6 +46,7 @@ const DISPATCH = { max: 200, deadlineMs: 240 * SECOND };
 // O Neon (plano gratuito) desliga a base de dados sem uso e volta a ligá-la no primeiro pedido. À hora certa chegou a
 // demorar 47 s, e o pool desiste de cada ligação aos 10 s: sem esta espera, os primeiros passos falhavam todos.
 // Uma tentativa por cada 10 s (a que esgota o tempo do pool já os gastou); depois de 90 s, os passos correm na mesma.
+// O prazo verifica-se antes de cada tentativa, e cada sonda só tem o tempo que resta (nunca mais de 10 s).
 const DB_WAIT = { maxMs: 90 * SECOND, everyMs: 10 * SECOND };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -278,22 +279,38 @@ export async function purge(deps, now) {
   return result;
 }
 
-/** Espera até a base de dados responder a `SELECT 1`, no máximo DB_WAIT.maxMs. Nunca lança. */
+/**
+ * `SELECT 1` com no máximo `ms`, em duas camadas:
+ *   - `timeoutMs` (query_timeout do pg) corta a espera pela resposta numa ligação aberta e o pool descarta-a;
+ *   - o temporizador corta também a espera pela ligação (o connectionTimeoutMillis do pool é fixo em 10 s).
+ *     Uma ligação que chegue depois é libertada pelo próprio pool.query quando a consulta acabar.
+ */
+async function probe(deps, ms) {
+  let timer;
+  const expired = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('sonda sem resposta')), ms); });
+  try {
+    await Promise.race([deps.db.query('SELECT 1', [], { timeoutMs: ms }), expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Espera até a base de dados responder a `SELECT 1`, no máximo DB_WAIT.maxMs no total. Nunca lança. */
 async function waitForDatabase(deps) {
   const started = deps.now();
+  const deadline = started + DB_WAIT.maxMs;
   for (let attempt = 1; ; attempt++) {
     const tried = deps.now();
+    if (tried >= deadline) {
+      console.error('[mh] cron: base de dados indisponível');
+      return;
+    }
     try {
-      await deps.db.query('SELECT 1');
+      await probe(deps, Math.min(DB_WAIT.everyMs, deadline - tried));
       if (attempt > 1) console.error(`[mh] cron: base de dados pronta ao fim de ${Math.round((deps.now() - started) / SECOND)} s`);
       return;
     } catch {
-      const elapsed = deps.now() - started;
-      if (elapsed >= DB_WAIT.maxMs) {
-        console.error('[mh] cron: base de dados indisponível');
-        return;
-      }
-      const pause = Math.min(DB_WAIT.everyMs - (deps.now() - tried), DB_WAIT.maxMs - elapsed);
+      const pause = Math.min(DB_WAIT.everyMs - (deps.now() - tried), deadline - deps.now());
       if (pause > 0) await (deps.sleep ?? sleep)(pause);
     }
   }
