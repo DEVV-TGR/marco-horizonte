@@ -55,3 +55,13 @@ assert.equal(validDate('2026-9-01'),false);
 function luminance(hex){const channels=hex.match(/[a-f\d]{2}/gi).map(v=>parseInt(v,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return channels[0]*.2126+channels[1]*.7152+channels[2]*.0722;}
 for(const [a,b] of [[config.paleta.primaria,config.paleta.branco],[config.paleta.laranjaTexto,config.paleta.branco],[config.paleta.texto,config.paleta.fundo],[config.paleta.muted,config.paleta.fundo]]){const la=luminance(a),lb=luminance(b);const ratio=(Math.max(la,lb)+.05)/(Math.min(la,lb)+.05);assert.ok(ratio>=4.5);console.log(`${a} / ${b}: ${ratio.toFixed(2)}:1 AA`);}
 console.log('JSON, nine matching Maps pins, robust schedules, overnight shifts, exceptions, safe URLs, calendar validity, leaflet expiry and contrast: PASS');
+
+// Natal e Ano Novo 2026/27: todas as lojas fecham às 18:00 a 24, 25 e 31/12 e a 1/1 (pedido do cliente, 14/12/2026).
+for (const day of ['2026-12-24','2026-12-25','2026-12-31','2027-01-01']) {
+  for (const store of stores) {
+    assert.ok(Array.isArray(store.horario.excecoes[day]), `${store.nome}: falta a exceção de ${day}`);
+    assert.ok(store.horario.excecoes[day].every(([,end])=>end<='18:00'), `${store.nome}: ${day} fecha depois das 18:00`);
+    assert.equal(openingStatus(store,new Date(`${day}T17:30:00Z`)),'aberto',`${store.nome} devia estar aberta a ${day} às 17:30`);
+    assert.equal(openingStatus(store,new Date(`${day}T18:30:00Z`)),'fechado',`${store.nome} devia estar fechada a ${day} às 18:30`);
+  }
+}
