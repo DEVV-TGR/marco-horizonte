@@ -49,7 +49,8 @@ export function compose(config, { id, recipient, subject, body, html = null, rep
 
 /**
  * Põe um e-mail na fila, dentro da transação `tx`. Estado `local` (caixa de saída de teste, nunca enviado)
- * ou `queued` (enviado pela Tarefa 9). Reply-To = e-mail do visitante só nas mensagens de contacto.
+ * ou `queued` (enviado pela Tarefa 9). Reply-To = e-mail do visitante nas mensagens de contacto; nos outros,
+ * MH_REPLY_TO, se estiver definido (o remetente pode ser uma caixa que não recebe).
  * @returns {Promise<string>} o id da linha
  */
 export async function enqueue(tx, deps, { recipient, subject, body, html = null, campaignId = null, subscriberId = null, submissionId = null }) {
@@ -59,6 +60,7 @@ export async function enqueue(tx, deps, { recipient, subject, body, html = null,
     const { rows } = await tx.query("SELECT email FROM submissions WHERE id = $1 AND kind = 'message'", [submissionId]);
     replyTo = rows[0]?.email ?? null;
   }
+  replyTo ??= deps.config.mail.replyTo ?? null;
   const id = randomBytes(16).toString('hex');
   const mime = await compose(deps.config, { id, recipient: to, subject, body, html, replyTo, date: new Date(deps.now()) });
   const state = deps.config.mail.mode === 'local' ? 'local' : 'queued';

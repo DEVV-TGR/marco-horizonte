@@ -42,12 +42,12 @@ test('as âncoras usadas no site e nos índices existem nas páginas legais', ()
   }
 });
 
-test('o contacto por e-mail das lojas e do site é suporte@marcohorizonte.pt, sem marcadores', () => {
+test('o contacto por e-mail das lojas e do site é geral@marcohorizonte.pt (o suporte@ só envia), sem marcadores', () => {
   const stores = JSON.parse(read('conteudo/base/lojas.json'));
   const config = JSON.parse(read('conteudo/base/config.json'));
-  assert.ok(stores.every(store => store.email === 'suporte@marcohorizonte.pt'));
-  assert.equal(config.contactos.email, 'suporte@marcohorizonte.pt');
-  assert.equal(legal.operator.contactEmail, 'suporte@marcohorizonte.pt');
+  assert.ok(stores.every(store => store.email === 'geral@marcohorizonte.pt'));
+  assert.equal(config.contactos.email, 'geral@marcohorizonte.pt');
+  assert.equal(legal.operator.contactEmail, 'geral@marcohorizonte.pt');
   assert.doesNotMatch(JSON.stringify(config.contactos), /A PREENCHER/);
 });
 
@@ -56,4 +56,9 @@ test('sem aviso flutuante nem botão «Preferências de privacidade»', () => {
   assert.doesNotMatch(controls, /privacy-notice'|createElement|showModal/);
   assert.doesNotMatch(read('public/js/app.js'), /data-privacy-settings/);
   for (const html of Object.values(PAGES)) assert.doesNotMatch(html, /data-privacy-settings|data-reset-privacy-notice|data-content-mode-note/);
+});
+
+test('nenhuma página nem dado público indica o suporte@ como contacto (a caixa só envia)', () => {
+  for (const [name, html] of Object.entries(PAGES)) assert.doesNotMatch(html, /suporte@/, name);
+  for (const file of ['conteudo/base/lojas.json', 'conteudo/base/config.json', 'conteudo/base/legal.json']) assert.doesNotMatch(read(file), /suporte@/, file);
 });

@@ -19,11 +19,12 @@ Em Development a Vercel não permite marcar variáveis como Sensitive; os valore
 | `MH_MAIL_MODE` | `smtp` | `local` (`smtp` só no teste da Tarefa 13) | `local` |
 | `MH_SMTP_HOST` / `MH_SMTP_PORT` / `MH_SMTP_SECURITY` | `servidor.equiregis.eu` / `465` / `ssl` | iguais, quando em teste | não definir |
 | `MH_SMTP_USER` / `MH_SMTP_PASSWORD` † | caixa de suporte (a palavra-passe escreve-se diretamente na Vercel) | iguais, quando em teste | não definir |
-| `MH_MAIL_FROM` | `Marco Horizonte <suporte@marcohorizonte.pt>` | igual | não definir |
+| `MH_MAIL_FROM` | `Marco Horizonte <suporte@marcohorizonte.pt>` (caixa **só de envio**: não recebe) | igual | não definir |
 | `MH_SMTP_HOURLY_LIMIT` | o limite indicado pela Equiregis (omissão `100`) | igual | não definir |
-| `MH_MESSAGES_EMAIL` / `MH_CAREERS_EMAIL` / `MH_TEST_EMAIL` | a pedir ao cliente | endereços internos da DevPlus | não definir |
-| `MH_OPERATOR_NAME` / `MH_OPERATOR_ADDRESS` / `MH_PRIVACY_EMAIL` | a pedir ao cliente | valores de teste | valores de teste |
-| `MH_LEGAL_READY` | `0` até à aprovação legal | `1` | `1` |
+| `MH_MESSAGES_EMAIL` / `MH_CAREERS_EMAIL` / `MH_TEST_EMAIL` | `geral@marcohorizonte.pt` (os dois primeiros, desde 14/12/2026) | endereços internos da DevPlus | não definir |
+| `MH_REPLY_TO` | `geral@marcohorizonte.pt` (Reply-To dos e-mails sem visitante; a mensagem de contacto responde ao visitante) | não definir | não definir |
+| `MH_OPERATOR_NAME` / `MH_OPERATOR_ADDRESS` / `MH_PRIVACY_EMAIL` | dados da empresa; `MH_PRIVACY_EMAIL` = `geral@marcohorizonte.pt` | valores de teste | valores de teste |
+| `MH_LEGAL_READY` | `1` desde 14/12/2026 (era `0` até à aprovação legal) | `1` | `1` |
 
 ## Regras de validação (`server/config.js`)
 
