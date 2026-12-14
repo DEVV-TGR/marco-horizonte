@@ -418,7 +418,7 @@ function detail(s) {
     );
     return;
   }
-  metadata(`${s.nome} · ${cfg.marca.nome}`, s.descricao);
+  metadata(`${s.nome} · ${cfg.marca.nome}`, s.descricao, `/${storeUrl(s)}`);
   const h = storeSchedule(s);
   shell(
     `<section class="detail-banner"><div class="wrap"><a class="breadcrumb" href="./#lojas">${icon("arrow")} Todas as lojas</a><div class="detail-heading"><div><span class="eyebrow">A SUA MARCO HORIZONTE</span><h1>${e(s.nome)}</h1><p>${e(s.descricao)}</p></div><div>${statusMarkup(s)}${favoriteButton(s)}</div></div></div></section><section class="wrap detail"><div class="detail-grid"><div class="detail-information"><div class="detail-block"><span class="eyebrow">ENCONTRE-NOS AQUI</span><h2>${e(t.lojas.morada)}</h2><p class="detail-address">${e(address(s))}</p>${s.moradaPendente ? `<p class="map-note">${e(s.moradaPendente)}</p>` : ""}<div class="hero-actions">${button("Obter direções", directions(s), "orange", "arrow")}${callMarkup(s, icon)}</div><p class="external-note">Abre o Google Maps, um serviço externo. A sua localização não é enviada por este site.</p></div><div class="detail-block"><h2>${e(t.lojas.horario)}</h2><table class="hours"><tbody>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<tr><td>${e(t.lojas.dias[d])}</td><td>${hours(h.semana[d])}</td></tr>`).join("")}</tbody></table>${!h.feriadosConfirmados ? `<p class="map-note">${e(t.lojas.feriados)}</p>` : ""}${
@@ -439,12 +439,20 @@ function hours(slots) {
       ? slots.map((x) => x.map(e).join(" – ")).join(" / ")
       : e(t.ui.fechadoDia);
 }
-function metadata(title, description) {
+function metadata(title, description, path = "/") {
   document.title = title;
   document.querySelector('meta[name="description"]').content = description;
   document.querySelector('meta[property="og:title"]').content = title;
   document.querySelector('meta[property="og:description"]').content =
     description;
+  // O endereço canónico vem do index.html (domínio de produção); numa loja passa a ser /?loja=…, senão o
+  // Google tomaria a página da loja por uma cópia da página inicial.
+  const canonical = document.querySelector('link[rel="canonical"]');
+  if (canonical) {
+    const url = new URL(path, canonical.href).href;
+    canonical.href = url;
+    document.querySelector('meta[property="og:url"]')?.setAttribute("content", url);
+  }
 }
 function schema(s) {
   const data = {
