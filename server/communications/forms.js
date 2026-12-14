@@ -12,7 +12,7 @@ import { CHECK_FIELDS, CommunicationError, emailAddress, field } from './fields.
 import { dispatchSoon, enqueue } from './mail.js';
 
 /** Versão da informação de privacidade aceite nos formulários (a mesma do Python). */
-export const PRIVACY_VERSION = '2026-12-02';
+export const PRIVACY_VERSION = '2026-12-14';
 /** Decisão D6: o CV passa de 5 MB para 4 MB (a Vercel recusa pedidos acima de ~4,5 MB). */
 export const MAX_CV = 4 * 1024 * 1024;
 const MESSAGE_BODY_LIMIT = 64 * 1024;

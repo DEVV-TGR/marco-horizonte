@@ -1,17 +1,11 @@
-let dialog;
-function openPrivacy() {
-  dialog?.remove();
-  dialog = document.createElement('dialog'); dialog.className = 'privacy-dialog'; dialog.setAttribute('aria-labelledby', 'privacy-title');
-  dialog.innerHTML = `<form method="dialog"><h2 id="privacy-title">Preferências de privacidade</h2><p>O cookie de sessão é usado ao entrar no painel. As lojas favoritas e a escolha de ocultar o aviso ficam no próprio navegador.</p><p>O mapa externo carrega automaticamente na página das lojas. As pesquisas de morada só são enviadas quando as submete.</p><a href="/cookies/#escolhas">Gerir dados do navegador</a><button class="btn" value="close">Fechar</button></form>`;
-  document.body.append(dialog); dialog.showModal();
-}
-document.addEventListener('click', event => { if (event.target.closest('[data-privacy-settings]')) openPrivacy(); });
-// This notice informs; it does not claim consent for optional tracking.
+// O site deixou de mostrar o aviso flutuante de cookies e a janela «Preferências de privacidade»: não guarda nada
+// que precise de consentimento (ver /cookies/ e a decisão no PR dos textos legais). Este script fica só para limpar
+// o que essa versão deixava, enquanto houver páginas que ainda o carregam.
 try {
-  if (!localStorage.getItem('mh-privacy-notice-v1')) {
-    const notice = document.createElement('aside'); notice.className = 'privacy-notice'; notice.setAttribute('aria-label', 'Informação de privacidade');
-    notice.innerHTML = '<div><b>Cookies e armazenamento no navegador</b><p>Usamos armazenamento para a sessão do painel e para recordar escolhas como as lojas favoritas. <a href="/cookies/">Consultar política de cookies</a>.</p></div><button type="button">Ocultar aviso</button>';
-    notice.querySelector('button').onclick = () => { try { localStorage.setItem('mh-privacy-notice-v1', 'seen'); } catch {} notice.remove(); };
-    document.body.append(notice);
-  }
-} catch { /* A blocked preference store must never prevent browsing. */ }
+  localStorage.removeItem('mh-privacy-notice-v1');
+} catch {
+  // Armazenamento bloqueado: não há nada para limpar.
+}
+// Algumas páginas de uma só linha (404, contactos, newsletter, trabalhe connosco) ainda têm o botão antigo no HTML.
+// É retirado aqui, e não no HTML, para não colidir com os PRs #20 e #21. Depois de integrados, tira-se do HTML e este passo deixa de ser preciso.
+document.querySelectorAll('[data-privacy-settings]').forEach(button => button.remove());

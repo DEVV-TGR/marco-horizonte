@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "informationVersion": "2026-12-02",
-  "reviewedAt": "2026-12-02",
+  "informationVersion": "2026-12-14",
+  "reviewedAt": "2026-12-14",
   "status": "draft",
   "productionApproved": false,
   "operator": {
@@ -10,24 +10,25 @@
     "registeredAddress": null,
     "commercialRegistry": null,
     "registryNumber": null,
-    "contactEmail": null,
+    "shareCapital": null,
+    "contactEmail": "suporte@marcohorizonte.pt",
     "privacyEmail": null,
     "contactPhone": null,
-    "dataProtectionOfficer": null,
-    "storeEntities": null
+    "dataProtectionOfficer": "Não designado",
+    "storeEntities": "As nove lojas Marco Horizonte, todas exploradas por A.RIBEIRO DA SILVA & RIBEIRO, S.A."
   },
   "hosting": {
-    "provider": null,
-    "processingCountries": null,
+    "provider": "Vercel Inc. (alojamento, servidor da aplicação e Vercel Blob) e Neon, LLC (base de dados)",
+    "processingCountries": "Alemanha (Frankfurt, região fra1); a rede de distribuição e o suporte podem aceder a partir dos EUA ou de outros países",
     "subprocessors": null,
     "contractReviewed": false,
-    "internationalTransferMechanism": null
+    "internationalTransferMechanism": "Data Privacy Framework UE-EUA (Decisão de Execução (UE) 2023/1795) e cláusulas contratuais-tipo (Decisão de Execução (UE) 2021/914)"
   },
   "development": {
     "brandName": "DevPlus",
     "legalEntity": null,
-    "role": null,
-    "accessScope": null,
+    "role": "Subcontratante (artigo 28.º do RGPD): desenvolvimento e manutenção do site",
+    "accessScope": "DevPlus, prestador de desenvolvimento e manutenção do site, com acesso à área de gestão e à infraestrutura",
     "contractReviewed": false
   },
   "consumer": {
@@ -36,7 +37,7 @@
     "operatorComplaintsURL": null,
     "ralEntities": [
       {
-        "name": "TRIAVE — Centro de Arbitragem de Conflitos de Consumo do Ave, Tâmega e Sousa",
+        "name": "TRIAVE – Centro de Conflitos de Consumo do Vale do Ave / Tribunal Arbitral",
         "url": "https://www.triave.pt/",
         "municipalities": [
           "Lousada",
@@ -48,10 +49,10 @@
     "ralCompetenceConfirmed": true
   },
   "productionRetention": {
-    "accounts": null,
-    "securityLogs": null,
-    "backups": null,
-    "rightsRequests": null
+    "accounts": "Desativadas no dia em que o acesso deixa de ser necessário e apagadas no prazo de 30 dias",
+    "securityLogs": "Registos da Vercel disponíveis para a equipa durante 1 dia",
+    "backups": "Uma cópia semanal da base de dados, mantendo apenas as 2 mais recentes",
+    "rightsRequests": "3 anos depois da resposta"
   },
   "productionDecisions": {
     "sharedContentStorage": null,
@@ -62,14 +63,13 @@
     "assetRightsConfirmed": false
   },
   "pendingFields": [
-    "Denominação social, NIPC, sede e registo comercial do operador do site e das lojas",
-    "E-mail público e contacto de privacidade que recebam mensagens e pedidos de direitos",
-    "Identidade e função de cada entidade que recebe dados e eventual encarregado de proteção de dados",
-    "Alojamento, envio SMTP, caixas de correio, manutenção e backups, incluindo contratos e países de tratamento",
-    "Garantias das transferências e condições de utilização de mapas e pesquisa de moradas",
-    "Aprovação das bases jurídicas, prazos de conservação e regras de acesso a pedidos e currículos",
-    "Registo atualizado das entidades no Livro de Reclamações Eletrónico e confirmação da informação RAL por operador",
-    "Direitos de utilização das fotografias e dos folhetos e validação no domínio definitivo"
+    "NIPC e número de matrícula da sociedade (operator.taxNumber)",
+    "Conservatória do registo comercial (operator.commercialRegistry)",
+    "Capital social (operator.shareCapital)",
+    "Aprovação pela empresa dos prazos de conservação propostos a 14/12/2026 (contas, caixas de e-mail, currículos descarregados, cópias de segurança e pedidos de direitos)",
+    "Contrato de subcontratação (artigo 28.º do RGPD) com a DevPlus e termos de tratamento de dados da Equiregis",
+    "Condições de utilização do mapa (OpenStreetMap) e da pesquisa de moradas (Esri) num site comercial",
+    "Direitos de utilização das fotografias e dos folhetos"
   ],
   "communications": {
     "messagesRetentionDays": 180,
@@ -80,9 +80,9 @@
     "newsletterConfirmationHours": 24
   },
   "email": {
-    "provider": null,
-    "inboxRetention": null,
+    "provider": "Equiregis: caixas de correio da empresa e envio dos e-mails do site, com servidores na União Europeia",
+    "inboxRetention": "Mensagens e currículos apagados das caixas de e-mail até 180 dias depois da receção",
     "contractReviewed": false
   },
-  "transfersNotice": null
+  "transfersNotice": "Base de dados, servidor da aplicação e ficheiros em Frankfurt (UE). Acessos a partir dos EUA protegidos pelo Data Privacy Framework e por cláusulas contratuais-tipo."
 }

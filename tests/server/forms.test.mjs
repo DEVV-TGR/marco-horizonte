@@ -108,7 +108,7 @@ test('mensagem válida em modo local: grava o pedido e põe a notificação na c
   assert.equal(row.message, 'Sugestão');
   assert.equal(row.cv_pathname, null);
   assert.equal(row.status, 'new');
-  assert.equal(row.privacy_version, '2026-12-02');
+  assert.equal(row.privacy_version, '2026-12-14');
   assert.equal(row.created_at.getTime(), NOW);
   const [queued] = await mail();
   assert.equal(queued.recipient, 'caixa-local@example.test');
@@ -412,7 +412,7 @@ test('produção com legal em draft: formulários indisponíveis e /api/communic
   const config = await handle(new Request(`${SITE}/api/communications/config`), deps);
   assert.equal(config.status, 200);
   assert.equal(config.headers.get('cache-control'), 'no-store');
-  assert.deepEqual(await config.json(), { available: false, testMode: false, privacyVersion: '2026-12-02' });
+  assert.deepEqual(await config.json(), { available: false, testMode: false, privacyVersion: '2026-12-14' });
   await expectError(await message(MESSAGE), 400, UNAVAILABLE);
   await expectError(await career(CAREER), 400, UNAVAILABLE);
   assert.deepEqual(await submissions(), []);
@@ -422,7 +422,7 @@ test('produção com legal em draft: formulários indisponíveis e /api/communic
 test('/api/communications/config fora de produção: disponível e em modo de teste com MH_MAIL_MODE=local', async () => {
   const { deps } = await setup();
   const response = await handle(new Request(`${DEV_ORIGIN}/api/communications/config`), deps);
-  assert.deepEqual(await response.json(), { available: true, testMode: true, privacyVersion: '2026-12-02' });
+  assert.deepEqual(await response.json(), { available: true, testMode: true, privacyVersion: '2026-12-14' });
 });
 
 test('ready: em produção exige SMTP, MH_LEGAL_READY, HTTPS, legal aprovado, destinos, privacidade e operador', () => {

@@ -67,7 +67,7 @@ test('inscrição em modo local: pendente, consentimento registado e e-mail de c
   assert.equal(body.testMode, true);
   const row = await subscriber();
   assert.equal(row.status, 'pending');
-  assert.equal(row.version, '2026-12-02');
+  assert.equal(row.version, '2026-12-14');
   assert.equal(row.consent, CONSENT);
   assert.equal(row.created_at.getTime(), NOW);
   assert.equal(row.expires_at.getTime(), NOW + 24 * HOUR);
