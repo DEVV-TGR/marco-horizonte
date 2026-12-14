@@ -1,0 +1,50 @@
+# Os testes do projeto (`npm run check`, `npm test` e `npm run test:postgres`) a correr em cada PR e em cada
+# push para o `main`, e não só na máquina de quem abre o PR (revisão final, I10). Como no Damira e no Torres.
+#
+# ⚠️ Sem segredos e sem variáveis de ambiente, de propósito: os testes do servidor usam PGlite, um Blob em
+# memória e SMTP simulado, e o `test:postgres` cria um cluster PostgreSQL descartável no próprio runner (só
+# socket Unix, sem ler DATABASE_URL). Nenhum teste fala com o Neon, o Blob da Vercel ou o SMTP da Equiregis.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Um push novo no mesmo PR cancela a volta anterior, que já não interessa.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    name: check, test e test:postgres
+    runs-on: ubuntu-latest
+    # Uma volta normal leva cerca de 3 min (os testes do servidor levam ~85 s).
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # A versão do `.nvmrc` (24), a mesma do `engines` do package.json e da função na Vercel.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+        timeout-minutes: 8
+
+      # O PostgreSQL já vem instalado no runner, mas o `initdb` e o `pg_ctl` não estão no PATH
+      # (ficam em /usr/lib/postgresql/<versão>/bin). tests/server/helpers/postgres.mjs precisa deles.
+      - name: PostgreSQL do runner no PATH
+        run: |
+          bin="$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -n 1)"
+          echo "PostgreSQL: $bin"
+          echo "$bin" >> "$GITHUB_PATH"
+      - run: npm run test:postgres
+        timeout-minutes: 5
