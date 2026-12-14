@@ -447,3 +447,14 @@
  #app .home-editorial .explorer-store .store-status{font-size:8px}
  #app .home-editorial .explorer-map .map-card-heading{font-size:11px}
 }
+
+.home-history{background:#faf8f4;border-top:1px solid var(--chapter-line);padding-block:clamp(48px,7vw,100px)}
+.home-history-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:start;gap:clamp(24px,6vw,84px)}
+.home-history h2{color:var(--chapter-ink)}
+.home-history h2 em{color:#ab4212}
+.home-history-copy{max-width:60ch;color:var(--muted);font-size:clamp(15px,1.4vw,17px);line-height:1.85}
+.home-history-copy p+p{margin-top:1em}
+@media(max-width:720px){
+ .home-history-layout{grid-template-columns:1fr}
+ .home-editorial .home-history h2{font-size:clamp(2.05rem,7.2vw,2.9rem)}
+}
