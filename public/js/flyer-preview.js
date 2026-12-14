@@ -73,7 +73,7 @@ export function initFlyerPreview(flyer, host) {
       const library = await pdfLibrary();
       if (!connected()) return;
       if (local) localUrl = URL.createObjectURL(flyer.blob);
-      const task = library.getDocument({ url: localUrl || path });
+      const task = library.getDocument({ url: localUrl || path, isEvalSupported: false });
       loadingTask = task;
       task.onPassword = () => quietDestroy(task);
       pdf = await task.promise;
