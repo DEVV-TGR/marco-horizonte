@@ -414,3 +414,24 @@ test('recuperação responde por igual, envia pelo SMTP e só aceita uma utiliza
   assert.equal((await session(cookie)).status, 401);
   assert.equal((await login({ email: EMAIL, password })).status, 200);
 });
+
+test('o e-mail de recuperação segue o modelo HTML dos outros e-mails (logo, botão) e mantém a parte de texto', async () => {
+  const { deps, post } = await setup();
+  const { parseMail } = await import('./helpers/mail.mjs');
+  const sent = [];
+  const pending = [];
+  deps.config = loadConfig({ ...prodEnv, MH_MAIL_MODE: 'smtp', MH_SMTP_HOST: 'smtp.example.test', MH_MAIL_FROM: 'Marco Horizonte <envio@example.test>' });
+  deps.waitUntil = promise => pending.push(promise);
+  deps.transport = { async send(message) { sent.push(message); } };
+  assert.equal((await post('/api/auth/recovery', { email: EMAIL })).status, 200);
+  await Promise.all(pending);
+  assert.equal(sent.length, 1);
+  const { text, html } = parseMail(sent[0].raw);
+  const link = text.match(/https:\/\/marcohorizonte\.pt\/login\/\?action=reset#token=[\w-]{43}/)?.[0];
+  assert.ok(link, 'a parte de texto continua a ter a ligação');
+  assert.ok(html?.startsWith('<!DOCTYPE html>'), 'tem parte HTML');
+  assert.ok(html.includes('https://marcohorizonte.pt/assets/email/logo-marco-horizonte-466.png'), 'tem o logo');
+  assert.ok(html.includes(`href="${link}"`), 'o botão leva à ligação');
+  assert.ok(html.includes('Definir nova palavra-passe'), 'tem o texto do botão');
+  assert.ok(html.includes('30 minutos'));
+});
