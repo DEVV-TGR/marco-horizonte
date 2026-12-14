@@ -69,6 +69,10 @@ test('a CSP do site deixa passar os serviços externos que o código usa (mapa e
   // O folheto local (IndexedDB) abre-se por blob: no PDF.js e nas miniaturas.
   assert.ok(site.get('connect-src').includes('blob:'));
   assert.ok(site.get('img-src').includes('blob:'));
+  // O folheto publicado: /data/folheto-publicado.pdf responde 302 para o Blob público, e o PDF.js (site) e o
+  // painel leem-no com fetch. Sem isto, o folheto deixava de abrir quando o cliente publicasse o primeiro.
+  assert.match(readFileSync('server/content/publish.js', 'utf8'), /\\\.public\\\.blob\\\.vercel-storage\\\.com/);
+  assert.ok(site.get('connect-src').includes('https://*.public.blob.vercel-storage.com'));
   assert.ok(!site.get('connect-src').includes('https://vercel.com'), 'o site público não envia ficheiros para o Blob');
 });
 
