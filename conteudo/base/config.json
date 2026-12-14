@@ -15,7 +15,8 @@
     "email": "suporte@marcohorizonte.pt"
   },
   "redes": {
-    "instagram": "https://www.instagram.com/marcohorizonte.supermercados/"
+    "instagram": "https://www.instagram.com/marcohorizonte.supermercados/",
+    "facebook": "https://www.facebook.com/marcohorizontesupermercados"
   },
   "seo": {
     "titulo": "Marco Horizonte · A fonte dos preços baixos",
@@ -180,8 +181,9 @@
     "contactos": {
       "etiqueta": "VAMOS CONVERSAR?",
       "titulo": "Estamos por perto.",
-      "descricao": "Encontre os contactos da sua loja ou acompanhe as novidades no Instagram.",
-      "instagram": "Siga o nosso dia a dia",
+      "descricao": "Encontre os contactos da sua loja ou acompanhe as novidades no Instagram e no Facebook.",
+      "instagram": "Instagram",
+      "facebook": "Facebook",
       "lojas": "Encontrar uma loja"
     },
     "footer": "Marco Horizonte, a fonte dos preços baixos",

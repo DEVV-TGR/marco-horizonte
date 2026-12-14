@@ -148,8 +148,9 @@
 .contact-wide h2{font-size:clamp(2.3rem,3.5vw,3.5rem);line-height:1.17}
 .contact-wide h2 em{color:#ffb77d}
 .contact-wide p{color:#e1e7ef;max-width:365px;font-size:14px;margin-top:22px;line-height:1.85}
-.contact-wide .contact-actions{flex-direction:row;align-items:center;gap:12px;margin-top:29px}
+.contact-wide .contact-actions{flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px;margin-top:29px}
 .contact-wide .contact-actions .btn{font-size:12px;padding:14px 20px;min-height:49px}
+.contact-socials{display:flex;flex-wrap:wrap;gap:inherit}
 .contact-wide .contact-actions .outline{border-color:#ffffff70;color:#fff}
 .contact-wide .contact-actions .outline:hover{background:#ffffff15}
 .contact-wide .contact-visual figcaption{inset:auto 5.2% 20px;text-align:right;font-size:9px;color:#fff;text-shadow:0 1px 8px #10284a;padding:0}
@@ -253,6 +254,7 @@
  .contact-wide p{font-size:13px;max-width:390px;margin-top:20px}
  .contact-wide .contact-actions{flex-direction:column;align-items:stretch;margin-top:25px;gap:10px;max-width:390px}
  .contact-wide .contact-actions .btn{font-size:12px;padding-inline:19px;justify-content:space-between}
+ .contact-socials .btn{flex:1 0 auto}
  .contact-wide .contact-editorial{min-height:0;display:flex;flex-direction:column}
  .contact-wide .contact-visual{position:relative;inset:auto;height:265px;min-height:0;order:2;z-index:0}
  .contact-wide .contact-visual>img{object-position:60% center}
