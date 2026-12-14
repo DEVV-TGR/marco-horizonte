@@ -516,3 +516,10 @@ button.flyer-art-trigger:hover .flyer-art-book {
 @media (prefers-reduced-motion: reduce) {
   .flyer-art-book { transition: none; }
 }
+
+/* Formulário fechado (revisão final, I4): aviso no topo e campos desativados. */
+.form-closed-notice{display:grid;gap:4px;margin:0 0 18px;padding:14px 16px;border-radius:8px;background:#fff4e8;border:1px solid #f2c79e;color:#6b2f0a;font-size:14px;line-height:1.55}
+.form-closed-notice strong{font-size:15px;color:#5a2708}
+.form-closed-notice p{margin:0}
+.form-closed-notice a{color:#173c72;font-weight:600;text-decoration:underline;text-underline-offset:3px;justify-self:start}
+form.is-closed fieldset,form.is-closed>label,form.is-closed .form-help{opacity:.55}

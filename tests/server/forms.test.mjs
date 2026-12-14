@@ -362,9 +362,9 @@ test('11.º pedido do mesmo IP em 10 min → «Demasiados pedidos…»; outro IP
   for (let i = 0; i < 4; i += 1) assert.equal((await message({ ...MESSAGE, privacy: false }, { ip })).status, 400);
   assert.equal((await career(CAREER, { ip })).status, 200);
   const blocked = await message(MESSAGE, { ip });
-  await expectError(blocked, 400, 'Demasiados pedidos. Aguarde dez minutos e tente novamente.');
+  await expectError(blocked, 429, 'Demasiados pedidos. Aguarde dez minutos e tente novamente.');
   assert.equal(blocked.headers.get('retry-after'), '600');
-  await expectError(await career(CAREER, { ip }), 400, 'Demasiados pedidos. Aguarde dez minutos e tente novamente.');
+  await expectError(await career(CAREER, { ip }), 429, 'Demasiados pedidos. Aguarde dez minutos e tente novamente.');
   assert.equal((await message(MESSAGE, { ip: '203.0.113.51' })).status, 200);
   setNow(NOW + 600_000);
   assert.equal((await message(MESSAGE, { ip })).status, 200);

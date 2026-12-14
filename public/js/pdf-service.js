@@ -31,7 +31,7 @@ export async function validatePDF(file, signal) {
   signal?.throwIfAborted();
   const library = await pdfLibrary();
   signal?.throwIfAborted();
-  const task = library.getDocument({ data: bytes });
+  const task = library.getDocument({ data: bytes, isEvalSupported: false });
   let pdf;
   const abort = () => quietDestroy(task);
   signal?.addEventListener('abort', abort, { once: true });

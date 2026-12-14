@@ -54,6 +54,7 @@ export class Element {
   set innerHTML(html) { this.replaceChildren(...parse(this.ownerDocument, String(html))); }
   get elements() { return Object.fromEntries([...this.querySelectorAll('[name]')].map(node => [node.getAttribute('name'), node])); }
   append(...nodes) { for (const node of nodes) { node.parent?.children.splice(node.parent.children.indexOf(node), 1); node.parent = this; this.children.push(node); } }
+  prepend(...nodes) { const rest = this.children.splice(0); for (const child of rest) child.parent = null; this.append(...nodes, ...rest); }
   replaceChildren(...nodes) { for (const child of this.children) child.parent = null; this.children = []; this.append(...nodes); }
   before(node) { const siblings = this.parent.children; node.parent = this.parent; siblings.splice(siblings.indexOf(this), 0, node); }
   remove() { if (this.parent) { this.parent.children.splice(this.parent.children.indexOf(this), 1); this.parent = null; } }
@@ -138,6 +139,7 @@ export function createDocument() {
   document.documentElement.append(document.body);
   Object.defineProperty(document, 'activeElement', { get: () => (document.focused?.isConnected ? document.focused : document.body) });
   document.createElement = tag => new Element(document, tag);
+  document.createTextNode = text => new Text(String(text));
   document.querySelector = selector => document.documentElement.querySelector(selector);
   document.querySelectorAll = selector => document.documentElement.querySelectorAll(selector);
   document.addEventListener = Element.prototype.addEventListener.bind(document);

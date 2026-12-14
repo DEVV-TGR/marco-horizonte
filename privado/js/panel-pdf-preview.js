@@ -71,7 +71,7 @@ export async function renderPanelCover(value, target, pageNumber = 1, { onPage, 
     if (!connected()) return;
     const path = safeUrl(value?.caminho ? new URL(value.caminho.replace(/^\//, ''), new URL('../', import.meta.url)).href : null);
     if (!bytes && path === '#') throw new Error('Invalid PDF path');
-    task = library.getDocument(bytes ? { data: bytes } : { url: path });
+    task = library.getDocument(bytes ? { data: bytes, isEvalSupported: false } : { url: path, isEvalSupported: false });
     task.onPassword = () => quietDestroy(task);
     pdf = await task.promise;
     if (!connected()) { quietDestroy(pdf); return; }

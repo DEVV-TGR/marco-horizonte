@@ -38,6 +38,32 @@ function careerForm(payload, cv) {
   body.append('cv', cv, cv.name);
   return body;
 }
+// Revisão final (I4): com os formulários fechados, o aviso aparece logo no topo e os campos ficam desativados,
+// em vez de o visitante só descobrir no fim, por cima do botão.
+const CLOSED = {
+  message: { title: 'De momento não é possível enviar mensagens por aqui.', text: 'Para falar connosco, contacte a sua loja por telefone.', link: true },
+  career: { title: 'De momento não é possível enviar candidaturas por aqui.', text: 'Se quiser trabalhar connosco, contacte por telefone a loja que lhe interessa.', link: true },
+  newsletter: { title: 'De momento não é possível fazer a inscrição na newsletter.', text: 'Entretanto, pode consultar aqui no site o folheto e os horários das lojas.', link: false }
+};
+export function closeForm(form) {
+  if (form.querySelector('[data-form-closed]')) return;
+  const copy = CLOSED[form.dataset.publicForm] || CLOSED.message;
+  const notice = document.createElement('div');
+  notice.className = 'form-closed-notice';
+  notice.dataset.formClosed = '';
+  notice.setAttribute('role', 'status');
+  const title = document.createElement('strong'), text = document.createElement('p');
+  title.textContent = copy.title; text.textContent = copy.text;
+  notice.append(title, text);
+  if (copy.link) {
+    const link = document.createElement('a');
+    link.setAttribute('href', '/#lojas'); link.textContent = 'Ver os telefones das lojas →';
+    notice.append(link);
+  }
+  form.prepend(notice);
+  form.classList.add('is-closed');
+  form.querySelectorAll('input, select, textarea, button').forEach(control => { control.disabled = true; });
+}
 function kindUnavailable(kind) {
   return kind === 'newsletter'
     ? 'A inscrição na newsletter está indisponível.'
@@ -74,6 +100,7 @@ async function mountForms() {
       const available = config.available && !config.testMode;
       if (mode) mode.textContent = available ? '' : kindUnavailable(form.dataset.publicForm);
       form.querySelector('[type=submit]').disabled = !available;
+      if (!available) closeForm(form);
       form.addEventListener('submit', async event => {
         event.preventDefault();
         const button = form.querySelector('[type=submit]');

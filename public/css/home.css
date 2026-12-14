@@ -434,6 +434,8 @@
  #app .footer .footer-bottom{gap:18px;align-items:flex-start}
  #app .back-top{width:44px;height:44px;right:16px;bottom:16px}
  #app:has(#map-selection:not([hidden])) .back-top{visibility:hidden;pointer-events:none}
+ /* Revisão final (M5): o botão tapava um cartão da grelha das lojas (motion.js põe over-stores). */
+ #app .back-top.over-stores{visibility:hidden;pointer-events:none}
 }
 @media(max-width:360px){
  #app .wrap{width:calc(100% - 32px)}

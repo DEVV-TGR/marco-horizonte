@@ -216,7 +216,7 @@ function formatDate(d) {
 function chapterLabel(number, label) {
   return `<div class="chapter-label"><span class="chapter-number">${number}</span><span>${e(label)}</span><i aria-hidden="true"></i></div>`;
 }
-const decorativeAsterisk = `<svg aria-hidden="true" focusable="false" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" style="vertical-align:middle"><path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19"/></svg>`;
+const decorativeAsterisk = `<svg aria-hidden="true" focusable="false" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" class="mh-asterisk"><path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19"/></svg>`;
 function infoTicker() {
   const labels = (t.faixa || []).map((label) =>
     String(label)
@@ -420,7 +420,7 @@ function detail(s) {
     );
     return;
   }
-  metadata(`${s.nome} · ${cfg.marca.nome}`, s.descricao);
+  metadata(`${s.nome} · ${cfg.marca.nome}`, s.descricao, `/${storeUrl(s)}`);
   const h = storeSchedule(s);
   shell(
     `<section class="detail-banner"><div class="wrap"><a class="breadcrumb" href="./#lojas">${icon("arrow")} Todas as lojas</a><div class="detail-heading"><div><span class="eyebrow">A SUA MARCO HORIZONTE</span><h1>${e(s.nome)}</h1><p>${e(s.descricao)}</p></div><div>${statusMarkup(s)}${favoriteButton(s)}</div></div></div></section><section class="wrap detail"><div class="detail-grid"><div class="detail-information"><div class="detail-block"><span class="eyebrow">ENCONTRE-NOS AQUI</span><h2>${e(t.lojas.morada)}</h2><p class="detail-address">${e(address(s))}</p>${s.moradaPendente ? `<p class="map-note">${e(s.moradaPendente)}</p>` : ""}<div class="hero-actions">${button("Obter direções", directions(s), "orange", "arrow")}${callMarkup(s, icon)}</div><p class="external-note">Abre o Google Maps, um serviço externo. A sua localização não é enviada por este site.</p></div><div class="detail-block"><h2>${e(t.lojas.horario)}</h2><table class="hours"><tbody>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<tr><td>${e(t.lojas.dias[d])}</td><td>${hours(h.semana[d])}</td></tr>`).join("")}</tbody></table>${!h.feriadosConfirmados ? `<p class="map-note">${e(t.lojas.feriados)}</p>` : ""}${
@@ -454,12 +454,20 @@ function hours(slots) {
       ? slots.map((x) => x.map(e).join(" – ")).join(" / ")
       : e(t.ui.fechadoDia);
 }
-function metadata(title, description) {
+function metadata(title, description, path = "/") {
   document.title = title;
   document.querySelector('meta[name="description"]').content = description;
   document.querySelector('meta[property="og:title"]').content = title;
   document.querySelector('meta[property="og:description"]').content =
     description;
+  // O endereço canónico vem do index.html (domínio de produção); numa loja passa a ser /?loja=…, senão o
+  // Google tomaria a página da loja por uma cópia da página inicial.
+  const canonical = document.querySelector('link[rel="canonical"]');
+  if (canonical) {
+    const url = new URL(path, canonical.href).href;
+    canonical.href = url;
+    document.querySelector('meta[property="og:url"]')?.setAttribute("content", url);
+  }
 }
 function schema(s) {
   const data = {
@@ -518,14 +526,27 @@ async function openFlyer() {
     if (url !== "#") window.open(url, "_blank", "noopener");
   }
 }
+// Revisão final (I7): se a função ou o Blob falharem, /data/*.json responde 503 e a página ficava vazia.
+// Nesse caso usa-se a cópia dos dados base (public/data/reserva/, igual a conteudo/base/) e avisa-se o
+// visitante de que a informação pode não ser a mais recente.
+let usingReserve = false;
+async function loadData(name) {
+  const read = async (path) => {
+    const r = await fetch(path, { cache: "no-store" });
+    if (!r.ok) throw Error(r.status);
+    return r.json();
+  };
+  try {
+    return await read(`data/${name}.json`);
+  } catch {
+    usingReserve = true;
+    const reserve = await read(`data/reserva/${name}.json`);
+    // Em produção o conteúdo vem sempre do servidor: a reserva não pode ativar o modo local do navegador.
+    return name === "config" ? { ...reserve, contentMode: "server" } : reserve;
+  }
+}
 try {
-  [cfg, stores, flyer] = await Promise.all(
-    ["config", "lojas", "folheto"].map(async (name) => {
-      const r = await fetch(`data/${name}.json`, { cache: "no-store" });
-      if (!r.ok) throw Error(r.status);
-      return r.json();
-    }),
-  );
+  [cfg, stores, flyer] = await Promise.all(["config", "lojas", "folheto"].map(loadData));
   let localContentWarning = "";
   if (cfg.contentMode !== "server") {
     stores = applyStoreOverrides(stores);
@@ -556,6 +577,14 @@ try {
   if (q.has("loja")) detail(stores.find((s) => s.slug === q.get("loja")));
   else if (explorerRedirect(q)) location.replace(explorerRedirect(q));
   else home();
+  if (usingReserve) {
+    const notice = document.createElement("p");
+    notice.className = "wrap local-content-notice";
+    notice.setAttribute("role", "status");
+    notice.textContent =
+      "De momento não conseguimos carregar a informação mais recente. Os horários e o folheto podem estar desatualizados: em caso de dúvida, ligue para a sua loja.";
+    document.querySelector("main")?.prepend(notice);
+  }
   if (localContentWarning) {
     const notice = document.createElement("p");
     notice.className = "wrap local-content-notice";
@@ -581,7 +610,7 @@ try {
   }
 } catch (error) {
   root.innerHTML =
-    '<p class="loading" role="alert">Não foi possível carregar o conteúdo. Atualize a página ou verifique os ficheiros de dados.</p>';
+    '<div class="loading" role="alert"><p>De momento não conseguimos mostrar as lojas e o folheto.</p><p>Tente novamente dentro de alguns minutos. <a href="/">Atualizar a página</a></p></div>';
   root.removeAttribute("aria-busy");
   console.error(error);
 }

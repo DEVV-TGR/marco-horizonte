@@ -1,0 +1,8 @@
+# Marco Horizonte — https://marcohorizonte.pt
+# Nenhuma página é bloqueada aqui: as que não devem aparecer no Google (/login/, /painel/, /newsletter/ e,
+# até ao lançamento, todas) têm <meta name="robots" content="noindex,nofollow">. Uma página bloqueada no
+# robots.txt nunca seria lida, e o Google não veria o noindex. Só a API fica de fora.
+User-agent: *
+Disallow: /api/
+
+Sitemap: https://marcohorizonte.pt/sitemap.xml
