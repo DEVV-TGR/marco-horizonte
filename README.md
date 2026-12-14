@@ -7,7 +7,7 @@ Site e painel das nove lojas: HTML/CSS e JavaScript no navegador, uma função N
 Estado atual:
 
 - Os formulários públicos (contactos, candidaturas, newsletter) estão **fechados** (`MH_LEGAL_READY=0`) até os textos legais serem aprovados; o site avisa o visitante de que não é possível enviar.
-- Todas as páginas têm `noindex`. Sai quando os textos legais forem aprovados: passos em [`docs/PARA-PUBLICAR.md`](docs/PARA-PUBLICAR.md).
+- Lançado a 14/12/2026: as 6 páginas públicas aparecem no Google; `/login/`, `/newsletter/` e a 404 continuam com `noindex` (ver [`docs/PARA-PUBLICAR.md`](docs/PARA-PUBLICAR.md)).
 - Quem mantém: DevPlus (Tomás e Adriano). Contacto para segurança: `developerplusteam@gmail.com`.
 
 ## Correr localmente
