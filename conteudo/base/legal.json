@@ -2,8 +2,8 @@
   "version": 1,
   "informationVersion": "2026-12-14",
   "reviewedAt": "2026-12-14",
-  "status": "draft",
-  "productionApproved": false,
+  "status": "approved",
+  "productionApproved": true,
   "operator": {
     "legalName": "MARCO HORIZONTE - SUPERMECADOS, S.A.",
     "taxNumber": "505142546",
@@ -63,9 +63,7 @@
     "assetRightsConfirmed": false
   },
   "pendingFields": [
-    "Confirmação pelo Adriano da grafia da firma no registo («MARCO HORIZONTE - SUPERMECADOS, S.A.»)",
-    "Aprovação pela empresa dos textos legais e dos prazos de conservação propostos a 14/12/2026 (contas, caixas de e-mail, currículos descarregados, cópias de segurança e pedidos de direitos)",
-    "Contrato de subcontratação (artigo 28.º do RGPD) com a DevPlus",
+    "Assinatura do contrato de subcontratação (artigo 28.º do RGPD) com a DevPlus",
     "Termos de tratamento de dados da Equiregis (contratada e gerida pelo informático da empresa, fora do contrato da DevPlus)",
     "Condições de utilização do mapa (OpenStreetMap) e da pesquisa de moradas (Esri) num site comercial",
     "Direitos de utilização das fotografias e dos folhetos"
@@ -80,7 +78,7 @@
   },
   "email": {
     "provider": "Equiregis: caixas de correio da empresa e envio dos e-mails do site, com servidores na União Europeia. Contratada e gerida diretamente pela empresa, através do seu responsável informático",
-    "inboxRetention": "Cópias nas caixas de e-mail e currículos descarregados: pelo tempo necessário para tratar o pedido (prazo máximo por confirmar pela empresa)",
+    "inboxRetention": "Cópias nas caixas de e-mail e currículos descarregados: pelo tempo necessário para tratar o pedido, no máximo 180 dias depois do envio",
     "contractReviewed": false
   },
   "transfersNotice": "Base de dados, servidor da aplicação e ficheiros em Frankfurt (UE). Acessos a partir dos EUA protegidos pelo Data Privacy Framework e por cláusulas contratuais-tipo."

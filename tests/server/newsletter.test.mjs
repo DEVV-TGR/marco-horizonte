@@ -276,8 +276,8 @@ test('cancelar é permitido mesmo com os formulários indisponíveis; inscrever 
   const cancel = await dev.token(WELCOME_SUBJECT, 'unsubscribe');
   await dev.subscribe('pendente@example.test');
   const pendingToken = await dev.token(CONFIRM_SUBJECT, 'confirm');
-  // Produção com o legal.json em draft (base): formulários fechados.
-  const prod = await setup({ ...prodEnv, ...SMTP_ENV }, dev.db);
+  // Produção com MH_LEGAL_READY=0 (como está até se abrirem os formulários): fechados.
+  const prod = await setup({ ...prodEnv, ...SMTP_ENV, MH_LEGAL_READY: '0' }, dev.db);
   await expectMessage(await prod.subscribe('nova@example.test'), 400, 'error', UNAVAILABLE);
   await expectMessage(await prod.action('confirm', pendingToken), 400, 'error', UNAVAILABLE);
   await expectMessage(await prod.action('unsubscribe', cancel), 200, 'message', CANCELLED);
