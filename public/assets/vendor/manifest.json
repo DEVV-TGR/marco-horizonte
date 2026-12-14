@@ -108,57 +108,66 @@
     "downloaded": "2026-10-13"
   },
   {
-    "file": "fonts/font-0.ttf",
+    "file": "fonts/font-0.woff2",
     "source": "https://fonts.gstatic.com/s/dmsans/v17/rP2tp2ywxg089UriI5-g4vlH9VoD8CmcqZG40F9JadbnoEwAopxhTg.ttf",
-    "sha256": "b0ae3e89a7d3ef2b1838bb4b1ceb0b17cc3435af061eee809d76aa623ff116e9",
-    "downloaded": "2026-10-13"
+    "sha256": "dd8fb2a59cb1d279045bf162e0bc7d1c6c3d6281197ad7ee4274b6205d935e29",
+    "downloaded": "2026-10-13",
+    "converted": "2026-12-14: WOFF2 gerado com fontTools a partir do TTF descarregado (sha256 b0ae3e89a7d3ef2b1838bb4b1ceb0b17cc3435af061eee809d76aa623ff116e9); mesmos glifos e cmap."
   },
   {
-    "file": "fonts/font-1.ttf",
+    "file": "fonts/font-1.woff2",
     "source": "https://fonts.gstatic.com/s/dmsans/v17/rP2tp2ywxg089UriI5-g4vlH9VoD8CmcqZG40F9JadbnoEwAkJxhTg.ttf",
-    "sha256": "376427b5322148d8de1e03f263bcca4935a2d60ba71d9f94f4947ab664c711ae",
-    "downloaded": "2026-10-13"
+    "sha256": "811e8484faaaf3bdb6e85740921ff12f79ec6d1def8b54898635edad5789187a",
+    "downloaded": "2026-10-13",
+    "converted": "2026-12-14: WOFF2 gerado com fontTools a partir do TTF descarregado (sha256 376427b5322148d8de1e03f263bcca4935a2d60ba71d9f94f4947ab664c711ae); mesmos glifos e cmap."
   },
   {
-    "file": "fonts/font-2.ttf",
+    "file": "fonts/font-2.woff2",
     "source": "https://fonts.gstatic.com/s/dmsans/v17/rP2tp2ywxg089UriI5-g4vlH9VoD8CmcqZG40F9JadbnoEwAfJthTg.ttf",
-    "sha256": "b79a2ea7a38f33fd96a282fadb9ce97626bb0724a44d21075859f0e50239993a",
-    "downloaded": "2026-10-13"
+    "sha256": "d1361bd461c9f78e80620767de20c538e9549fcd7faa3bc91fbd381d350432c2",
+    "downloaded": "2026-10-13",
+    "converted": "2026-12-14: WOFF2 gerado com fontTools a partir do TTF descarregado (sha256 b79a2ea7a38f33fd96a282fadb9ce97626bb0724a44d21075859f0e50239993a); mesmos glifos e cmap."
   },
   {
-    "file": "fonts/font-3.ttf",
+    "file": "fonts/font-3.woff2",
     "source": "https://fonts.gstatic.com/s/dmsans/v17/rP2tp2ywxg089UriI5-g4vlH9VoD8CmcqZG40F9JadbnoEwARZthTg.ttf",
-    "sha256": "2a8e7f713ee79fbccdef3cef5c787aff47580299f7da60144961e7db2ec08211",
-    "downloaded": "2026-10-13"
+    "sha256": "31fbef25ec6285d9c139dda9d5e682162c0e7829b0cd068bd72e3c52aebbdab9",
+    "downloaded": "2026-10-13",
+    "converted": "2026-12-14: WOFF2 gerado com fontTools a partir do TTF descarregado (sha256 2a8e7f713ee79fbccdef3cef5c787aff47580299f7da60144961e7db2ec08211); mesmos glifos e cmap."
   },
   {
-    "file": "fonts/font-4.ttf",
+    "file": "fonts/font-4.woff2",
     "source": "https://fonts.gstatic.com/s/manrope/v20/xn7_YHE41ni1AdIRqAuZuw1Bx9mbZk79FO_F.ttf",
-    "sha256": "a13d9b41b0a471ce58f0e46d377fa3cc76615e4632c3b15eb397caadf7a13f0a",
-    "downloaded": "2026-10-13"
+    "sha256": "7a0e30a04e66a5bc64eff6462918cd5027e273d1af4c3bead767fa57fc4a995c",
+    "downloaded": "2026-10-13",
+    "converted": "2026-12-14: WOFF2 gerado com fontTools a partir do TTF descarregado (sha256 a13d9b41b0a471ce58f0e46d377fa3cc76615e4632c3b15eb397caadf7a13f0a); mesmos glifos e cmap."
   },
   {
-    "file": "fonts/font-5.ttf",
+    "file": "fonts/font-5.woff2",
     "source": "https://fonts.gstatic.com/s/manrope/v20/xn7_YHE41ni1AdIRqAuZuw1Bx9mbZk7PFO_F.ttf",
-    "sha256": "f433e5d333be1128d8ec8a28b8aadd0314d10e14e4105406076666bc830fc15d",
-    "downloaded": "2026-10-13"
+    "sha256": "8f02e34dfc7b4fe10a2b56559e5e1bdecd729d70ea2dd368daac97a31f43910c",
+    "downloaded": "2026-10-13",
+    "converted": "2026-12-14: WOFF2 gerado com fontTools a partir do TTF descarregado (sha256 f433e5d333be1128d8ec8a28b8aadd0314d10e14e4105406076666bc830fc15d); mesmos glifos e cmap."
   },
   {
-    "file": "fonts/font-6.ttf",
+    "file": "fonts/font-6.woff2",
     "source": "https://fonts.gstatic.com/s/manrope/v20/xn7_YHE41ni1AdIRqAuZuw1Bx9mbZk4jE-_F.ttf",
-    "sha256": "6bad1a774228464cc88b8b0271555b266f7a3c64a7bedf15e165fdab4f6ac0ce",
-    "downloaded": "2026-10-13"
+    "sha256": "75201d69a43491ebe623ae7ed5caa792425b699638de4dddca721bc3c51d6d8b",
+    "downloaded": "2026-10-13",
+    "converted": "2026-12-14: WOFF2 gerado com fontTools a partir do TTF descarregado (sha256 6bad1a774228464cc88b8b0271555b266f7a3c64a7bedf15e165fdab4f6ac0ce); mesmos glifos e cmap."
   },
   {
-    "file": "fonts/font-7.ttf",
+    "file": "fonts/font-7.woff2",
     "source": "https://fonts.gstatic.com/s/manrope/v20/xn7_YHE41ni1AdIRqAuZuw1Bx9mbZk4aE-_F.ttf",
-    "sha256": "b9584e099e0e7f1e1e914c3037aabb9010c50346a3ce8df5eeeeecc0563044d8",
-    "downloaded": "2026-10-13"
+    "sha256": "4df3d3e266b27d0ce579f7465b91b9d5f76845077cae53086867ee55ea1c3089",
+    "downloaded": "2026-10-13",
+    "converted": "2026-12-14: WOFF2 gerado com fontTools a partir do TTF descarregado (sha256 b9584e099e0e7f1e1e914c3037aabb9010c50346a3ce8df5eeeeecc0563044d8); mesmos glifos e cmap."
   },
   {
-    "file": "fonts/font-8.ttf",
+    "file": "fonts/font-8.woff2",
     "source": "https://fonts.gstatic.com/s/manrope/v20/xn7_YHE41ni1AdIRqAuZuw1Bx9mbZk59E-_F.ttf",
-    "sha256": "b8f802f05b322a7345805f5b89f8bb976604cc719a91530918d5ce3c47160950",
-    "downloaded": "2026-10-13"
+    "sha256": "1646cd11d9a21539eca18f14f3b8467944c5236db6839db21c76e85e27ca4f27",
+    "downloaded": "2026-10-13",
+    "converted": "2026-12-14: WOFF2 gerado com fontTools a partir do TTF descarregado (sha256 b8f802f05b322a7345805f5b89f8bb976604cc719a91530918d5ce3c47160950); mesmos glifos e cmap."
   }
 ]
