@@ -24,7 +24,7 @@ import {
 import { initMotion } from "./motion.js?v=20261014-r2";
 import { devplusMark } from "./devplus-mark.js?v=20261014-r2";
 const root = document.querySelector("#app");
-import { icon } from "./icons.js?v=20261102-r5";
+import { icon } from "./icons.js?v=20261214-r1";
 export { icon };
 import {
   storeAddress,
@@ -326,9 +326,20 @@ function home() {
   </section>
   <section class="contact-section contact-wide" id="contactos-lojas"><div class="contact contact-editorial">
    <figure class="contact-visual"><img src="assets/padaria-campanha-v3.jpg" srcset="assets/padaria-campanha-v3-640.jpg 640w, assets/padaria-campanha-v3-1024.jpg 1024w, assets/padaria-campanha-v3.jpg 1536w" sizes="100vw" alt="Composição panorâmica ilustrativa de broa e pão sobre uma mesa, com luz natural" loading="lazy" decoding="async" width="1536" height="1024"></figure>
-   <div class="wrap contact-content"><div class="contact-copy"><span class="eyebrow">A CONVERSA CONTINUA</span><h2>Fale com a equipa<br><em>da sua loja.</em></h2><p>${e(t.contactos.descricao)}</p><div class="contact-actions"><button type="button" class="btn white" data-contact-store>Contactar a sua loja${icon("phone")}</button>${button(t.contactos.instagram, safeUrl(cfg.redes.instagram), "outline", "instagram")}</div></div></div>
+   <div class="wrap contact-content"><div class="contact-copy"><span class="eyebrow">A CONVERSA CONTINUA</span><h2>Fale com a equipa<br><em>da sua loja.</em></h2><p>${e(t.contactos.descricao)}</p><div class="contact-actions"><button type="button" class="btn white" data-contact-store>Contactar a sua loja${icon("phone")}</button><div class="contact-socials">${button(t.contactos.instagram, safeUrl(cfg.redes.instagram), "outline", "instagram")}${cfg.redes.facebook ? button(t.contactos.facebook, safeUrl(cfg.redes.facebook), "outline", "facebook") : ""}</div></div></div></div>
   </div></section>
   <section class="newsletter-section" id="newsletter"><div class="wrap newsletter-layout"><div class="newsletter-copy"><span class="eyebrow">BOAS NOTÍCIAS, DIRETAS A SI</span><h2>O nosso horizonte.<br><em>Na sua caixa de entrada.</em></h2><p>Receba as novidades e o folheto. Mais perto das boas escolhas, sem perder uma oportunidade.</p></div><form class="newsletter-form" method="post" data-public-form="newsletter"><label class="newsletter-email-label">O seu e-mail<input type="email" name="email" autocomplete="email" placeholder="nome@exemplo.pt" maxlength="254" required></label><div class="form-trap" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div><label class="form-check"><input type="checkbox" name="consent" required><span>Quero receber por e-mail as novidades e o folheto Marco Horizonte. Posso cancelar a qualquer momento. <a href="/privacidade/#newsletter">Privacidade</a>.</span></label><p class="form-mode-note" data-form-mode role="status">A verificar disponibilidade…</p><p class="form-feedback" data-form-feedback role="status" tabindex="-1"></p><button class="btn" type="submit" disabled>Quero receber as novidades ↗</button></form></div></section>
+  <section class="home-history" id="a-nossa-historia" aria-labelledby="history-title">
+   <div class="wrap">
+    <div class="home-history-heading">
+     <h2 id="history-title">A Nossa <em>História</em></h2>
+    </div>
+    <div class="home-history-copy">
+     <p>A nossa história começou em <strong>2000, em Alpendorada</strong>, no concelho de Marco de Canaveses. Foi aqui que nasceu o negócio de comércio alimentar que viria a tornar-se a Marco Horizonte Supermercados.</p>
+     <p>Ao longo dos anos, fomos chegando a mais localidades, primeiro em Marco de Canaveses e também em Lousada e Penafiel. Hoje, temos nove lojas e continuamos ligados à terra onde tudo começou, presentes nas compras da semana e nas pequenas paragens do dia a dia.</p>
+    </div>
+   </div>
+  </section>
  </div>`);
   import("./forms.js?v=20261209-r1");
   initGallery(cfg.galeriaHorizonte);

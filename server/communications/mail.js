@@ -86,7 +86,7 @@ export function smtpConfigured(config) {
 }
 
 /** Endereço do remetente para o envelope SMTP (`Nome <x@dominio>` → `x@dominio`). */
-function envelopeFrom(from) {
+export function envelopeFrom(from) {
   return (from.match(/<([^>]*)>\s*$/)?.[1] ?? from).trim();
 }
 

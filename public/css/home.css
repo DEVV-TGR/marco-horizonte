@@ -447,3 +447,44 @@
  #app .home-editorial .explorer-store .store-status{font-size:8px}
  #app .home-editorial .explorer-map .map-card-heading{font-size:11px}
 }
+
+.home-history {
+  --history-accent: #ab4212;
+  background: #faf8f4;
+  border-top: 1px solid var(--chapter-line);
+  padding-block: clamp(48px, 7vw, 92px);
+}
+
+.home-history-heading {
+  margin-bottom: clamp(22px, 3vw, 36px);
+  padding-bottom: clamp(16px, 2.2vw, 24px);
+  border-bottom: 1px solid var(--chapter-line);
+}
+
+.home-editorial .home-history h2 {
+  color: var(--chapter-ink);
+  font-size: clamp(2rem, 3.8vw, 3.5rem);
+}
+
+.home-history h2 em { color: var(--history-accent); }
+
+.home-history > .wrap { max-width: 1080px; }
+
+.home-history-copy {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(24px, 5vw, 64px);
+  color: var(--muted);
+  font-size: clamp(1rem, 1.4vw, 1.125rem);
+  line-height: 1.75;
+}
+
+.home-history-copy strong { color: var(--chapter-ink); }
+
+@media (max-width: 720px) {
+  .home-history-copy {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1em;
+    max-width: 58ch;
+  }
+}

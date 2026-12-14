@@ -358,3 +358,80 @@ test('login: se a rotação falhar a meio, nada muda (sessão anterior e contado
   assert.equal((await db.query('SELECT count(*)::int AS n FROM rate_limits')).rows[0].n, before);
   assert.ok(before > 0);
 });
+
+test('mudar a palavra-passe exige sessão e a credencial atual e invalida as sessões antigas', async () => {
+  const { login, post, cookieOf, session } = await setup();
+  const path = '/api/auth/change-password';
+  const password = 'nova-palavra-passe-de-teste';
+  const body = { currentPassword: PASSWORD, password };
+  assert.equal((await post(path, body)).status, 401);
+  const cookie = cookieOf(await login());
+  const secondCookie = cookieOf(await login());
+  assert.equal((await post(path, body, { cookie, headers: { origin: 'https://outro.example' } })).status, 403);
+  assert.equal((await post(path, { ...body, currentPassword: 'incorreta' }, { cookie })).status, 400);
+  const response = await post(path, body, { cookie });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('set-cookie'), /Max-Age=0/);
+  assert.equal((await session(cookie)).status, 401);
+  assert.equal((await session(secondCookie)).status, 401);
+  assert.equal((await login()).status, 401);
+  assert.equal((await login({ email: EMAIL, password })).status, 200);
+});
+
+test('recuperação responde por igual, envia pelo SMTP e só aceita uma utilização da ligação', async () => {
+  const { db, deps, clock, post, login, cookieOf, session } = await setup();
+  const { readText } = await import('../../server/communications/mail.js');
+  const sent = [];
+  const pending = [];
+  deps.config = loadConfig({ ...prodEnv, MH_MAIL_MODE: 'smtp', MH_SMTP_HOST: 'smtp.example.test', MH_MAIL_FROM: 'Marco Horizonte <envio@example.test>' });
+  deps.waitUntil = promise => pending.push(promise);
+  deps.transport = { async send(message) { sent.push(message); } };
+  const recover = email => post('/api/auth/recovery', { email });
+  const reset = (token, password) => post('/api/auth/reset-password', { token, password });
+  const password = 'a-nova-palavra-passe';
+  const cookie = cookieOf(await login());
+
+  const known = await recover(EMAIL);
+  const unknown = await recover('desconhecido@mh.pt');
+  assert.equal(known.status, 200);
+  assert.equal(unknown.status, 200);
+  assert.deepEqual(await known.json(), await unknown.json());
+  await Promise.all(pending);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to, EMAIL);
+  const getToken = message => readText(message.raw).match(/https:\/\/marcohorizonte\.pt\/login\/\?action=reset#token=([\w-]{43})/)[1];
+  const expiredToken = getToken(sent[0]);
+  const { rows } = await db.query('SELECT recovery_hash FROM accounts WHERE email = $1', [EMAIL]);
+  assert.equal(rows[0].recovery_hash, createHash('sha256').update(expiredToken).digest('hex'));
+  assert.equal((await db.query('SELECT id FROM mail')).rows.length, 0);
+  clock.t += 31 * 60 * 1000;
+  assert.equal((await reset(expiredToken, password)).status, 400);
+  assert.equal((await recover(EMAIL)).status, 200);
+  await Promise.all(pending);
+  const token = getToken(sent[1]);
+  const attempts = await Promise.all([reset(token, password), reset(token, password)]);
+  assert.deepEqual(attempts.map(r => r.status).sort(), [200, 400]);
+  assert.equal((await session(cookie)).status, 401);
+  assert.equal((await login({ email: EMAIL, password })).status, 200);
+});
+
+test('o e-mail de recuperação segue o modelo HTML dos outros e-mails (logo, botão) e mantém a parte de texto', async () => {
+  const { deps, post } = await setup();
+  const { parseMail } = await import('./helpers/mail.mjs');
+  const sent = [];
+  const pending = [];
+  deps.config = loadConfig({ ...prodEnv, MH_MAIL_MODE: 'smtp', MH_SMTP_HOST: 'smtp.example.test', MH_MAIL_FROM: 'Marco Horizonte <envio@example.test>' });
+  deps.waitUntil = promise => pending.push(promise);
+  deps.transport = { async send(message) { sent.push(message); } };
+  assert.equal((await post('/api/auth/recovery', { email: EMAIL })).status, 200);
+  await Promise.all(pending);
+  assert.equal(sent.length, 1);
+  const { text, html } = parseMail(sent[0].raw);
+  const link = text.match(/https:\/\/marcohorizonte\.pt\/login\/\?action=reset#token=[\w-]{43}/)?.[0];
+  assert.ok(link, 'a parte de texto continua a ter a ligação');
+  assert.ok(html?.startsWith('<!DOCTYPE html>'), 'tem parte HTML');
+  assert.ok(html.includes('https://marcohorizonte.pt/assets/email/logo-marco-horizonte-466.png'), 'tem o logo');
+  assert.ok(html.includes(`href="${link}"`), 'o botão leva à ligação');
+  assert.ok(html.includes('Definir nova palavra-passe'), 'tem o texto do botão');
+  assert.ok(html.includes('30 minutos'));
+});

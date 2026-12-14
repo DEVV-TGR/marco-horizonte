@@ -167,9 +167,99 @@ async function startLogin() {
   try { await requireSession(); replacePage('/painel/'); }
   catch (error) {
     if (error.status !== 401) feedback.textContent = error.message;
-    else if (new URLSearchParams(location.search).has('signedOut')) feedback.textContent = 'A sessão foi terminada.';
+    else {
+      const params = new URLSearchParams(location.search);
+      if (params.has('passwordUpdated')) feedback.textContent = 'Palavra-passe atualizada. Inicie sessão com a nova palavra-passe.';
+      else if (params.has('signedOut')) feedback.textContent = 'A sessão foi terminada.';
+    }
     setBusy(false);
   }
 }
 
-if (document.body?.dataset.authPage === 'login') startLogin();
+async function startPasswordForm(action) {
+  const view = document.querySelector('#password-view');
+  const form = document.querySelector('#password-form');
+  const title = document.querySelector('#password-title');
+  const intro = document.querySelector('#password-intro');
+  const feedback = document.querySelector('#password-feedback');
+  const submit = document.querySelector('#password-submit');
+  const recovery = action === 'recovery';
+  const reset = action === 'reset';
+
+  document.querySelector('#login-view').hidden = true;
+  view.hidden = false;
+  view.closest('section').setAttribute('aria-labelledby', title.id);
+  document.querySelector('.auth-skip').setAttribute('href', '#password-title');
+  title.tabIndex = -1;
+  title.textContent = recovery ? 'Recuperar palavra-passe' : reset ? 'Definir nova palavra-passe' : 'Mudar palavra-passe';
+  intro.textContent = recovery ? 'Indique o e-mail associado à sua conta do painel.' : 'Escolha uma palavra-passe com 12 a 512 caracteres. Terá de iniciar sessão novamente.';
+  submit.textContent = recovery ? 'Enviar ligação' : 'Guardar palavra-passe';
+
+  const showFields = selector => {
+    const group = document.querySelector(selector);
+    group.hidden = false;
+    for (const input of group.querySelectorAll('input')) {
+      input.disabled = false;
+      input.required = true;
+    }
+  };
+  if (reset) document.querySelector('#password-new-link').hidden = false;
+  const token = reset ? new URLSearchParams(location.hash.slice(1)).get('token') : null;
+  if (reset) {
+    if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+    if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+      feedback.textContent = 'A ligação é inválida. Peça uma nova ligação.';
+      return;
+    }
+  } else if (!recovery) {
+    try {
+      await requireSession();
+    } catch (error) {
+      feedback.textContent = error.message;
+      return;
+    }
+    const back = document.querySelector('#password-back');
+    back.href = '/painel/';
+    back.textContent = 'Voltar ao painel';
+    showFields('#current-password-field');
+  }
+  showFields(recovery ? '#recovery-email-field' : '#new-password-fields');
+  submit.disabled = false;
+
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const fields = form.elements;
+    if (!recovery && fields.password.value !== fields.confirmation.value) {
+      feedback.textContent = 'As palavras-passe não coincidem.';
+      fields.confirmation.focus();
+      return;
+    }
+    submit.disabled = true;
+    form.setAttribute('aria-busy', 'true');
+    feedback.textContent = '';
+    try {
+      if (recovery) {
+        const result = await request('recovery', { method: 'POST', body: { email: fields.email.value.trim() } });
+        feedback.textContent = result.message;
+      } else {
+        const body = { password: fields.password.value };
+        if (reset) body.token = token;
+        else body.currentPassword = fields.currentPassword.value;
+        await request(reset ? 'reset-password' : 'change-password', { method: 'POST', body });
+        form.reset();
+        replacePage('/login/?passwordUpdated=1');
+        return;
+      }
+    } catch (error) {
+      feedback.textContent = error.message;
+    }
+    submit.disabled = false;
+    form.removeAttribute('aria-busy');
+  };
+}
+
+if (document.body?.dataset.authPage === 'login') {
+  const action = new URLSearchParams(location.search).get('action');
+  if (['recovery', 'reset', 'change'].includes(action)) startPasswordForm(action);
+  else startLogin();
+}
