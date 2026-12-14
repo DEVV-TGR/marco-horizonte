@@ -1,0 +1,6 @@
+# Marco Horizonte — contacto para reportar problemas de segurança no site (RFC 9116).
+# Site e painel desenvolvidos e mantidos pela DevPlus.
+Contact: mailto:developerplusteam@gmail.com
+Expires: 2027-12-14T00:00:00.000Z
+Preferred-Languages: pt, en
+Canonical: https://marcohorizonte.pt/.well-known/security.txt
