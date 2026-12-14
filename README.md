@@ -1,10 +1,18 @@
 # Marco Horizonte
 
-Site e painel das nove lojas: HTML/CSS e JavaScript no navegador, uma função Node.js 24 na Vercel, Postgres no Neon e ficheiros no Vercel Blob. Este ramo contém a reescrita; a passagem a produção depende do PR final para `main` e da verificação da Tarefa 13.
+Site e painel das nove lojas: HTML/CSS e JavaScript no navegador, uma função Node.js 24 na Vercel, Postgres no Neon e ficheiros no Vercel Blob.
+
+**Em produção desde 12/12/2026** em https://marcohorizonte.pt (Vercel, equipa `dev-plus1`, projeto `marco-horizonte`, região `fra1`). Cada merge para `main` publica em produção; cada PR tem uma preview, protegida pelo SSO da Vercel. O histórico da passagem a produção (Partes A a D) está em [`docs/vercel/REGISTO.md`](docs/vercel/REGISTO.md).
+
+Estado atual:
+
+- Os formulários públicos (contactos, candidaturas, newsletter) estão **fechados** (`MH_LEGAL_READY=0`) até os textos legais serem aprovados; o site avisa o visitante de que não é possível enviar.
+- Todas as páginas têm `noindex`. Sai quando os textos legais forem aprovados: passos em [`docs/PARA-PUBLICAR.md`](docs/PARA-PUBLICAR.md).
+- Quem mantém: DevPlus (Tomás e Adriano). Contacto para segurança: `developerplusteam@gmail.com`.
 
 ## Correr localmente
 
-Requisitos: Node.js 24.x, npm e a CLI da Vercel. O desenvolvimento usa a mesma função da preview, ligada ao ramo `dev` do Neon e aos Blob stores de testes.
+Requisitos: Node.js 24.x (o `.nvmrc` fixa a versão: `nvm use`), npm e a CLI da Vercel. O desenvolvimento usa a mesma função da preview, ligada ao ramo `dev` do Neon e aos Blob stores de testes.
 
 Primeira configuração:
 
@@ -30,7 +38,7 @@ O ficheiro é privado e ignorado pelo Git. Este comando não exporta as variáve
 
 As contas pertencem a cada ramo do Neon. Para criar uma conta de desenvolvimento, execute `node scripts/conta.mjs adicionar <email>` e aplique o SQL no ramo `dev`, como descrito em [Operação](docs/vercel/OPERACAO.md). A palavra-passe é pedida sem eco. Não existe conta de demonstração de acesso automático.
 
-Em Development e Preview mantenha `MH_MAIL_MODE=local`: as mensagens ficam na caixa de saída do painel e nenhum e-mail é enviado. O teste com SMTP real é uma etapa própria da Tarefa 13.
+Em Development e Preview mantenha `MH_MAIL_MODE=local`: as mensagens ficam na caixa de saída do painel e nenhum e-mail é enviado. Em produção o correio sai pelo SMTP da Equiregis.
 
 ## Estrutura
 
@@ -45,7 +53,8 @@ scripts/                Arranque, contas, verificações e migrações
 tests/                  Testes JavaScript do site e do servidor
 docs/vercel/            Arquitetura, segurança, dados, variáveis e operação
 docs/historico/         Guias antigos, conservados como registo
-archive/                Materiais históricos preservados
+archive/                Materiais históricos preservados (≈145 MB; não publicado)
+.github/workflows/      CI: check, test e test:postgres em cada PR e push para main
 .env.example            Referência de nomes de variáveis, sem segredos
 ```
 
@@ -76,11 +85,13 @@ npm run test:postgres
 
 `npm run e2e:server` arranca, em `http://localhost:3100` (outra porta com `PORT`), o site e a função reais com um Postgres local descartável, Blob em memória e um servidor SMTP de captura: os formulários públicos ficam ativos sem enviar nenhum e-mail para fora do computador. Serve para verificar percursos no navegador; as mensagens capturadas veem-se em `/__e2e/mail` e a conta do painel está no próprio ficheiro (`tests/e2e/server.mjs`). Precisa do mesmo PostgreSQL local que `test:postgres`.
 
-A suite não prova a entrega pelo fornecedor SMTP nem substitui a checklist completa do produto na preview. Estas verificações ficam na Tarefa 13 do [plano da migração](docs/superpowers/plans/2026-12-07-reescrita-backend-vercel.md).
+O GitHub Actions (`.github/workflows/ci.yml`) corre `npm run check`, `npm test` e `npm run test:postgres` em Node 24 em cada PR e em cada push para `main`, sem segredos nem acesso ao Neon, ao Blob ou ao SMTP.
+
+A suite não prova a entrega pelo fornecedor SMTP nem substitui a verificação na preview de cada PR (páginas, mapa, pesquisa de morada, folheto e painel).
 
 ## Publicação e operação
 
-O `main` continua a definir a produção. Os PRs da migração são integrados por ordem em `reescrita/vercel`; só o PR final passa a produção. Migrações de base de dados são manuais, com cópia anterior e pela ordem `dev` → `preview` → `main`, nunca no build.
+O `main` é a produção: cada PR parte do `main`, é revisto pelo Adriano e verificado na preview antes do merge. Migrações de base de dados são manuais, com cópia anterior e pela ordem `dev` → `preview` → `main`, nunca no build. Qualquer alteração em consolas (Vercel, Neon, GitHub, DNS) fica registada em [`docs/vercel/REGISTO.md`](docs/vercel/REGISTO.md).
 
 Os formulários de produção só abrem com SMTP, destinos explícitos, identidade do operador e contacto de privacidade configurados, `MH_LEGAL_READY=1` e `conteudo/base/legal.json` aprovado (`status: "approved"`, `productionApproved: true`). O conteúdo legal continua sujeito a revisão humana; alterar flags não a substitui. O envio interno de teste de campanhas tem a exceção documentada em [Comunicações](docs/COMUNICACOES.md).
 
