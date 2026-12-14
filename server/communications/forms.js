@@ -219,15 +219,16 @@ async function careerData(request, config) {
 }
 
 /**
- * Corre um pedido público e converte os erros como o Python: CommunicationError → 400 (com Retry-After no limite),
- * HttpError (403/413/400 da leitura do corpo) segue para o router, qualquer outro (base de dados, Blob) → 503.
+ * Corre um pedido público e converte os erros: CommunicationError → 400, ou 429 com Retry-After quando é o limite
+ * de tentativas (como o login; o Python antigo respondia 400), HttpError (403/413/400 da leitura do corpo) segue
+ * para o router, qualquer outro (base de dados, Blob) → 503.
  * Usado também pela newsletter (Tarefa 8).
  */
 export async function publicRequest(run) {
   try {
     return json(200, await run());
   } catch (error) {
-    if (error instanceof CommunicationError) return json(400, { error: error.message }, { retryAfter: error.retryAfter });
+    if (error instanceof CommunicationError) return json(error.retryAfter ? 429 : 400, { error: error.message }, { retryAfter: error.retryAfter });
     if (error instanceof HttpError) throw error;
     // Texto fixo: o erro original pode conter dados do pedido.
     console.error('[mh] registo do pedido falhou');
