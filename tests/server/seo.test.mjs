@@ -25,9 +25,12 @@ test('cada página pública tem título, descrição, Open Graph completo e cano
   assert.ok(existsSync('public/assets/partilha-marco-horizonte.jpg'));
 });
 
-test('o noindex continua em todas as páginas até os textos legais serem aprovados', () => {
-  // Quando chegar a hora, este teste muda no mesmo PR que tira o noindex (ver docs/PARA-PUBLICAR.md).
-  for (const file of [...Object.values(PUBLIC_PAGES), 'public/404.html', 'public/login/index.html', 'public/newsletter/index.html']) {
+test('lançamento (14/12/2026): as 6 páginas públicas aparecem no Google; login, newsletter e 404 continuam com noindex', () => {
+  // Ver docs/PARA-PUBLICAR.md, «Tirar o noindex».
+  for (const file of Object.values(PUBLIC_PAGES)) {
+    assert.doesNotMatch(readFileSync(file, 'utf8'), /<meta name="robots"/, file);
+  }
+  for (const file of ['public/404.html', 'public/login/index.html', 'public/newsletter/index.html']) {
     assert.match(readFileSync(file, 'utf8'), /<meta name="robots" content="noindex,nofollow">/, file);
   }
 });

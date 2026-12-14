@@ -48,6 +48,8 @@ Rever navegação, pesquisa/mapas, PDF, formulários, sessão, teclado e acessib
 
 ### Tirar o `noindex` (só depois de os textos legais serem aprovados)
 
+**Feito a 14/12/2026:** textos legais aprovados (#24), `MH_LEGAL_READY=1` em produção e `noindex` retirado das 6 páginas públicas neste PR. Falta só o passo 4 (Search Console).
+
 Desde a revisão final (14/12/2026) já existem `robots.txt` (não bloqueia páginas, só `/api/`), `sitemap.xml` (as 6 páginas públicas), `favicon.ico`, e as 6 páginas públicas têm descrição, Open Graph, imagem de partilha (`/assets/partilha-marco-horizonte.jpg`) e `canonical` no HTML. Falta só o `noindex`, que está escrito à mão em 9 ficheiros:
 
 | Ficheiro | No lançamento |
