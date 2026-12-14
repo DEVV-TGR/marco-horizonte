@@ -635,11 +635,11 @@ test('nenhum console.log contém o e-mail do destinatário', /* espiar console *
 - [x] **D.2** Criar o ramo Neon `backup-AAAAMMDD` a partir de `main` (vazio, mas fica o hábito) e aplicar `npm run db:migrate` no `main`, confirmando o host. Feito a 12/12/2026: cópia `backup-20261212-main` e migrações `0001`–`0003` aplicadas no SQL Editor (ver REGISTO.md).
 - [x] **D.3** Criar as contas reais no `main` com `scripts/conta.mjs` + consola Neon. Cada pessoa recebe a própria palavra-passe por um canal seguro, nunca por e-mail em claro. Feito a 12/12/2026: 4 contas ativas no `main` (ver REGISTO.md).
 - [x] **D.4** Confirmar as variáveis de **Production** (A6), com `MH_LEGAL_READY=0` enquanto o legal não estiver aprovado. Feito a 12/12/2026: 16 variáveis criadas em Production, `MH_LEGAL_READY=0` (ver REGISTO.md).
-- [ ] **D.5** Abrir o PR `reescrita/vercel → main` com o resumo de tudo, a lista de variáveis e o plano de reversão. Revisão por uma segunda pessoa.
-- [ ] **D.6** Integrar e ver o deploy de produção. Correr `node scripts/smoke.mjs https://marcohorizonte.pt`.
-- [ ] **D.7** Em produção: login, editar uma loja de forma reversível e repor, e confirmar que `/painel/` está fechado. Fazer «Enviar teste» de uma campanha para `MH_TEST_EMAIL` (D9).
-- [ ] **D.8** Confirmar na consola Vercel → Cron Jobs que o `/api/cron/hourly` correu na hora seguinte, com sucesso.
-- [ ] **D.9** Registar tudo no `REGISTO.md`.
+- [x] **D.5** Abrir o PR `reescrita/vercel → main` com o resumo de tudo, a lista de variáveis e o plano de reversão. Revisão por uma segunda pessoa. Feito a 12/12/2026: PR #16, aprovado pelo Adriano.
+- [x] **D.6** Integrar e ver o deploy de produção. Correr `node scripts/smoke.mjs https://marcohorizonte.pt`. Feito a 12/12/2026: `fb7a662`, smoke 17/17.
+- [x] **D.7** Em produção: login, editar uma loja de forma reversível e repor, e confirmar que `/painel/` está fechado. Fazer «Enviar teste» de uma campanha para `MH_TEST_EMAIL` (D9). Feito a 13/12/2026: a loja foi editada e reposta, e o e-mail de teste chegou ao Gmail.
+- [x] **D.8** Confirmar na consola Vercel → Cron Jobs que o `/api/cron/hourly` correu na hora seguinte, com sucesso. Feito a 13/12/2026, depois da correção do PR #17 (minuto 17 e espera pela base): 200 às 23:17 UTC.
+- [x] **D.9** Registar tudo no `REGISTO.md`. Feito a 13/12/2026.
 
 **Reversão:** Vercel → Deployments → o último deploy estático → **Instant Rollback**. Volta ao site atual em segundos. A base de dados e o Blob ficam intactos e não afetam o site estático.
 
