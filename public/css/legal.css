@@ -45,6 +45,7 @@ dd{margin:0;overflow-wrap:anywhere;color:var(--legal-muted)}
 .legal-note{font-size:.92rem;color:var(--legal-muted)}
 .legal-callout{padding:1.1rem 1.3rem;background:#fff;border:1px solid var(--legal-line);border-radius:8px}
 .legal-callout p:last-child{margin-bottom:0}
+.legal-callout+p{margin-top:1rem}
 .legal-storage-list{list-style:none;padding:0}
 .legal-storage-list li{background:#fff;border:1px solid var(--legal-line);border-radius:8px;padding:1rem 1.2rem;margin-top:.7rem}
 .legal-storage-list strong{display:block;font-family:Manrope,system-ui,sans-serif;overflow-wrap:anywhere}
