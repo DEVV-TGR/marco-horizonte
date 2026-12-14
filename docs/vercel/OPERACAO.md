@@ -54,9 +54,9 @@ As contas vivem na tabela `accounts` de cada ramo do Neon. O script **nunca liga
 
 ## Recuperar ou mudar a palavra-passe do painel
 
-Antes de publicar esta funcionalidade, aplicar a migração `0004_recuperar_palavra_passe` em cada ramo Neon conforme a secção seguinte. Em preview, confirmar o fluxo com uma conta de teste cujo e-mail a equipa controle. A recuperação usa `MH_SITE_URL` (ou o endereço do ramo na preview, se não houver um URL configurado) e o SMTP do ambiente. Com `MH_MAIL_MODE=local`, o formulário informa que o envio está indisponível. A mudança no painel continua disponível.
+Antes de publicar esta funcionalidade, aplicar a migração `0004_recuperar_palavra_passe` em cada ramo Neon conforme a secção seguinte (o que acrescenta está em [DADOS.md](DADOS.md#esquema-da-base-de-dados-dbmigrations)). Sem ela, o login e o resto do painel continuam a funcionar; só a recuperação e a mudança de palavra-passe falham. Em preview, confirmar o fluxo com uma conta de teste cujo e-mail a equipa controle. A recuperação usa `MH_SITE_URL` (ou o endereço do ramo na preview, se não houver um URL configurado) e o SMTP do ambiente. Com `MH_MAIL_MODE=local`, o formulário informa que o envio está indisponível. A mudança no painel continua disponível.
 
-O pedido responde da mesma forma para contas ativas e endereços desconhecidos. A ligação é de uso único e expira após 30 minutos. A Vercel envia o e-mail em segundo plano pelo SMTP, fora da caixa de saída do painel, para que o token em claro não seja guardado na fila. Se houver uma falha de envio, verificar os logs da função e voltar a pedir a ligação após cinco minutos. Mudar ou recuperar a palavra-passe invalida as sessões existentes da conta.
+O pedido responde da mesma forma para contas ativas e endereços desconhecidos. A ligação é de uso único e expira após 30 minutos. O e-mail usa o mesmo modelo HTML dos outros (logo, botão «Definir nova palavra-passe» e a ligação por extenso), com a parte de texto. A Vercel envia-o em segundo plano pelo SMTP, fora da caixa de saída do painel, para que o token em claro não seja guardado na fila. Se houver uma falha de envio, verificar os logs da função e voltar a pedir a ligação após cinco minutos. Mudar ou recuperar a palavra-passe invalida as sessões existentes da conta.
 
 ## Aplicar migrações (Tarefa 2)
 
@@ -134,7 +134,7 @@ Se `failed` aparecer de repente em muitos e-mails, a causa mais provável é a p
 | `MH_BLOB_PRIVADO_READ_WRITE_TOKEN` | **acesso aos CV** (dados pessoais) | gerar um token novo para o store em Vercel → Storage → store → ligação ao projeto, e revogar o antigo. Avaliar com o responsável pelos dados se é preciso notificar |
 | `MH_BLOB_PUBLICO_READ_WRITE_TOKEN` | alguém pode trocar ou apagar o PDF do folheto e o snapshot | o mesmo procedimento do token privado |
 | `MH_SMTP_PASSWORD` | alguém pode enviar e-mails pela caixa de suporte | trocar a palavra-passe da caixa na Equiregis (o Tomás) e depois `MH_SMTP_PASSWORD` na Vercel |
-| palavra-passe de uma conta do painel | acesso ao painel | criar a conta outra vez com uma palavra-passe nova (`scripts/conta.mjs adicionar`) ou desativá-la |
+| palavra-passe de uma conta do painel | acesso ao painel | a própria pessoa muda-a no painel («Mudar palavra-passe») ou pede uma ligação em `/login/` («Esqueceu-se da palavra-passe?»); as duas terminam todas as sessões da conta. Se o e-mail da conta também estiver comprometido, desativá-la (`scripts/conta.mjs desativar`) ou criá-la outra vez com uma palavra-passe nova (`scripts/conta.mjs adicionar`) |
 
 ## Onde ver os logs
 

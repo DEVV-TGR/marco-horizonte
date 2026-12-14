@@ -6,7 +6,7 @@ Onde fica cada dado guardado pelo Marco Horizonte na Vercel, e como se aplica o 
 
 | Dado | Armazenamento | Dados pessoais? | Retenção |
 |---|---|---|---|
-| Contas do painel (e-mail, hash, ativa) | tabela `accounts` (Neon) | sim (e-mail profissional) | enquanto a pessoa tiver acesso |
+| Contas do painel (e-mail, hash, ativa; hash da ligação de recuperação, até 30 minutos) | tabela `accounts` (Neon) | sim (e-mail profissional) | enquanto a pessoa tiver acesso |
 | Sessões do painel | tabela `sessions`, só com o **hash SHA-256** do token | sim (e-mail) | 8 h, depois apagadas pelo cron |
 | Tentativas de login por IP | tabela `rate_limits`, com o IP em **HMAC** e nunca em claro | pseudonimizado | fim da janela de 60 s |
 | Limite dos formulários por IP | tabela `rate_limits`, HMAC com `MH_HASH_KEY` | pseudonimizado | fim da janela de 10 min |
@@ -31,7 +31,7 @@ Tudo o que não está nesta tabela não é guardado.
 Todas as datas em `timestamptz`. Nas respostas JSON são convertidas em segundos *epoch* (`created`, `confirmed`, `withdrawn`).
 
 - `schema_migrations(version text PK, applied_at timestamptz NOT NULL DEFAULT now())`
-- `accounts(email text PK CHECK (email = lower(email)), password_hash text NOT NULL, active boolean NOT NULL DEFAULT true, created_at, updated_at)`
+- `accounts(email text PK CHECK (email = lower(email)), password_hash text NOT NULL, active boolean NOT NULL DEFAULT true, created_at, updated_at, recovery_hash text NULL, recovery_expires_at timestamptz NULL, recovery_account_version text NULL)`, com índice único parcial em `recovery_hash`
 - `sessions(token_hash text PK, email text NOT NULL REFERENCES accounts ON DELETE CASCADE, account_version text NOT NULL, expires_at timestamptz NOT NULL, created_at)`, com índice em `expires_at`
 - `rate_limits(bucket text, key_hash text, count integer NOT NULL, window_ends timestamptz NOT NULL, PRIMARY KEY (bucket, key_hash))`
 - `store_overrides(id text PK, value jsonb NOT NULL, updated_at)`
@@ -47,6 +47,8 @@ Os IDs são `randomBytes(16).toString('hex')` (32 caracteres hexadecimais), como
 **Migração `0002_falhas_campanha` (PR #12):** acrescenta `campaigns.had_purged_failure`, inicialmente `false`, sem alterar dados existentes. Quando a retenção elimina um envio `failed`/`uncertain` de um subscritor, guarda apenas esse indicador na mesma transação. Não conserva destinatário, MIME ou datas do envio, e permite que a campanha continue a mostrar falha depois dos sete dias. Envios de teste não marcam o indicador. Aplicar em `dev` e `preview` antes de validar o código do #12 nesses ambientes, e em `main` na passagem a produção, sempre com cópia anterior e pelo procedimento abaixo. Nunca no build. A coluna pode ficar se o código for revertido; não a apagar num rollback.
 
 **Migração `0003_cursor_limpeza_cv` (PR #12):** acrescenta `submissions.cv_failed_at` (`timestamptz`) e `submissions.cv_retry_size` (`smallint` entre 1 e 100), ambas inicialmente nulas, sem alterar dados existentes. A limpeza preenche-as quando o CV de um pedido esteve numa chamada ao Blob que falhou: quando falhou e em que tamanho de grupo volta a ser tentado. Assim os pedidos que ainda não falharam passam à frente e a subdivisão continua entre execuções. Não guarda dados pessoais; sai com o pedido. Aplicar em `dev` e `preview` antes de validar o código do #12 nesses ambientes, e em `main` na passagem a produção, com cópia anterior e pelo procedimento abaixo. Nunca no build. Pode ficar num rollback.
+
+**Migração `0004_recuperar_palavra_passe` (PR #27):** acrescenta a `accounts` três colunas, todas inicialmente nulas, e um índice único em `recovery_hash` (só nas linhas preenchidas). Não altera dados existentes. Quando alguém pede a recuperação, guarda o SHA-256 da ligação (nunca a ligação em claro), a hora em que expira (30 minutos) e o `password_hash` desse momento, para a ligação deixar de valer se a palavra-passe mudar entretanto. As três voltam a `NULL` quando a palavra-passe muda. Não guarda dados pessoais novos. Aplicar em `dev`, `preview` e `main` **antes** de publicar o código do #27, com cópia anterior e pelo procedimento abaixo. Nunca no build. Pode ficar num rollback.
 
 ## Aplicar as migrações (à mão)
 

@@ -195,6 +195,8 @@ async function limitPasswordAction(request, deps, bucket, max) {
 async function sendRecovery(deps, email, token) {
   const { config, now, transport } = deps;
   const link = `${config.siteUrl}/login/?action=reset#token=${token}`;
+  const validity = 'A ligação é válida por 30 minutos e só pode ser usada uma vez.';
+  const ignore = 'Se não pediu a recuperação, ignore este e-mail: a sua palavra-passe não muda.';
   const raw = await compose(config, {
     id: randomBytes(16).toString('hex'),
     recipient: email,
@@ -203,7 +205,17 @@ async function sendRecovery(deps, email, token) {
 
 ${link}
 
-A ligação é válida por 30 minutos. Se não pediu a recuperação, ignore este e-mail.`,
+${validity} ${ignore}`,
+    // Mesmo modelo dos avisos à equipa (compacto, sem fotografia): logo, título, botão e a ligação por extenso.
+    html: {
+      eyebrow: 'Área de gestão',
+      title: 'Recuperar a palavra-passe',
+      body: 'Recebemos um pedido para recuperar o acesso ao painel da Marco Horizonte com este e-mail.',
+      button: { label: 'Definir nova palavra-passe', url: link },
+      after: `${validity} ${ignore}`,
+      fallback: link,
+      compact: true
+    },
     date: new Date(now())
   });
   await transport.send({ from: envelopeFrom(config.mail.from), to: email, raw });
