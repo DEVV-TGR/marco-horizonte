@@ -1,0 +1,12 @@
+{
+  "caminho": "data/folheto.pdf",
+  "inicio": null,
+  "fim": null,
+  "titulo": "O folheto da semana",
+  "exemplo": false,
+  "demo": {
+    "caminho": "data/folheto-fornecido.pdf",
+    "titulo": "Folheto de exemplo · Marco Horizonte",
+    "exemplo": true
+  }
+}

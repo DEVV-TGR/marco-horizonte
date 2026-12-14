@@ -511,14 +511,27 @@ async function openFlyer() {
     if (url !== "#") window.open(url, "_blank", "noopener");
   }
 }
+// Revisão final (I7): se a função ou o Blob falharem, /data/*.json responde 503 e a página ficava vazia.
+// Nesse caso usa-se a cópia dos dados base (public/data/reserva/, igual a conteudo/base/) e avisa-se o
+// visitante de que a informação pode não ser a mais recente.
+let usingReserve = false;
+async function loadData(name) {
+  const read = async (path) => {
+    const r = await fetch(path, { cache: "no-store" });
+    if (!r.ok) throw Error(r.status);
+    return r.json();
+  };
+  try {
+    return await read(`data/${name}.json`);
+  } catch {
+    usingReserve = true;
+    const reserve = await read(`data/reserva/${name}.json`);
+    // Em produção o conteúdo vem sempre do servidor: a reserva não pode ativar o modo local do navegador.
+    return name === "config" ? { ...reserve, contentMode: "server" } : reserve;
+  }
+}
 try {
-  [cfg, stores, flyer] = await Promise.all(
-    ["config", "lojas", "folheto"].map(async (name) => {
-      const r = await fetch(`data/${name}.json`, { cache: "no-store" });
-      if (!r.ok) throw Error(r.status);
-      return r.json();
-    }),
-  );
+  [cfg, stores, flyer] = await Promise.all(["config", "lojas", "folheto"].map(loadData));
   let localContentWarning = "";
   if (cfg.contentMode !== "server") {
     stores = applyStoreOverrides(stores);
@@ -549,6 +562,14 @@ try {
   if (q.has("loja")) detail(stores.find((s) => s.slug === q.get("loja")));
   else if (explorerRedirect(q)) location.replace(explorerRedirect(q));
   else home();
+  if (usingReserve) {
+    const notice = document.createElement("p");
+    notice.className = "wrap local-content-notice";
+    notice.setAttribute("role", "status");
+    notice.textContent =
+      "De momento não conseguimos carregar a informação mais recente. Os horários e o folheto podem estar desatualizados: em caso de dúvida, ligue para a sua loja.";
+    document.querySelector("main")?.prepend(notice);
+  }
   if (localContentWarning) {
     const notice = document.createElement("p");
     notice.className = "wrap local-content-notice";
@@ -574,7 +595,7 @@ try {
   }
 } catch (error) {
   root.innerHTML =
-    '<p class="loading" role="alert">Não foi possível carregar o conteúdo. Atualize a página ou verifique os ficheiros de dados.</p>';
+    '<div class="loading" role="alert"><p>De momento não conseguimos mostrar as lojas e o folheto.</p><p>Tente novamente dentro de alguns minutos. <a href="/">Atualizar a página</a></p></div>';
   root.removeAttribute("aria-busy");
   console.error(error);
 }
