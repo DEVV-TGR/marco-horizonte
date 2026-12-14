@@ -105,8 +105,17 @@ function mailSettings(env) {
     messages: optional(env, 'MH_MESSAGES_EMAIL'),
     careers: optional(env, 'MH_CAREERS_EMAIL'),
     test: optional(env, 'MH_TEST_EMAIL'),
-    privacy: optional(env, 'MH_PRIVACY_EMAIL')
+    privacy: optional(env, 'MH_PRIVACY_EMAIL'),
+    // «Responder para» dos e-mails do site quando não há visitante a quem responder (newsletter, campanhas,
+    // avisos de candidatura). O remetente (MH_MAIL_FROM) pode ser uma caixa só de envio.
+    replyTo: replyAddress(env, 'MH_REPLY_TO')
   };
+}
+
+function replyAddress(env, name) {
+  const value = optional(env, name);
+  if (value !== null && !/^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(value)) throw new ConfigError(name);
+  return value === null ? null : value.toLowerCase();
 }
 
 /** @param {Record<string, string | undefined>} env */

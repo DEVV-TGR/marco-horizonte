@@ -92,6 +92,24 @@ test('mensagem de contacto leva Reply-To do visitante; candidatura não, e não 
   assert.match(forCareer.text, /^Foi registada uma candidatura\. Consulte-a na área de gestão\.\nReferência: [0-9a-f]{32}\n/);
 });
 
+test('MH_REPLY_TO: Reply-To nos e-mails sem visitante; a mensagem de contacto continua a responder ao visitante', async () => {
+  const env = { ...devEnv, MH_REPLY_TO: 'Geral@Example.test' };
+  const { db, deps, rows } = await setup(env);
+  await db.transaction(tx => enqueue(tx, deps, { recipient: 'a@example.test', subject: 'Newsletter', body: 'Corpo' }));
+  assert.equal(parseMail((await rows())[0].mime).headers['reply-to'], 'geral@example.test');
+  const message = await handle(new Request(`${ORIGIN}/api/messages`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: ORIGIN, 'x-real-ip': '198.51.100.3' },
+    body: JSON.stringify({ name: 'Ana', email: 'ana@example.test', message: 'Olá', category: 'Comentário', stores: ['5'], privacy: true })
+  }), deps);
+  assert.equal(message.status, 200);
+  const forMessage = parseMail((await rows()).find(row => row.subject === 'Marco Horizonte · Comentário').mime);
+  assert.equal(forMessage.headers['reply-to'], 'ana@example.test');
+  for (const invalid of ['sem-arroba', 'a@b', 'Nome <a@example.test>', 'a@example.test, b@example.test']) {
+    assert.throws(() => loadConfig({ ...devEnv, MH_REPLY_TO: invalid }), /MH_REPLY_TO/, invalid);
+  }
+});
+
 test('com html, o MIME é multipart/alternative com texto e HTML', async () => {
   const { db, deps, rows } = await setup({ ...devEnv, ...OPERATOR });
   await db.transaction(tx => enqueue(tx, deps, { recipient: 'a@example.test', subject: 'Marco Horizonte · Sugestão', body: 'Olá,\nlinha dois', html: { title: 'Olá', body: 'Olá,\nlinha dois' } }));
