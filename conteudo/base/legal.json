@@ -5,17 +5,17 @@
   "status": "draft",
   "productionApproved": false,
   "operator": {
-    "legalName": null,
-    "taxNumber": null,
+    "legalName": "MARCO HORIZONTE - SUPERMECADOS, S.A.",
+    "taxNumber": "505142546",
     "registeredAddress": null,
-    "commercialRegistry": null,
-    "registryNumber": null,
-    "shareCapital": null,
+    "commercialRegistry": "Conservatória do Registo Comercial de Marco de Canaveses",
+    "registryNumber": "505142546",
+    "shareCapital": "120.000,00 €",
     "contactEmail": "suporte@marcohorizonte.pt",
     "privacyEmail": null,
     "contactPhone": null,
     "dataProtectionOfficer": "Não designado",
-    "storeEntities": "As nove lojas Marco Horizonte, todas exploradas por A.RIBEIRO DA SILVA & RIBEIRO, S.A."
+    "storeEntities": "As nove lojas Marco Horizonte, todas exploradas por MARCO HORIZONTE - SUPERMECADOS, S.A."
   },
   "hosting": {
     "provider": "Vercel Inc. (alojamento, servidor da aplicação e Vercel Blob) e Neon, LLC (base de dados)",
@@ -63,11 +63,10 @@
     "assetRightsConfirmed": false
   },
   "pendingFields": [
-    "NIPC e número de matrícula da sociedade (operator.taxNumber)",
-    "Conservatória do registo comercial (operator.commercialRegistry)",
-    "Capital social (operator.shareCapital)",
-    "Aprovação pela empresa dos prazos de conservação propostos a 14/12/2026 (contas, caixas de e-mail, currículos descarregados, cópias de segurança e pedidos de direitos)",
-    "Contrato de subcontratação (artigo 28.º do RGPD) com a DevPlus e termos de tratamento de dados da Equiregis",
+    "Confirmação pelo Adriano da grafia da firma no registo («MARCO HORIZONTE - SUPERMECADOS, S.A.»)",
+    "Aprovação pela empresa dos textos legais e dos prazos de conservação propostos a 14/12/2026 (contas, caixas de e-mail, currículos descarregados, cópias de segurança e pedidos de direitos)",
+    "Contrato de subcontratação (artigo 28.º do RGPD) com a DevPlus",
+    "Termos de tratamento de dados da Equiregis (contratada e gerida pelo informático da empresa, fora do contrato da DevPlus)",
     "Condições de utilização do mapa (OpenStreetMap) e da pesquisa de moradas (Esri) num site comercial",
     "Direitos de utilização das fotografias e dos folhetos"
   ],
@@ -80,8 +79,8 @@
     "newsletterConfirmationHours": 24
   },
   "email": {
-    "provider": "Equiregis: caixas de correio da empresa e envio dos e-mails do site, com servidores na União Europeia",
-    "inboxRetention": "Mensagens e currículos apagados das caixas de e-mail até 180 dias depois da receção",
+    "provider": "Equiregis: caixas de correio da empresa e envio dos e-mails do site, com servidores na União Europeia. Contratada e gerida diretamente pela empresa, através do seu responsável informático",
+    "inboxRetention": "Cópias nas caixas de e-mail e currículos descarregados: pelo tempo necessário para tratar o pedido (prazo máximo por confirmar pela empresa)",
     "contractReviewed": false
   },
   "transfersNotice": "Base de dados, servidor da aplicação e ficheiros em Frankfurt (UE). Acessos a partir dos EUA protegidos pelo Data Privacy Framework e por cláusulas contratuais-tipo."

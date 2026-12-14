@@ -1,6 +1,6 @@
 // Textos legais (privacidade, cookies, informação legal): marcadores, versão e âncoras.
-// Os três dados da sociedade que ainda faltam (NIPC, conservatória, capital social) vêm de conteudo/base/legal.json
-// e são os únicos marcadores [FALTA: …] que podem ficar nas páginas.
+// Os três dados da sociedade (NIPC, conservatória, capital social) vêm de conteudo/base/legal.json e, enquanto faltavam,
+// eram os únicos marcadores [FALTA: …] permitidos. Foram preenchidos a 14/12/2026 (MARCO HORIZONTE - SUPERMECADOS, S.A.).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
