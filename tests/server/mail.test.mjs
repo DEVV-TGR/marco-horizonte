@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { handle } from '../../server/app.js';
 import { CommunicationError } from '../../server/communications/fields.js';
-import { enqueue } from '../../server/communications/mail.js';
+import { enqueue, readText } from '../../server/communications/mail.js';
 import { loadConfig } from '../../server/config.js';
 import { createTestDb } from './helpers/db.mjs';
 import { createFakeBlob } from './helpers/fake-blob.mjs';
@@ -26,7 +26,7 @@ async function setup(env = devEnv) {
   return { db, deps, rows };
 }
 
-test('enqueue compõe o MIME: From, To, Subject, Date, Message-ID do domínio do remetente e rodapé do operador', async () => {
+test('sem html, continua uma só parte text/plain: From, To, Subject, Date, Message-ID do domínio do remetente e rodapé do operador', async () => {
   const { db, deps, rows } = await setup({ ...devEnv, ...OPERATOR });
   const id = await db.transaction(tx => enqueue(tx, deps, { recipient: 'Pessoa@Example.TEST', subject: 'Marco Horizonte · Sugestão', body: 'Olá,\nlinha dois' }));
   const [row] = await rows();
@@ -90,4 +90,29 @@ test('mensagem de contacto leva Reply-To do visitante; candidatura não, e não 
   assert.equal(forCareer.headers.subject, 'Marco Horizonte · Candidatura');
   for (const personal of ['Rui', 'rui@example.test', '912345678']) assert.ok(!forCareer.text.includes(personal), personal);
   assert.match(forCareer.text, /^Foi registada uma candidatura\. Consulte-a na área de gestão\.\nReferência: [0-9a-f]{32}\n/);
+});
+
+test('com html, o MIME é multipart/alternative com texto e HTML', async () => {
+  const { db, deps, rows } = await setup({ ...devEnv, ...OPERATOR });
+  await db.transaction(tx => enqueue(tx, deps, { recipient: 'a@example.test', subject: 'Marco Horizonte · Sugestão', body: 'Olá,\nlinha dois', html: { title: 'Olá', body: 'Olá,\nlinha dois' } }));
+  const { headers, text, html } = parseMail((await rows())[0].mime);
+  assert.match(headers['content-type'], /multipart\/alternative/);
+  assert.equal(text, 'Olá,\nlinha dois\n\n—\nOperador de teste, Lda.\nRua de Teste, 1\nPrivacidade: privacidade@example.test');
+  assert.ok(html.startsWith('<!DOCTYPE html>'));
+  assert.ok(html.includes('Operador de teste, Lda.'));
+});
+
+test('readText lê a parte de texto de um multipart', async () => {
+  const { db, deps, rows } = await setup({ ...devEnv, ...OPERATOR });
+  await db.transaction(tx => enqueue(tx, deps, { recipient: 'a@example.test', subject: 'Teste', body: 'Olá,\nlinha dois', html: { title: 'Olá', body: 'Olá,\nlinha dois' } }));
+  const [row] = await rows();
+  assert.ok(readText(row.mime).startsWith('Olá,\nlinha dois'));
+  assert.equal(readText(row.mime), parseMail(row.mime).text);
+});
+
+test('HTML com acentos e linhas longas sobrevive à codificação', async () => {
+  const { db, deps, rows } = await setup({ ...devEnv, ...OPERATOR });
+  const long = 'Pão de centeio ' + 'á'.repeat(300);
+  await db.transaction(tx => enqueue(tx, deps, { recipient: 'a@example.test', subject: 'Teste', body: long, html: { title: 'Olá', body: long } }));
+  assert.ok(parseMail((await rows())[0].mime).html.includes(long));
 });

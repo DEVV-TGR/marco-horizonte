@@ -168,6 +168,26 @@ test('confirmar cria o e-mail de boas-vindas com ligação de cancelamento está
   assert.equal((await mails(WELCOME_SUBJECT)).length, 1);
 });
 
+test('confirmação e boas-vindas em HTML', async () => {
+  const { subscribe, action, token, mails } = await setup();
+  await subscribe();
+  const { text, html } = parseMail((await mails(CONFIRM_SUBJECT))[0].mime);
+  const confirmToken = linkToken(text, 'confirm');
+  const url = `http://localhost:3000/newsletter/?action=confirm#token=${confirmToken}`;
+  assert.ok(html.includes('Confirme a sua inscrição'));
+  assert.ok(html.includes(`href="${url}"`), html);
+  // O mesmo endereço também aparece escrito, para quem não vê o botão.
+  assert.ok(html.split(url).length > 2);
+  assert.ok(html.includes('Se não fez este pedido, ignore esta mensagem.'));
+  await action('confirm', confirmToken);
+  const welcome = parseMail((await mails(WELCOME_SUBJECT))[0].mime);
+  const cancel = linkToken(welcome.text, 'unsubscribe');
+  assert.ok(welcome.html.includes('Bem-vindo ao nosso horizonte'));
+  assert.ok(welcome.html.includes(`href="http://localhost:3000/newsletter/?action=unsubscribe#token=${cancel}"`), welcome.html);
+  assert.ok(welcome.html.includes('Pode cancelar a qualquer momento.'));
+  assert.equal(await token(WELCOME_SUBJECT, 'unsubscribe'), cancel);
+});
+
 test('cancelar marca unsubscribed e cancela as campanhas em fila desse subscritor (só essas)', async () => {
   const { db, subscribe, action, token, subscriber, setNow } = await setup();
   await subscribe();

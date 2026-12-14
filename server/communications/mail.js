@@ -12,15 +12,13 @@ import { randomBytes } from 'node:crypto';
 import MailComposer from 'nodemailer/lib/mail-composer';
 import SMTPConnection from 'nodemailer/lib/smtp-connection';
 import { emailAddress } from './fields.js';
+import { identity, renderHtml } from './template.js';
+
+// A identidade vive em template.js (evita um ciclo de imports); continua exportada daqui.
+export { identity };
 
 // Valores do Python quando a variável não existe (modo local / testes).
 const FALLBACK_FROM = 'Marco Horizonte <teste@localhost>';
-
-/** Rodapé com a identidade do operador, em todos os e-mails (texto do Python). */
-export function identity(config) {
-  const { name, address, privacyEmail } = config.operator;
-  return `${name || 'Marco Horizonte · ambiente de teste'}\n${address || 'Morada do operador por configurar'}\nPrivacidade: ${privacyEmail || 'contactar a equipa da loja'}`;
-}
 
 /** Domínio do remetente, para o Message-ID (`Nome <x@dominio>` ou `x@dominio`). */
 function senderDomain(from) {
@@ -29,17 +27,19 @@ function senderDomain(from) {
 }
 
 /**
- * Compõe o MIME (text/plain, UTF-8): From, To, Subject, Date, Message-ID `<id@domínio-do-remetente>`,
- * Reply-To opcional e o rodapé do operador.
+ * Compõe o MIME (UTF-8): From, To, Subject, Date, Message-ID `<id@domínio-do-remetente>`, Reply-To opcional
+ * e o rodapé do operador no texto. Sem `html`, é uma só parte text/plain; com `html` (conteúdo para
+ * `renderHtml`, sem o assunto, que vem de `subject`), é multipart/alternative: o texto (igual) e o HTML.
  * @returns {Promise<Buffer>}
  */
-export function compose(config, { id, recipient, subject, body, replyTo, date }) {
+export function compose(config, { id, recipient, subject, body, html = null, replyTo, date }) {
   const from = config.mail.from ?? FALLBACK_FROM;
   const message = new MailComposer({
     from,
     to: recipient,
     subject,
     text: `${body}\n\n—\n${identity(config)}`,
+    ...(html ? { html: renderHtml(config, { subject, ...html }) } : {}),
     date,
     messageId: `<${id}@${senderDomain(from)}>`,
     ...(replyTo ? { replyTo } : {})
@@ -52,7 +52,7 @@ export function compose(config, { id, recipient, subject, body, replyTo, date })
  * ou `queued` (enviado pela Tarefa 9). Reply-To = e-mail do visitante só nas mensagens de contacto.
  * @returns {Promise<string>} o id da linha
  */
-export async function enqueue(tx, deps, { recipient, subject, body, campaignId = null, subscriberId = null, submissionId = null }) {
+export async function enqueue(tx, deps, { recipient, subject, body, html = null, campaignId = null, subscriberId = null, submissionId = null }) {
   const to = emailAddress(recipient);
   let replyTo = null;
   if (submissionId) {
@@ -60,7 +60,7 @@ export async function enqueue(tx, deps, { recipient, subject, body, campaignId =
     replyTo = rows[0]?.email ?? null;
   }
   const id = randomBytes(16).toString('hex');
-  const mime = await compose(deps.config, { id, recipient: to, subject, body, replyTo, date: new Date(deps.now()) });
+  const mime = await compose(deps.config, { id, recipient: to, subject, body, html, replyTo, date: new Date(deps.now()) });
   const state = deps.config.mail.mode === 'local' ? 'local' : 'queued';
   await tx.query(
     `INSERT INTO mail (id, recipient, subject, mime, state, created_at, campaign_id, subscriber_id, submission_id)
@@ -315,16 +315,8 @@ export async function markUncertain(db, now) {
   return rows.length;
 }
 
-/**
- * Texto (text/plain) de um MIME composto por `compose`: para a pré-visualização da caixa de saída no painel.
- * Descodifica quoted-printable e base64 (UTF-8); devolve o texto com mudanças de linha \n.
- */
-export function readText(mime) {
-  const raw = Buffer.from(mime).toString('latin1');
-  const split = raw.indexOf('\r\n\r\n');
-  if (split < 0) return '';
-  const head = raw.slice(0, split).replace(/\r\n[ \t]+/g, ' ');
-  const body = raw.slice(split + 4);
+/** Descodifica o corpo de uma parte (quoted-printable, base64 ou 8bit/7bit) para texto UTF-8 com mudanças de linha \n. */
+function decodeBody(head, body) {
   const encoding = (head.match(/^content-transfer-encoding:\s*(\S+)/im)?.[1] ?? '').toLowerCase();
   let bytes;
   if (encoding === 'quoted-printable') {
@@ -335,4 +327,35 @@ export function readText(mime) {
     bytes = Buffer.from(body, 'latin1');
   }
   return bytes.toString('utf8').replace(/\r\n/g, '\n').replace(/\n$/, '');
+}
+
+/** Primeira parte text/plain de uma entidade MIME (cabeçalhos + corpo), procurando nos multiparts a qualquer nível. */
+function findText(entity) {
+  const split = entity.indexOf('\r\n\r\n');
+  if (split < 0) return null;
+  const head = entity.slice(0, split).replace(/\r\n[ \t]+/g, ' ');
+  const body = entity.slice(split + 4);
+  const type = (head.match(/^content-type:\s*([^;\s]+)/im)?.[1] ?? 'text/plain').toLowerCase();
+  if (type.startsWith('multipart/')) {
+    const boundary = head.match(/boundary=(?:"([^"]+)"|([^;\s]+))/i);
+    if (!boundary) return null;
+    const delimiter = `--${boundary[1] ?? boundary[2]}`;
+    // A primeira fatia é o preâmbulo; a última (depois do `--boundary--`) é o epílogo.
+    for (const part of body.split(delimiter).slice(1)) {
+      if (part.startsWith('--')) break;
+      const found = findText(part.replace(/^\r\n/, '').replace(/\r\n$/, ''));
+      if (found !== null) return found;
+    }
+    return null;
+  }
+  return type === 'text/plain' ? decodeBody(head, body) : null;
+}
+
+/**
+ * Texto (text/plain) de um MIME composto por `compose`: para a pré-visualização da caixa de saída no painel.
+ * Lê uma só parte (e-mails antigos) ou a primeira parte text/plain de um multipart/alternative (a qualquer nível).
+ * Descodifica quoted-printable e base64 (UTF-8); devolve o texto com mudanças de linha \n, ou '' sem parte de texto.
+ */
+export function readText(mime) {
+  return findText(Buffer.from(mime).toString('latin1')) ?? '';
 }

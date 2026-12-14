@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { handle } from '../../server/app.js';
 import { notification, ready } from '../../server/communications/forms.js';
+import { renderHtml } from '../../server/communications/template.js';
 import { loadConfig } from '../../server/config.js';
 import { BASE } from '../../server/content/base.js';
 import { createTestDb } from './helpers/db.mjs';
@@ -193,13 +194,44 @@ test('mensagem: corpo acima de 64 KB → 413; JSON inválido → 400; Content-Ty
 
 test('notificação da mensagem: os dados do pedido e os nomes das lojas; a da candidatura só a referência', () => {
   const reference = 'a'.repeat(32);
-  assert.deepEqual(notification('message', { reference, category: 'Reclamação', name: 'Ana', email: 'ana@example.test', phone: '', stores: ['5'], message: 'Texto' }), {
+  const config = loadConfig(devEnv);
+  const { html: _m, ...sent } = notification('message', { reference, category: 'Reclamação', name: 'Ana', email: 'ana@example.test', phone: '', stores: ['5'], message: 'Texto' }, config);
+  assert.deepEqual(sent, {
     subject: 'Marco Horizonte · Reclamação',
     body: `Reclamação\nNome: Ana\nE-mail: ana@example.test\nTelefone: Não indicado\nLojas: Mercearia da Cidade\nReferência: ${reference}\n\nTexto`
   });
-  assert.equal(notification('message', { reference, category: 'Comentário', name: '', email: 'x@y.pt', phone: '', stores: [], message: 'T' }).body.split('\n')[4], 'Lojas: Empresa / todas as lojas');
-  const career = notification('career', { reference, category: 'Candidatura', name: 'Ana', email: 'ana@example.test', phone: '912345678', stores: ['1', '9'], message: 'Olá' });
+  assert.equal(notification('message', { reference, category: 'Comentário', name: '', email: 'x@y.pt', phone: '', stores: [], message: 'T' }, config).body.split('\n')[4], 'Lojas: Empresa / todas as lojas');
+  const { html: _c, ...career } = notification('career', { reference, category: 'Candidatura', name: 'Ana', email: 'ana@example.test', phone: '912345678', stores: ['1', '9'], message: 'Olá' }, config);
   assert.deepEqual(career, { subject: 'Marco Horizonte · Candidatura', body: `Foi registada uma candidatura. Consulte-a na área de gestão.\nReferência: ${reference}` });
+});
+
+test('notification devolve HTML escapado', () => {
+  const reference = 'b'.repeat(32);
+  const config = loadConfig(devEnv);
+  const render = ({ subject, html }) => renderHtml(config, { subject, ...html });
+  const html = render(notification('message', { reference, category: 'Sugestão', name: 'Ana', email: 'ana@example.test', phone: '', stores: ['5'], message: 'Olá <script>x</script> & adeus' }, config));
+  assert.ok(html.includes('Olá &lt;script&gt;x&lt;/script&gt; &amp; adeus'));
+  assert.ok(!html.includes('<script>'));
+  assert.ok(html.includes('mailto:ana@example.test'));
+  assert.ok(html.includes('Para responder a esta pessoa, basta responder a este e-mail.'));
+  assert.ok(!html.includes('.jpg'));
+  const career = render(notification('career', { reference, category: 'Candidatura', name: 'Ana', email: 'ana@example.test', phone: '', stores: ['1'], message: '' }, config));
+  assert.ok(career.includes('Nova candidatura'));
+  assert.ok(career.includes(`${config.siteUrl}/login/`));
+  assert.ok(career.includes(reference));
+});
+
+test('notification codifica o endereço do visitante no mailto:', () => {
+  const config = loadConfig(devEnv);
+  const { subject, html } = notification('message', { reference: 'c'.repeat(32), category: 'Sugestão', name: 'Ana', email: 'a?cc=b%40x.pt@site.pt', phone: '', stores: ['5'], message: 'Olá' }, config);
+  const out = renderHtml(config, { subject, ...html });
+  assert.ok(out.includes('href="mailto:a%3Fcc%3Db%2540x.pt@site.pt"'), out);
+  assert.ok(!out.includes('mailto:a?cc='));  // o texto visível mantém o endereço tal como foi escrito
+  // O domínio também é codificado: `?`, `&`, `=` e `%` passam a validação do endereço.
+  const domain = notification('message', { reference: 'c'.repeat(32), category: 'Sugestão', name: 'Ana', email: 'a@x.pt?cc=evil%40y.pt&body=oi', phone: '', stores: ['5'], message: 'Olá' }, config);
+  const out2 = renderHtml(config, { subject: domain.subject, ...domain.html });
+  assert.ok(out2.includes('href="mailto:a@x.pt%3Fcc%3Devil%2540y.pt%26body%3Doi"'), out2);
+  assert.ok(!out2.includes('mailto:a@x.pt?'));
 });
 
 // ---------------------------------------------------------------------------------------------

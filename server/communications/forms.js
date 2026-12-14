@@ -71,15 +71,47 @@ export async function guard(request, deps, data, { requiresReady = true } = {}) 
   if (retryAfter) throw new CommunicationError('Demasiados pedidos. Aguarde dez minutos e tente novamente.', { retryAfter });
 }
 
-/** Assunto e corpo do e-mail para a equipa. A candidatura só avisa e dá a referência (os dados ficam no painel). */
-export function notification(kind, { reference, category, name, email, phone, stores, message }) {
+/**
+ * Assunto, corpo (texto) e HTML do e-mail para a equipa. A candidatura só avisa e dá a referência (os dados ficam
+ * no painel). O botão da candidatura usa o endereço do site, por isso recebe a configuração.
+ */
+export function notification(kind, { reference, category, name, email, phone, stores, message }, config) {
   const subject = `Marco Horizonte · ${category}`;
-  if (kind === 'career') return { subject, body: `Foi registada uma candidatura. Consulte-a na área de gestão.\nReferência: ${reference}` };
+  if (kind === 'career') {
+    return {
+      subject,
+      body: `Foi registada uma candidatura. Consulte-a na área de gestão.\nReferência: ${reference}`,
+      html: {
+        eyebrow: 'Aviso do site',
+        title: 'Nova candidatura',
+        body: 'Foi registada uma candidatura. Consulte-a na área de gestão.',
+        button: { label: 'Abrir a área de gestão', url: `${config.siteUrl}/login/` },
+        details: [['Referência', reference]],
+        compact: true
+      }
+    };
+  }
   const names = stores.map(id => BASE.storesById.get(id).nome).join(', ') || 'Empresa / todas as lojas';
   return {
     subject,
-    body: `${category}\nNome: ${name}\nE-mail: ${email}\nTelefone: ${phone || 'Não indicado'}\nLojas: ${names}\nReferência: ${reference}\n\n${message}`
+    body: `${category}\nNome: ${name}\nE-mail: ${email}\nTelefone: ${phone || 'Não indicado'}\nLojas: ${names}\nReferência: ${reference}\n\n${message}`,
+    html: {
+      eyebrow: 'Aviso do site',
+      title: `Nova mensagem: ${category}`,
+      details: [['Nome', name], ['E-mail', email, mailto(email)], ['Telefone', phone || 'Não indicado'], ['Lojas', names], ['Referência', reference]],
+      message,
+      hint: 'Para responder a esta pessoa, basta responder a este e-mail.',
+      compact: true
+    }
   };
+}
+
+/**
+ * `mailto:` com o endereço todo codificado (parte local e domínio), para o visitante não acrescentar `?cc=`,
+ * `&body=`. O endereço validado tem um só @: volta a ficar legível; um `%40` escrito pelo visitante fica `%2540`.
+ */
+function mailto(email) {
+  return `mailto:${encodeURIComponent(email).replace('%40', '@')}`;
 }
 
 function validStores(kind, stores) {
@@ -121,7 +153,7 @@ export async function submit(deps, kind, data) {
   const fields = validate(kind, data);
   const reference = randomBytes(16).toString('hex');
   const recipient = destination(deps.config, kind);
-  const { subject, body } = notification(kind, { reference, ...fields });
+  const { subject, body, html } = notification(kind, { reference, ...fields }, deps.config);
   const cvPathname = kind === 'career' ? `cv/${reference}.pdf` : null;
   // Nunca sobrescreve: o id é novo, e um CV existente nunca pode ser trocado por outro pedido.
   if (cvPathname) await deps.blob.privado.put(cvPathname, fields.cv, { contentType: 'application/pdf', allowOverwrite: false });
@@ -133,7 +165,7 @@ export async function submit(deps, kind, data) {
          VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, to_timestamp($10::float8 / 1000.0), 'new', $11)`,
         [reference, kind, fields.name, fields.email, fields.phone, JSON.stringify(fields.stores), fields.category, fields.message, cvPathname, deps.now(), PRIVACY_VERSION]
       );
-      return enqueue(tx, deps, { recipient, subject, body, submissionId: reference });
+      return enqueue(tx, deps, { recipient, subject, body, html, submissionId: reference });
     });
   } catch (error) {
     if (cvPathname) {
