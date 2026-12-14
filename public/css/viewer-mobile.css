@@ -172,3 +172,6 @@
 .viewer-simple .book-scale{margin:auto;flex-shrink:0;transform-origin:top center}
 .viewer-simple .viewer-stage{overflow:auto;display:flex;align-items:flex-start}
 .viewer-simple .pdf-page>img{width:100%;height:100%;object-fit:contain}
+
+/* Ligação ao PDF acessível no rodapé do visualizador (antes com style="margin:0"; a CSP não aceita estilos inline). */
+.viewer-bottom .viewer-pdf-link{margin:0}

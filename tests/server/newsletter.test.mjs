@@ -289,9 +289,9 @@ test('newsletter partilha o limite de 10 pedidos/10 min por IP com os formulári
   const ip = '203.0.113.60';
   for (let i = 0; i < 10; i += 1) assert.equal((await subscribe(`p${i}@example.test`, {}, { ip })).status, 200);
   const blocked = await subscribe('p10@example.test', {}, { ip });
-  await expectMessage(blocked, 400, 'error', 'Demasiados pedidos. Aguarde dez minutos e tente novamente.');
+  await expectMessage(blocked, 429, 'error', 'Demasiados pedidos. Aguarde dez minutos e tente novamente.');
   assert.equal(blocked.headers.get('retry-after'), '600');
-  await expectMessage(await action('unsubscribe', 'f'.repeat(64), { ip }), 400, 'error', 'Demasiados pedidos. Aguarde dez minutos e tente novamente.');
+  await expectMessage(await action('unsubscribe', 'f'.repeat(64), { ip }), 429, 'error', 'Demasiados pedidos. Aguarde dez minutos e tente novamente.');
 });
 
 test('erro da base de dados: 503 e nada fica gravado', async () => {

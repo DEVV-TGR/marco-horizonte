@@ -33,7 +33,7 @@ Documentação do backend Node.js 24 na Vercel. A remoção do backend anterior 
 2. Abrir a preview do PR e confirmar:
    - `GET /api/saude` responde `{"ok":true}`;
    - `GET /api/xpto` responde 404 com `{"error":"Pedido indisponível."}`;
-   - os cabeçalhos `X-Content-Type-Options`, `X-Frame-Options`, `Content-Security-Policy` e `Referrer-Policy` aparecem em `/`.
+   - os cabeçalhos `X-Content-Type-Options`, `X-Frame-Options`, `Content-Security-Policy`, `Referrer-Policy`, `Permissions-Policy` e `Strict-Transport-Security` aparecem em `/` (ver [SEGURANCA.md](SEGURANCA.md)).
 3. Se a API responde 503 «Serviço em configuração», falta ou está inválida uma variável: o nome aparece nos logs da função (nunca o valor).
 4. Se houve alterações em consolas, acrescentá-las a `REGISTO.md`.
 

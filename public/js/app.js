@@ -214,7 +214,7 @@ function formatDate(d) {
 function chapterLabel(number, label) {
   return `<div class="chapter-label"><span class="chapter-number">${number}</span><span>${e(label)}</span><i aria-hidden="true"></i></div>`;
 }
-const decorativeAsterisk = `<svg aria-hidden="true" focusable="false" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" style="vertical-align:middle"><path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19"/></svg>`;
+const decorativeAsterisk = `<svg aria-hidden="true" focusable="false" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" class="mh-asterisk"><path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19"/></svg>`;
 function infoTicker() {
   const labels = (t.faixa || []).map((label) =>
     String(label)

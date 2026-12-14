@@ -297,3 +297,6 @@
 /* O recorte transparente respeita o espaço e a proporção da marca. */
 .brand img{background:transparent;border:0;border-radius:0;box-shadow:none;filter:none;object-fit:contain}
 @media(max-width:720px){.header .brand img{width:185px}}
+
+/* Asterisco decorativo (antes com style="vertical-align:middle"; a CSP não aceita estilos inline). */
+.mh-asterisk{vertical-align:middle}
