@@ -46,4 +46,28 @@ A exceção de envio interno para `MH_TEST_EMAIL` permite testar o fornecedor co
 
 Rever navegação, pesquisa/mapas, PDF, formulários, sessão, teclado e acessibilidade em computador e telemóvel. Confirmar os pedidos externos realmente feitos pela publicação, os direitos das imagens e as condições dos fornecedores. Só após aprovação para lançamento rever títulos, URLs canónicas, sitemap e robots e retirar o `noindex` das páginas públicas que devam aparecer nas pesquisas; painel e dados privados continuam reservados.
 
+### Tirar o `noindex` (só depois de os textos legais serem aprovados)
+
+Desde a revisão final (14/12/2026) já existem `robots.txt` (não bloqueia páginas, só `/api/`), `sitemap.xml` (as 6 páginas públicas), `favicon.ico`, e as 6 páginas públicas têm descrição, Open Graph, imagem de partilha (`/assets/partilha-marco-horizonte.jpg`) e `canonical` no HTML. Falta só o `noindex`, que está escrito à mão em 9 ficheiros:
+
+| Ficheiro | No lançamento |
+|---|---|
+| `public/index.html` | tirar |
+| `public/contactos/index.html` | tirar |
+| `public/trabalhe-connosco/index.html` | tirar |
+| `public/privacidade/index.html` | tirar |
+| `public/cookies/index.html` | tirar |
+| `public/informacao-legal/index.html` | tirar |
+| `public/login/index.html` | **manter** (área de gestão) |
+| `public/newsletter/index.html` | **manter** (só abre a partir das ligações do e-mail) |
+| `public/404.html` | **manter** |
+
+Passos, num PR próprio:
+
+1. Apagar `<meta name="robots" content="noindex,nofollow">` dos 6 ficheiros marcados «tirar». Por exemplo:
+   `for f in public/index.html public/{contactos,trabalhe-connosco,privacidade,cookies,informacao-legal}/index.html; do sed -i '' 's|<meta name="robots" content="noindex,nofollow">||' "$f"; done`
+2. Atualizar o teste «o noindex continua…» em `tests/server/seo.test.mjs`: as 6 páginas públicas passam a **não** ter `noindex` e as 3 outras continuam com ele.
+3. `npm test`, preview, merge. Confirmar em produção com `curl -s https://marcohorizonte.pt/ | grep -c noindex` → `0`.
+4. Na Google Search Console (propriedade de domínio `marcohorizonte.pt`), submeter `https://marcohorizonte.pt/sitemap.xml`.
+
 Em caso de falha do lançamento, seguir a reversão da Parte D: voltar ao último deploy estático pela Vercel. A base e o Blob permanecem para diagnóstico; não apagar dados ou colunas numa reversão de código. Não publicar apenas trocando configurações ou ignorando uma revisão pendente.
