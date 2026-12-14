@@ -9,8 +9,8 @@
   <title>Cookies e Tecnologias Semelhantes · Marco Horizonte</title>
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../css/fonts.css?v=20261014-r2">
-  <link rel="stylesheet" href="../css/legal.css?v=20261202-r4">
-  <script type="module" src="../js/legal.js?v=20261202-r4"></script>
+  <link rel="stylesheet" href="../css/legal.css?v=20261214-r1">
+  <script type="module" src="../js/legal.js?v=20261214-r1"></script>
 <link rel="stylesheet" href="/css/transitions.css?v=20261102-r5"><link rel="stylesheet" href="/css/communications.css?v=20261202"><script type="module" src="/js/privacy-controls.js?v=20261202-r5"></script></head>
 <body data-legal-page="cookies"><div class="page-curtain" data-page-curtain aria-hidden="true"><div class="page-curtain-brand"><img class="page-curtain-logo" src="/assets/logo-marco-horizonte-transparente-v5.png" alt="" width="512" height="186" decoding="async"><span class="page-curtain-line"></span><p class="page-curtain-tagline">Perto de si. Bom para todos.</p></div></div>
   <a class="legal-skip" href="#conteudo">Saltar para o conteúdo</a>
@@ -18,55 +18,60 @@
   <main id="conteudo" tabindex="-1" class="legal-wrap">
     <div class="legal-intro">
       <h1>Cookies e Tecnologias Semelhantes</h1>
-      <p class="legal-lead">O que fica guardado no navegador, durante quanto tempo e como pode eliminar esses dados.</p>
-      <p class="legal-updated">Última revisão do texto em <time datetime="2026-12-02">2 de dezembro de 2026</time>.</p>
+      <p class="legal-lead">O que o site guarda no seu navegador, durante quanto tempo e como pode apagar.</p>
+      <p class="legal-updated">Última revisão do texto em <time datetime="2026-12-14">14 de dezembro de 2026</time>.</p>
     </div>
     <div class="legal-layout">
       <nav class="legal-toc" aria-label="Nesta política">
         <strong>Nesta política</strong>
         <ol>
-          <li><a href="#tecnologias">Quando são usadas</a></li>
-          <li><a href="#armazenamento">O que é guardado</a></li>
+          <li><a href="#tecnologias">Em resumo</a></li>
+          <li><a href="#armazenamento">O que guardamos</a></li>
           <li><a href="#externos">Serviços externos</a></li>
-          <li><a href="#escolhas">Gerir e remover dados</a></li>
-          <li><a href="#consentimento">Aviso e newsletter</a></li>
+          <li><a href="#escolhas">Como apagar ou bloquear</a></li>
+          <li><a href="#consentimento">Porque não há banner</a></li>
         </ol>
       </nav>
       <article class="legal-content">
         <section id="tecnologias">
-          <h2>Quando são usadas</h2>
-          <p>Um cookie é um pequeno valor que o navegador pode enviar ao servidor. O armazenamento local e o IndexedDB permitem guardar informação no próprio navegador. Usamos estas tecnologias para manter a sessão da equipa e para recuperar escolhas ou conteúdos pedidos no próprio site, nos termos do artigo 5.º, n.º 2, da Lei n.º 41/2004.</p>
-          <p>O código do site funciona sem ferramentas de publicidade ou medição de audiências. Se viermos a usar tecnologias que exijam consentimento, serão ativadas apenas após a sua autorização. A informação sobre o responsável está na <a href="/privacidade/#responsavel">Política de Privacidade</a>.</p>
+          <h2>1. Em resumo</h2>
+          <p><strong>O site Marco Horizonte não usa cookies de publicidade, de estatística nem de rastreio.</strong> Não usamos Google Analytics, píxeis de redes sociais nem ferramentas semelhantes.</p>
+          <p>Guardamos no seu navegador apenas o indispensável para funcionalidades que pede: manter a sessão da equipa na área de gestão e recordar as lojas favoritas que escolher guardar. Por isso não lhe pedimos consentimento. Estas utilizações estão dispensadas de consentimento pelo artigo 5.º, n.º 2, da Lei n.º 41/2004, por serem estritamente necessárias a um serviço que pediu expressamente.</p>
+          <p>Um <i>cookie</i> é um pequeno ficheiro que o site guarda no navegador. O <i>armazenamento local</i> (localStorage) é uma forma semelhante de guardar informação no navegador. Esta política abrange ambos.</p>
         </section>
         <section id="armazenamento">
-          <h2>O que é guardado</h2>
-          <p>As entradas abaixo são do próprio site e aplicam-se ao navegador em que usa cada funcionalidade.</p>
+          <h2>2. O que guardamos</h2>
           <ul class="legal-storage-list">
-            <li><strong>Sessão do painel <code>mh_panel_session</code></strong><p>Cookie criado após a autenticação para manter o acesso reservado. Dura até oito horas. Terminar sessão elimina o cookie. O reinício do servidor invalida a sessão associada.</p></li>
-            <li><strong>Lojas favoritas <code>mh-favorites</code></strong><p>Guarda no armazenamento local os identificadores das lojas que escolhe guardar. A lista fica no navegador, sem sincronização, até remover as favoritas ou limpar os dados do site.</p></li>
-            <li><strong>Aviso de privacidade <code>mh-privacy-notice-v1</code></strong><p>Se escolher «Ocultar aviso», guardamos essa preferência no armazenamento local até limpar os dados do site ou repor o aviso nesta página.</p></li>
-            <li><strong>Alterações de lojas e folheto no painel local</strong><p>No modo local, a edição pedida pela equipa grava as alterações em <code>marco-horizonte-content-v1</code> e o PDF, título e validade na base IndexedDB <code>marco-horizonte</code>, entrada <code>content / flyer</code>. Ficam até reposição, substituição ou limpeza no navegador. O painel pode verificar temporariamente a disponibilidade de armazenamento com a chave <code>mh-panel-storage-check</code>, que é removida logo após o teste.</p></li>
+            <li><strong>Sessão da área de gestão <code>mh_panel_session</code></strong><p>Cookie do próprio site, inacessível a scripts (<code>HttpOnly</code>) e só enviado em ligação segura (<code>Secure</code>). Serve para manter a sessão das pessoas da equipa na área de gestão.</p><p>É criado só depois de uma pessoa autorizada iniciar sessão. Os visitantes do site não o recebem. Dura até 8 horas, e terminar sessão apaga-o.</p></li>
+            <li><strong>Lojas favoritas <code>mh-favorites</code></strong><p>Armazenamento local. Recorda as lojas que guardou como favoritas.</p><p>É criado só quando carrega em «guardar» numa loja. Fica até as remover ou limpar os dados do site, só neste navegador, e nunca nos é enviado.</p></li>
           </ul>
-          <p class="legal-callout" data-content-mode-note>No modo local, as alterações da equipa ficam neste navegador. No modo partilhado, ficam no servidor.</p>
+          <p>Como qualquer site, o seu navegador guarda também cópias temporárias das páginas e imagens (<i>cache</i>) para as abrir mais depressa. Estas cópias não o identificam e são geridas pelo próprio navegador.</p>
+          <p>Se carregar em «Usar a minha localização» e autorizar, o site lê a localização do dispositivo apenas para calcular a distância às lojas. Não a guarda e não a envia para fora do seu navegador.</p>
         </section>
         <section id="externos">
-          <h2>Serviços externos</h2>
-          <p>O mapa carrega automaticamente e pede imagens ao OpenStreetMap. A pesquisa só contacta a Esri quando escolhe «Pesquisar morada». Esses pedidos comunicam dados técnicos, como o endereço IP. A pesquisa também comunica o texto introduzido.</p>
-          <p>Se autorizar a localização do dispositivo, o cálculo da distância é feito no navegador. A permissão pode ser alterada nas definições do site no navegador. As ligações para direções e redes sociais levam aos respetivos serviços. <a href="/privacidade/#servicos">Destinatários e políticas dos fornecedores</a></p>
+          <h2>3. Serviços externos</h2>
+          <ul>
+            <li><strong>Mapa (OpenStreetMap):</strong> as imagens do mapa das lojas são pedidas à OpenStreetMap Foundation quando abre a página inicial ou a página de uma loja. Este pedido comunica dados técnicos, como o endereço IP, mas não cria cookies.</li>
+            <li><strong>Pesquisa de morada (Esri):</strong> só quando carrega em «Pesquisar» é que o texto escrito e o endereço IP são enviados à Esri. Não cria cookies.</li>
+            <li><strong>Google Maps e Instagram:</strong> são ligações e não conteúdos incorporados. Só quando clica é que abre o site desses serviços, que aplicam as suas próprias regras de cookies.</li>
+          </ul>
+          <p>Mais informação sobre estes serviços na <a href="/privacidade/#servicos">Política de Privacidade</a>.</p>
         </section>
         <section id="escolhas">
-          <h2>Gerir e remover dados do navegador</h2>
-          <p>Pode retirar cada favorita na listagem ou apagar todas as lojas que guardou neste navegador. Também pode repor o aviso de privacidade.</p>
+          <h2>4. Como apagar ou bloquear</h2>
+          <p><strong>Lojas favoritas:</strong> pode retirar cada favorita na lista de lojas ou apagá-las todas aqui.</p>
           <button class="legal-button" type="button" data-clear-favorites>Apagar lojas favoritas</button>
-          <button class="legal-button" type="button" data-reset-privacy-notice>Repor aviso de privacidade</button>
           <p class="legal-feedback" role="status" aria-live="polite" data-storage-feedback></p>
-          <p>Nas definições do navegador pode gerir permissões, bloquear cookies e limpar os dados deste site. Bloquear o cookie de sessão impede o acesso à área de gestão. Limpar todos os dados do site também pode remover conteúdos guardados no modo local do painel.</p>
+          <p><strong>No navegador:</strong> nas definições do navegador pode ver, bloquear e apagar os cookies e os dados deste site. Se bloquear todos os cookies, a equipa não consegue entrar na área de gestão. O resto do site continua a funcionar.</p>
+          <p><strong>Localização:</strong> pode retirar a autorização de localização nas definições do site no navegador.</p>
           <noscript><p class="legal-callout">Com JavaScript desativado, pode remover os dados deste site nas definições do navegador.</p></noscript>
         </section>
         <section id="consentimento">
-          <h2>Aviso e newsletter</h2>
-          <p>O aviso de privacidade informa sobre o armazenamento do site. A opção de o ocultar serve apenas para recordar essa escolha. A newsletter tem a sua própria inscrição por e-mail e pode ser cancelada através da ligação em cada envio. <a href="/privacidade/#newsletter">Informação sobre a newsletter</a></p>
-          <button type="button" class="legal-button" data-privacy-settings>Consultar preferências de privacidade</button>
+          <h2>5. Porque não mostramos um banner de cookies</h2>
+          <p>A lei só exige o seu consentimento para cookies e tecnologias que não sejam estritamente necessárias, por exemplo de estatística ou de publicidade. Como o site não usa nenhuma, não há nada para aceitar ou recusar.</p>
+          <p>Se um dia passarmos a usar este tipo de tecnologia, atualizamos esta política e pedimos o seu consentimento <strong>antes</strong> de a ativar, com a mesma facilidade para aceitar e para recusar.</p>
+          <p>A newsletter é diferente: tem uma inscrição própria, com confirmação por e-mail, e pode ser cancelada em cada envio. Veja a <a href="/privacidade/#newsletter">Política de Privacidade</a>.</p>
+          <p>Responsável: MARCO HORIZONTE - SUPERMECADOS, S.A. Contacto: <a href="mailto:suporte@marcohorizonte.pt">suporte@marcohorizonte.pt</a>.</p>
         </section>
       </article>
     </div>

@@ -60,7 +60,7 @@ async function subscriber(db, n, status = 'active') {
   const id = hex(`9${n}`);
   await db.query(
     `INSERT INTO subscribers (id, email, status, created_at, confirmed_at, version)
-     VALUES ($1, $2, $3, to_timestamp($4::float8 / 1000.0), to_timestamp($4::float8 / 1000.0), '2026-12-02')`,
+     VALUES ($1, $2, $3, to_timestamp($4::float8 / 1000.0), to_timestamp($4::float8 / 1000.0), '2026-12-14')`,
     [id, `pessoa${n}@example.test`, status, NOW - n * 1000]
   );
   return id;
@@ -70,7 +70,7 @@ async function submission(db, blob, { id, kind = 'career', created = NOW, cv = k
   const pathname = cv ? `cv/${id}.pdf` : null;
   await db.query(
     `INSERT INTO submissions (id, kind, name, email, phone, stores, category, message, cv_pathname, created_at, privacy_version)
-     VALUES ($1, $2, 'Rita', 'rita@example.test', NULL, '[1, 3]'::jsonb, $3, 'Olá', $4, to_timestamp($5::float8 / 1000.0), '2026-12-02')`,
+     VALUES ($1, $2, 'Rita', 'rita@example.test', NULL, '[1, 3]'::jsonb, $3, 'Olá', $4, to_timestamp($5::float8 / 1000.0), '2026-12-14')`,
     [id, kind, kind === 'career' ? 'Candidatura' : 'Comentário', pathname, created]
   );
   if (pathname) await blob.privado.put(pathname, PDF, { contentType: 'application/pdf' });
@@ -117,14 +117,14 @@ test('GET /api/communications devolve o mesmo JSON do Python (datas em segundos,
   const response = await call('GET', '/api/communications');
   assert.equal(response.headers.get('cache-control'), 'no-store');
   const data = await dashboard();
-  assert.deepEqual(data.config, { available: true, testMode: true, privacyVersion: '2026-12-02' });
+  assert.deepEqual(data.config, { available: true, testMode: true, privacyVersion: '2026-12-14' });
   assert.deepEqual(data.submissions.map(s => s.id), [hex(2), hex(1)]);
   assert.deepEqual(data.submissions[1], {
     id: hex(1), kind: 'career', name: 'Rita', email: 'rita@example.test', phone: null, stores: '[1,3]',
     category: 'Candidatura', message: 'Olá', filename: 'curriculo.pdf', created: NOW / 1000, status: 'new'
   });
   assert.equal(data.submissions[0].filename, null);
-  assert.deepEqual(data.subscribers[0], { id: hex(91), email: 'pessoa1@example.test', status: 'active', created: (NOW - 1000) / 1000, confirmed: (NOW - 1000) / 1000, withdrawn: null, version: '2026-12-02' });
+  assert.deepEqual(data.subscribers[0], { id: hex(91), email: 'pessoa1@example.test', status: 'active', created: (NOW - 1000) / 1000, confirmed: (NOW - 1000) / 1000, withdrawn: null, version: '2026-12-14' });
   assert.deepEqual(data.mail, [{ id: hex(5), recipient: 'x@example.test', subject: 'Assunto', state: 'failed', created: NOW / 1000, error: 'Erro', campaign: null, submission: hex(1) }]);
   assert.deepEqual(data.campaigns, [{ id: campaign, subject: 'Novidades de dezembro', body: 'Há novidades nas lojas.', flyer: 0, state: 'draft', created: NOW / 1000 }]);
   assert.deepEqual(data.counts, { active: 1, pending: 1, unsubscribed: 1 });

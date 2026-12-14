@@ -258,7 +258,8 @@ test('/data/legal.json sobrepõe o operador com MH_OPERATOR_* e MH_PRIVACY_EMAIL
   assert.equal(legal.operator.registeredAddress, 'Rua de Teste 1, Braga');
   assert.equal(legal.operator.privacyEmail, 'privacidade@example.test');
   assert.equal(legal.status, baseFile('legal').status);
-  assert.deepEqual({ ...legal.operator, legalName: null, registeredAddress: null, privacyEmail: null }, baseFile('legal').operator);
+  const base = baseFile('legal').operator;
+  assert.deepEqual({ ...legal.operator, legalName: base.legalName, registeredAddress: base.registeredAddress, privacyEmail: base.privacyEmail }, base);
 });
 
 test('fotografia com URL externo é recusada com a mensagem atual', () => {

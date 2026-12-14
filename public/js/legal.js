@@ -1,7 +1,6 @@
 // This public configuration contains pending company facts, never credentials or staff data.
 const root = document.querySelector('[data-legal-page]');
 const contactEmail = document.querySelector('[data-public-contact-email]');
-const privacyNoticeKey = 'mh-privacy-notice-v1';
 
 function emailLink(address) {
   const link = document.createElement('a');
@@ -52,33 +51,7 @@ function wireStorageControls() {
       feedback.textContent = 'Não foi possível aceder ao armazenamento. Pode remover os dados deste site nas definições do navegador.';
     }
   });
-  document.querySelector('[data-reset-privacy-notice]')?.addEventListener('click', () => {
-    try {
-      localStorage.removeItem(privacyNoticeKey);
-      feedback.textContent = 'O aviso voltará a aparecer quando abrir outra página.';
-    } catch {
-      feedback.textContent = 'Pode remover os dados deste site nas definições do navegador.';
-    }
-  });
-}
-
-async function showContentMode() {
-  const note = document.querySelector('[data-content-mode-note]');
-  if (!note) return;
-  try {
-    const response = await fetch(new URL('../data/config.json', import.meta.url), { cache: 'no-store', credentials: 'same-origin' });
-    if (!response.ok) return;
-    const config = await response.json();
-    note.textContent = config.contentMode === 'server'
-      ? 'Neste site, as alterações das lojas e os folhetos guardados pela equipa ficam no servidor. A versão publicada é substituída quando a equipa guarda novas alterações ou repõe o conteúdo.'
-      : 'Neste site, as alterações das lojas e o folheto guardados no painel ficam neste navegador. Para os remover, use a opção de reposição no painel ou limpe os dados do site nas definições do navegador.';
-  } catch {
-    // Keep the description of both modes in the page if the configuration is unavailable.
-  }
 }
 
 if (root || contactEmail) showLegalIdentity();
-if (root) {
-  showContentMode();
-  wireStorageControls();
-}
+if (root) wireStorageControls();
