@@ -227,13 +227,21 @@ export function initMotion(root) {
   }, listens);
   media.addEventListener('change', preferences, listens);
   back?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: media.matches ? 'instant' : 'smooth' }), listens);
+  // Revisão final (M5): no telemóvel o botão fixo tapava um cartão da grelha das lojas. Enquanto a grelha está no
+  // ecrã, o botão ganha `over-stores` e o CSS de telemóvel (home.css) esconde-o.
+  const storeGrid = back && root.querySelector('.explorer-results');
+  const storeGridObserver = storeGrid && 'IntersectionObserver' in globalThis
+    ? new IntersectionObserver(entries => { for (const entry of entries) back.classList.toggle('over-stores', entry.isIntersecting); })
+    : null;
+  storeGridObserver?.observe(storeGrid);
 
   const instance = {
     refresh,
     destroy() {
       if (stopped) return;
       stopped = true; events.abort(); cancelAnimationFrame(frame);
-      entryObserver?.disconnect(); visualObserver?.disconnect(); resizeObserver?.disconnect();
+      entryObserver?.disconnect(); visualObserver?.disconnect(); resizeObserver?.disconnect(); storeGridObserver?.disconnect();
+      back?.classList.remove('over-stores');
       for (const element of targets) {
         finish(element); element.classList.remove(...motionClasses);
         element.style.removeProperty('--motion-entry-delay');
