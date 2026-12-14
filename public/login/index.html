@@ -11,7 +11,7 @@
  <link rel="apple-touch-icon" href="/assets/apple-touch-icon-v5.png">
  <link rel="stylesheet" href="../css/fonts.css?v=20261014-r2">
  <link rel="stylesheet" href="/css/auth.css?v=20261014-r2">
- <script type="module" src="/js/auth.js?v=20261103-r2"></script>
+ <script type="module" src="/js/auth.js?v=20261214-r1"></script>
 <link rel="stylesheet" href="/css/transitions.css?v=20261102-r5"><link rel="stylesheet" href="/css/communications.css?v=20261104-r2"><script type="module" src="/js/privacy-controls.js"></script></head>
 <body class="auth-page" data-auth-page="login"><div class="page-curtain" data-page-curtain aria-hidden="true"><div class="page-curtain-brand"><img class="page-curtain-logo" src="/assets/logo-marco-horizonte-transparente-v5.png" alt="" width="512" height="186" decoding="async"><span class="page-curtain-line"></span><p class="page-curtain-tagline">Perto de si. Bom para todos.</p></div></div>
  <a class="auth-skip" href="#login-email">Saltar para o início de sessão</a>
@@ -27,18 +27,35 @@
    <div class="auth-story-footer"><span>Marco Horizonte</span><span>Feito para estar mais perto.</span></div>
   </div>
   <section class="auth-form-section" aria-labelledby="login-title">
-   <div class="auth-form-wrap">
+   <div class="auth-form-wrap" id="login-view">
     <span class="auth-access"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>Acesso reservado</span>
     <h1 id="login-title">Bem-vindo<br> ao seu painel.</h1>
     <p class="auth-intro">Entre com as suas credenciais para gerir os conteúdos da Marco Horizonte.</p>
-    <form id="login-form" aria-busy="true">
+    <form id="login-form" method="post" aria-busy="true">
      <div class="auth-field"><label for="login-email">Utilizador</label><input id="login-email" name="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="O seu utilizador ou e-mail" maxlength="254" required></div>
      <div class="auth-field"><label for="login-password">Palavra-passe</label><div class="auth-password"><input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="A sua palavra-passe" maxlength="512" required><button class="auth-password-toggle" type="button" aria-label="Mostrar palavra-passe" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm10-3a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z"/></svg></button></div></div>
      <p id="login-feedback" class="auth-feedback" role="alert" aria-live="polite"></p>
      <button id="login-submit" class="auth-submit" type="submit" disabled><span>Iniciar sessão</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
     </form>
+    <p><a href="/login/?action=recovery">Esqueceu-se da palavra-passe?</a></p>
     <p class="auth-footnote"><span aria-hidden="true"></span><small>A sessão expira em até 8 horas. <a href="/privacidade/">Privacidade</a>.</small></p>
     <noscript><p class="auth-feedback">Ative o JavaScript para iniciar sessão.</p></noscript>
+   </div>
+   <div class="auth-form-wrap" id="password-view" hidden>
+    <h1 id="password-title"></h1>
+    <p class="auth-intro" id="password-intro"></p>
+    <form id="password-form" method="post">
+     <div class="auth-field" id="recovery-email-field" hidden><label for="recovery-email">E-mail da conta</label><input id="recovery-email" name="email" type="email" autocomplete="username" maxlength="254" disabled></div>
+     <div class="auth-field" id="current-password-field" hidden><label for="current-password">Palavra-passe atual</label><input id="current-password" name="currentPassword" type="password" autocomplete="current-password" disabled></div>
+     <div id="new-password-fields" hidden>
+      <div class="auth-field"><label for="new-password">Nova palavra-passe</label><input id="new-password" name="password" type="password" autocomplete="new-password" disabled></div>
+      <div class="auth-field"><label for="confirm-password">Confirme a nova palavra-passe</label><input id="confirm-password" name="confirmation" type="password" autocomplete="new-password" disabled></div>
+     </div>
+     <p id="password-feedback" class="auth-feedback" role="status" aria-live="polite"></p>
+     <button id="password-submit" class="auth-submit" type="submit" disabled></button>
+    </form>
+    <p><a id="password-back" href="/login/">Voltar ao início de sessão</a></p>
+    <p id="password-new-link" hidden><a href="/login/?action=recovery">Pedir uma nova ligação</a></p>
    </div>
   </section>
  </main>

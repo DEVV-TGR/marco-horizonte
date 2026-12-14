@@ -52,6 +52,12 @@ As contas vivem na tabela `accounts` de cada ramo do Neon. O script **nunca liga
 
 **Desativar** uma conta: `node scripts/conta.mjs desativar pessoa@exemplo.pt` e correr o SQL impresso no mesmo sítio. As sessões abertas dessa conta deixam de valer no pedido seguinte. Registar em `REGISTO.md`.
 
+## Recuperar ou mudar a palavra-passe do painel
+
+Antes de publicar esta funcionalidade, aplicar a migração `0004_recuperar_palavra_passe` em cada ramo Neon conforme a secção seguinte. Em preview, confirmar o fluxo com uma conta de teste cujo e-mail a equipa controle. A recuperação usa `MH_SITE_URL` (ou o endereço do ramo na preview, se não houver um URL configurado) e o SMTP do ambiente. Com `MH_MAIL_MODE=local`, o formulário informa que o envio está indisponível. A mudança no painel continua disponível.
+
+O pedido responde da mesma forma para contas ativas e endereços desconhecidos. A ligação é de uso único e expira após 30 minutos. A Vercel envia o e-mail em segundo plano pelo SMTP, fora da caixa de saída do painel, para que o token em claro não seja guardado na fila. Se houver uma falha de envio, verificar os logs da função e voltar a pedir a ligação após cinco minutos. Mudar ou recuperar a palavra-passe invalida as sessões existentes da conta.
+
 ## Aplicar migrações (Tarefa 2)
 
 O passo a passo está em [DADOS.md](DADOS.md#aplicar-as-migrações-à-mão). Em resumo: nunca no build; à mão, pela ordem `dev` → `preview` → `main`; **sempre com uma cópia de segurança antes** (secção seguinte); `npm run db:migrate` com `DATABASE_URL_UNPOOLED` exportada só nessa shell; registar em `REGISTO.md`.

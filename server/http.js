@@ -73,9 +73,9 @@ function requireConfig(config) {
 }
 
 /** Corpo JSON (objeto) até limitBytes. Exige Content-Type JSON e origem permitida (Origin opcional). */
-export async function readJson(request, limitBytes, config) {
+export async function readJson(request, limitBytes, config, originOptions) {
   requireConfig(config);
-  if (mediaType(request) !== 'application/json' || !sameOrigin(request, config)) throw new HttpError(403, FORBIDDEN);
+  if (mediaType(request) !== 'application/json' || !sameOrigin(request, config, originOptions)) throw new HttpError(403, FORBIDDEN);
   const body = await readBody(request, limitBytes);
   let payload;
   try {
