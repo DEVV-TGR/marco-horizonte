@@ -1,5 +1,7 @@
 # Preparação para publicação do Marco Horizonte
 
+> **Estado a 15/12/2026:** o site está publicado desde 12/12 e lançado desde 14/12 (formulários abertos, sem `noindex` nas páginas públicas). As secções «Fechar a migração», «Passagem a produção» e «Abrir os formulários» já foram cumpridas e ficam como registo; o que se fez está em [REGISTO.md](vercel/REGISTO.md).
+
 A reescrita usa Node.js 24 na Vercel, Postgres no Neon e Vercel Blob. A produção continua no `main`; a migração só chega ao domínio público através do PR final `reescrita/vercel → main`, depois das revisões e da Tarefa 13.
 
 ## Fechar a migração antes de publicar
