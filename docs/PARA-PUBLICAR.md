@@ -1,5 +1,7 @@
 # Preparação para publicação do Marco Horizonte
 
+> **Estado a 15/12/2026:** o site está publicado desde 12/12 e lançado desde 14/12 (formulários abertos, sem `noindex` nas páginas públicas). As secções «Fechar a migração», «Passagem a produção» e «Abrir os formulários» já foram cumpridas e ficam como registo; o que se fez está em [REGISTO.md](vercel/REGISTO.md).
+
 A reescrita usa Node.js 24 na Vercel, Postgres no Neon e Vercel Blob. A produção continua no `main`; a migração só chega ao domínio público através do PR final `reescrita/vercel → main`, depois das revisões e da Tarefa 13.
 
 ## Fechar a migração antes de publicar
@@ -70,6 +72,6 @@ Passos, num PR próprio:
    `for f in public/index.html public/{contactos,trabalhe-connosco,privacidade,cookies,informacao-legal}/index.html; do sed -i '' 's|<meta name="robots" content="noindex,nofollow">||' "$f"; done`
 2. Atualizar o teste «o noindex continua…» em `tests/server/seo.test.mjs`: as 6 páginas públicas passam a **não** ter `noindex` e as 3 outras continuam com ele.
 3. `npm test`, preview, merge. Confirmar em produção com `curl -s https://marcohorizonte.pt/ | grep -c noindex` → `0`.
-4. Na Google Search Console (propriedade de domínio `marcohorizonte.pt`), submeter `https://marcohorizonte.pt/sitemap.xml`.
+4. Na Google Search Console (propriedade `https://marcohorizonte.pt/`, validada pelo ficheiro `public/google94f09145a69fd3df.html`, que não se apaga), submeter `https://marcohorizonte.pt/sitemap.xml`.
 
 Em caso de falha do lançamento, seguir a reversão da Parte D: voltar ao último deploy estático pela Vercel. A base e o Blob permanecem para diagnóstico; não apagar dados ou colunas numa reversão de código. Não publicar apenas trocando configurações ou ignorando uma revisão pendente.

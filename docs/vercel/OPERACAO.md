@@ -86,7 +86,7 @@ Só em caso de perda ou corrupção de dados (por exemplo, uma migração que co
 1. **Parar escritas, se possível:** pôr `MH_LEGAL_READY=0` em Production e fazer *redeploy*; os formulários públicos fecham. O painel continua a aceitar gravações, por isso avisar a equipa para não o usar.
 2. **Guardar o estado atual:** criar um ramo `antes-reposicao-AAAAMMDD` a partir de `main`, para poder voltar atrás.
 3. **Repor:** Neon → `marco-horizonte` → Branches → `main` → Restore, escolhendo como origem o ramo `backup-AAAAMMDD-main` (ou um instante anterior, se ainda estiver dentro da janela de histórico do plano). Confirmar os nomes exatos dos botões na consola: podem mudar.
-4. **Republicar o snapshot:** entrar no painel e gravar o conteúdo uma vez (sem alterar nada), para o site voltar a ler as lojas e o folheto da base reposta.
+4. **Republicar o snapshot:** entrar no painel e usar **«Repor dados»** numa loja que não tenha alterações próprias, para o site voltar a ler as lojas e o folheto da base reposta. Não usar «Guardar alterações» só para republicar: grava a loja inteira em `store_overrides` e ela deixa de receber as correções feitas em `conteudo/base/lojas.json`.
 5. **Verificar:** `/api/saude`, o site (lojas e folheto), o login no painel e o separador Comunicações.
 6. Voltar a pôr `MH_LEGAL_READY=1` (se estava) e fazer *redeploy*.
 7. Registar tudo em `REGISTO.md`, incluindo o intervalo de tempo cujos dados se perderam.

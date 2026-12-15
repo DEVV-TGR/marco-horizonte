@@ -98,9 +98,9 @@
   },
   {
     "id": "2",
-    "nome": "Alpendurada",
+    "nome": "Alpendorada",
     "slug": "alpendurada",
-    "morada": "Rua de Memorial, 235, 4575-032 Alpendurada e Matos",
+    "morada": "Rua de Memorial, 235, 4575-032 Alpendorada e Matos",
     "coordenadas": {
       "lat": 41.090483,
       "lng": -8.2464844
@@ -204,10 +204,10 @@
       "feriadosConfirmados": false
     },
     "servicos": [],
-    "descricao": "A sua loja Marco Horizonte em Alpendurada.",
+    "descricao": "A sua loja Marco Horizonte em Alpendorada.",
     "fotos": [],
     "confirmada": true,
-    "servicosIntro": "Os serviços da loja de Alpendurada.",
+    "servicosIntro": "Os serviços da loja de Alpendorada.",
     "fontes": [
       {
         "nome": "Google Maps · localização indicada pela marca",

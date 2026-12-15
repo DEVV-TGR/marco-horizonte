@@ -6,7 +6,7 @@ Site e painel das nove lojas: HTML/CSS e JavaScript no navegador, uma função N
 
 Estado atual:
 
-- Os formulários públicos (contactos, candidaturas, newsletter) estão **fechados** (`MH_LEGAL_READY=0`) até os textos legais serem aprovados; o site avisa o visitante de que não é possível enviar.
+- Os formulários públicos (contactos, candidaturas, newsletter) estão **abertos** desde 14/12/2026 (`MH_LEGAL_READY=1`, textos legais aprovados). Os avisos vão para `geral@marcohorizonte.pt`; o `suporte@` só envia. Para os fechar: `MH_LEGAL_READY=0` e novo deploy.
 - Lançado a 14/12/2026: as 6 páginas públicas aparecem no Google; `/login/`, `/newsletter/` e a 404 continuam com `noindex` (ver [`docs/PARA-PUBLICAR.md`](docs/PARA-PUBLICAR.md)).
 - Quem mantém: DevPlus (Tomás e Adriano). Contacto para segurança: `developerplusteam@gmail.com`.
 
