@@ -11,7 +11,7 @@ Onde fica cada dado guardado pelo Marco Horizonte na Vercel, e como se aplica o 
 | Tentativas de login por IP | tabela `rate_limits`, com o IP em **HMAC** e nunca em claro | pseudonimizado | fim da janela de 60 s |
 | Limite dos formulários por IP | tabela `rate_limits`, HMAC com `MH_HASH_KEY` | pseudonimizado | fim da janela de 10 min |
 | Alterações às lojas | tabela `store_overrides` (jsonb) + parte `lojas` do snapshot `publicado/conteudo.json` no Blob privado (lido só pela função) | não | até serem repostas |
-| Snapshot do folheto publicado | partes `folheto` (folheto da base + metadados publicados) e `pdf` (`{ url }` do PDF publicado) do mesmo `publicado/conteudo.json` no Blob privado (lido só pela função) | não | regravados a cada publicação |
+| Snapshot das publicações | `publications` (calendário dos quatro espaços), `folheto` e `pdf` (compatibilidade com o primeiro espaço) em `publicado/conteudo.json` no Blob privado | não | regravado a cada publicação |
 | Data da última publicação | tabela `content_state` | não | — |
 | Folheto (metadados + PDF) | tabela `flyer` (metadados + URL) + PDF em `mh-publico-*`, em `folhetos/` | não | até ser substituído (o anterior é apagado) |
 | Mensagens de contacto | tabela `submissions` | **sim** | 180 dias |
@@ -19,6 +19,7 @@ Onde fica cada dado guardado pelo Marco Horizonte na Vercel, e como se aplica o 
 | Subscritores da newsletter | tabela `subscribers`, com tokens só em hash | **sim** | pendentes 48 h; cancelados 90 dias |
 | Registo do consentimento | `subscribers.consent` e `subscribers.version` | **sim** | o mesmo que o subscritor |
 | Campanhas | tabela `campaigns` | não | sem limite |
+| Anexos da newsletter | Blob privado em `newsletter/anexos/<id>`; metadados em `campaigns.attachments` e cópia das referências em `mail.attachment_delivery` | podem conter, conforme o ficheiro | enquanto uma campanha ou um envio conservado os referenciar; órfãos apagados pelo cron após uma hora |
 | Fila e histórico de e-mails (MIME completo) | tabela `mail` (MIME em `bytea`, apagado depois de enviado) | **sim** | 7 dias, exceto em fila ou a enviar |
 | Chave dos links de cancelamento | variável `MH_NEWSLETTER_KEY` (Sensitive) | segredo | permanente: **não rodar** sem plano |
 | Folhetos pendentes (carregados e ainda não validados) | `mh-publico-*`, em `folhetos/pendentes/` | não | apagados pelo cron ao fim de 24 h |
@@ -36,11 +37,11 @@ Todas as datas em `timestamptz`. Nas respostas JSON são convertidas em segundos
 - `rate_limits(bucket text, key_hash text, count integer NOT NULL, window_ends timestamptz NOT NULL, PRIMARY KEY (bucket, key_hash))`
 - `store_overrides(id text PK, value jsonb NOT NULL, updated_at)`
 - `content_state(id integer PK CHECK (id = 1), updated_at timestamptz)`, com uma linha inicial `(1, NULL)`
-- `flyer(id integer PK CHECK (id = 1), metadata jsonb NOT NULL, blob_url text NOT NULL, blob_pathname text NOT NULL, updated_at)`
+- `flyer(id integer PK CHECK (id BETWEEN 1 AND 4), metadata jsonb NOT NULL, blob_url text NOT NULL, blob_pathname text NOT NULL, updated_at)`; espaços 1–2 para folhetos e 3–4 para promoções especiais
 - `submissions(id text PK, kind text CHECK (kind IN ('message','career')), name, email, phone, stores jsonb, category, message, cv_pathname text NULL, created_at, status text CHECK (status IN ('new','handled')), privacy_version text)`
 - `subscribers(id text PK, email text UNIQUE NOT NULL, status text CHECK (status IN ('pending','active','unsubscribed')), token_hash text NULL, expires_at, unsubscribe_token_hash text NULL, created_at, confirmed_at NULL, withdrawn_at NULL, version text, consent text)`
-- `campaigns(id text PK, subject, body, flyer boolean, state text CHECK (state IN ('draft','local','queued','sent','failed')), created_at, had_purged_failure boolean NOT NULL DEFAULT false)`
-- `mail(id text PK, recipient, subject, mime bytea NULL, state text CHECK (state IN ('local','queued','sending','sent','failed','uncertain','cancelled')), created_at, sending_since timestamptz NULL, campaign_id text NULL, subscriber_id text NULL, submission_id text NULL, error text NULL)`, com índice em `(state, created_at)`
+- `campaigns(id text PK, subject, body, flyer boolean, state text CHECK (state IN ('draft','local','queued','sent','failed')), created_at, had_purged_failure boolean NOT NULL DEFAULT false, attachments jsonb NOT NULL DEFAULT '[]')`
+- `mail(id text PK, recipient, subject, mime bytea NULL, state text CHECK (state IN ('local','queued','sending','sent','failed','uncertain','cancelled')), created_at, sending_since timestamptz NULL, campaign_id text NULL, subscriber_id text NULL, submission_id text NULL, error text NULL, attachment_delivery jsonb NULL)`, com índice em `(state, created_at)`
 
 Os IDs são `randomBytes(16).toString('hex')` (32 caracteres hexadecimais), como hoje.
 
@@ -50,19 +51,21 @@ Os IDs são `randomBytes(16).toString('hex')` (32 caracteres hexadecimais), como
 
 **Migração `0004_recuperar_palavra_passe` (PR #27):** acrescenta a `accounts` três colunas, todas inicialmente nulas, e um índice único em `recovery_hash` (só nas linhas preenchidas). Não altera dados existentes. Quando alguém pede a recuperação, guarda o SHA-256 da ligação (nunca a ligação em claro), a hora em que expira (30 minutos) e o `password_hash` desse momento, para a ligação deixar de valer se a palavra-passe mudar entretanto. As três voltam a `NULL` quando a palavra-passe muda. Não guarda dados pessoais novos. Aplicar em `dev`, `preview` e `main` **antes** de publicar o código do #27, com cópia anterior e pelo procedimento abaixo. Nunca no build. Pode ficar num rollback.
 
+**Migrações `0005_publicacoes` e `0006_anexos_newsletter` (PR #32):** a primeira alarga os IDs de `flyer` para 1–4, preservando o folheto existente no espaço 1. A segunda acrescenta `campaigns.attachments` (lista vazia nos registos existentes) e `mail.attachment_delivery` (inicialmente nula). Este último campo conserva os metadados dos anexos e as opções de composição de cada envio, independentemente de alterações posteriores ao rascunho. Os bytes ficam uma única vez no Blob privado. Aplicar primeiro em `dev`, verificar, depois em `preview`, sempre com cópia anterior; validar a Preview antes de preparar a passagem a produção. O código novo exige as duas migrações. Não remover as colunas nem voltar a limitar os IDs num rollback sem tratar primeiro os dados criados.
+
 ## Aplicar as migrações (à mão)
 
 As migrações em `db/migrations/` **nunca correm no build**: um deploy não altera a base de dados sozinho. Aplicam-se à mão, pela ordem `dev` → `preview` → `main` (produção), uma base de cada vez. Estes passos são feitos pelo Tomás nas consolas; o repositório só fornece o script.
 
 Para cada ramo de destino:
 
-1. Na consola Neon (projeto `marco-horizonte`), criar um ramo de segurança `backup-AAAAMMDD` a partir do ramo de destino (por exemplo `backup-20261207`).
+1. Na consola Neon (projeto `marco-horizonte`), criar um ramo de segurança `backup-AAAAMMDD-<origem>` a partir do ramo de destino (por exemplo `backup-20261215-dev`), com dados e esquema e sem eliminação automática, conforme [Operação](OPERACAO.md#cópias-de-segurança).
 2. Obter o URL **direto, sem pooler**, do ramo de destino e exportá-lo só nessa shell: `export DATABASE_URL_UNPOOLED=…` (o valor não se escreve em ficheiros nem em conversas).
 3. Correr `npm run db:migrate`. O script mostra o nome da base e o *host* (nunca o utilizador, a palavra-passe ou o URL completo) e pede para escrever o *host* para confirmar; se não coincidir, aborta sem alterar nada.
 4. Confirmar que o script lista as versões aplicadas (por exemplo `0001_inicial`). Voltar a correr deve responder «Nada a aplicar».
 5. Registar em `REGISTO.md` a data, quem aplicou, o ramo e as versões.
 6. Só depois de verificar o ramo `dev`, repetir para `preview` e, por fim, para `main`.
 
-Cada migração corre numa transação, em conjunto com o seu registo em `schema_migrations`: se falhar, a base fica como estava. Para recuperar de um erro maior, restaurar a partir do ramo `backup-AAAAMMDD`.
+Cada migração corre numa transação, em conjunto com o seu registo em `schema_migrations`: se falhar, a base fica como estava. Para recuperar de um erro maior, seguir o procedimento de reposição em [Operação](OPERACAO.md#repor-uma-cópia).
 
 A função da Vercel usa apenas `DATABASE_URL` (com *pooler*), obrigatória em todos os ambientes. `DATABASE_URL_UNPOOLED` é só para este script.

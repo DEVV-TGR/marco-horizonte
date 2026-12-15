@@ -251,6 +251,24 @@ vm.runInContext(`publicationSchedule = [
 assert.equal(vm.runInContext('currentPublication("folheto").caminho',context),'folheto.pdf');
 assert.equal(vm.runInContext('currentPublication("promocoes-especiais").caminho',context),'especial.pdf');
 
+// Os mesmos pontos de inserção servem a navegação de desktop e o menu móvel.
+element('#app').querySelector = element;
+for (const activeIds of [[], [2], [4], [2, 4], []]) {
+ vm.runInContext(`publicationSchedule = ${JSON.stringify(activeIds.map(id => ({
+  id, titulo: 'Publicação de teste', caminho: `teste-${id}.pdf`, inicio: '2026-12-02', fim: '2026-12-02'
+ })))}; syncPublications();`, context);
+ for (const [section, id] of [['folheto', 2], ['promocoes-especiais', 4]]) {
+  const active = activeIds.includes(id);
+  const nav = element(`[data-publication-nav="${section}"]`).innerHTML;
+  const hero = element(`[data-publication-hero="${section}"]`).innerHTML;
+  const content = element(`[data-publication-content="${section}"]`).innerHTML;
+  assert.equal(nav.includes(`href="./#${section}"`), active);
+  assert.equal(hero.includes(`data-flyer="${section}"`), active);
+  assert.equal(content.includes(`id="${section}"`), active);
+  assert.equal(content.includes(`data-flyer="${section}"`), active);
+ }
+}
+
 // Check the real Leaflet construction policy rather than mirroring its fit calculation.
 const leafletCalls={icons:[],popups:[],fits:[]};
 const mapElement=Object.assign(fixture(),{isConnected:true,clientWidth:342,clientHeight:350});
