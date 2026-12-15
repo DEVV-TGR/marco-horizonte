@@ -614,7 +614,7 @@ test('anexos privados entram no teste e na campanha sem copiar os bytes para cad
     assert.match(mime, /multipart\/mixed/);
     assert.match(mime, /filename=ofertas\.pdf/);
     assert.ok(mime.includes(PDF.toString('base64')));
-    assert.equal(mime.includes('action=unsubscribe'), !!row.subscriber_id);
+    assert.equal(!!linkToken(parseMail(Buffer.from(mime)).text, 'unsubscribe'), !!row.subscriber_id);
   }
   assert.equal((await post('/api/communications/campaign', { ...draftFields, id, keep: [] })).status, 400);
 });

@@ -396,6 +396,7 @@ test('folheto agendado e promoções escolhem datas em Lisboa e mantêm os PDFs 
   assert.deepEqual(await statuses(), [404, 302, 302]);
   deps.now = () => Date.parse('2026-12-12T00:00:00Z');
   assert.deepEqual(await statuses(), [404, 404, 404]);
-  assert.equal((await call('GET', '/api/flyer/pdf?id=3')).status, 302);
+  deps.now = () => NOW;
+  assert.equal((await call('GET', '/api/flyer/pdf?id=2')).status, 302);
   assert.equal((await call('GET', '/api/flyer/pdf?id=3', { auth: false })).status, 401);
 });
