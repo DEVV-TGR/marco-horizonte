@@ -61,7 +61,7 @@ async function readPending(deps, pathname) {
  * O pendente é SEMPRE apagado no fim (válido, inválido ou com erro). Lança ContentError se for recusado.
  * @returns {Promise<{ metadata: object, url: string, pathname: string }>}
  */
-async function stagePdf(deps, value, pathname) {
+async function stagePdf(deps, value, pathname, id = 1) {
   // Um caminho fora de folhetos/pendentes/ nunca é lido nem apagado.
   if (typeof pathname !== 'string' || !PENDING_PATH.test(pathname)) throw new ContentError(PENDING_MISSING);
   try {
@@ -70,7 +70,7 @@ async function stagePdf(deps, value, pathname) {
     inspectPdf(bytes);
     const now = deps.now();
     const copied = await deps.blob.publico.copy(pathname, `folhetos/${now}-${randomBytes(8).toString('hex')}.pdf`, { contentType: 'application/pdf' });
-    const metadata = { ...fields, tamanho: bytes.length, caminho: 'data/folheto-publicado.pdf', exemplo: false, updatedAt: new Date(now).toISOString() };
+    const metadata = { ...fields, tamanho: bytes.length, caminho: id === 1 ? 'data/folheto-publicado.pdf' : `data/folheto-publicado.pdf?id=${id}`, exemplo: false, updatedAt: new Date(now).toISOString() };
     return { metadata, url: copied.url, pathname: copied.pathname };
   } finally {
     await quietly(deps.blob.publico.del(pathname), 'não foi possível apagar o PDF pendente');
@@ -85,9 +85,10 @@ async function commitAndPublish(deps, staged, write, respond) {
   let previous;
   try {
     previous = await deps.db.transaction(tx => write(tx, deps.now()));
-  } catch {
-    console.error('[mh] gravação do folheto falhou');
+  } catch (error) {
     if (staged) await quietly(deps.blob.publico.del(staged.pathname), 'não foi possível apagar a cópia do PDF');
+    if (error instanceof ContentError) return json(400, { error: error.message });
+    console.error('[mh] gravação do folheto falhou');
     return json(503, { error: SAVE_ERROR });
   }
   let published;
@@ -111,24 +112,33 @@ function stageFailure(error) {
   return json(503, { error: SAVE_ERROR });
 }
 
+export function flyerSlot(request) {
+  const value = new URL(request.url).searchParams.get('id') ?? '1';
+  return /^[1-4]$/.test(value) ? Number(value) : null;
+}
+
 async function putFlyer(request, deps) {
   const session = await requireSession(request, deps);
   if (session instanceof Response) return session;
   const payload = await readJson(request, FLYER_BODY_LIMIT, deps.config);
+  const id = flyerSlot(request);
+  if (!id) return json(400, { error: 'Publicação inválida.' });
   let staged;
   try {
-    staged = await stagePdf(deps, payload.flyer, payload.pathname);
+    staged = await stagePdf(deps, payload.flyer, payload.pathname, id);
   } catch (error) {
     return stageFailure(error);
   }
-  return commitAndPublish(deps, staged, (tx, now) => writeFlyer(tx, staged, now), async () => ({ flyer: staged.metadata }));
+  return commitAndPublish(deps, staged, (tx, now) => writeFlyer(tx, staged, now, id), async () => ({ flyer: staged.metadata }));
 }
 
 async function deleteFlyer(request, deps) {
   const session = await requireSession(request, deps);
   if (session instanceof Response) return session;
   await readJson(request, FLYER_BODY_LIMIT, deps.config);
-  return commitAndPublish(deps, null, removeFlyer, async () => ({ flyer: null }));
+  const id = flyerSlot(request);
+  if (!id) return json(400, { error: 'Publicação inválida.' });
+  return commitAndPublish(deps, null, (tx, now) => removeFlyer(tx, now, id), async () => ({ flyer: null }));
 }
 
 /**
@@ -164,6 +174,15 @@ async function importContent(request, deps) {
 }
 
 export const flyerRoutes = [
+  ['GET', '/api/flyer/pdf', async (request, deps) => {
+    const session = await requireSession(request, deps);
+    if (session instanceof Response) return session;
+    const id = flyerSlot(request);
+    if (!id) return json(400, { error: 'Publicação inválida.' });
+    const { rows } = await deps.db.query('SELECT blob_url FROM flyer WHERE id = $1', [id]);
+    return rows[0] ? new Response(null, { status: 302, headers: { Location: rows[0].blob_url, 'Cache-Control': 'no-store' } })
+      : json(404, { error: 'Pedido indisponível.' });
+  }],
   ['POST', '/api/flyer/upload-token', uploadToken],
   ['PUT', '/api/flyer', putFlyer],
   ['DELETE', '/api/flyer', deleteFlyer],

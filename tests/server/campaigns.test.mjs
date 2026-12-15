@@ -126,7 +126,7 @@ test('GET /api/communications devolve o mesmo JSON do Python (datas em segundos,
   assert.equal(data.submissions[0].filename, null);
   assert.deepEqual(data.subscribers[0], { id: hex(91), email: 'pessoa1@example.test', status: 'active', created: (NOW - 1000) / 1000, confirmed: (NOW - 1000) / 1000, withdrawn: null, version: '2026-12-14' });
   assert.deepEqual(data.mail, [{ id: hex(5), recipient: 'x@example.test', subject: 'Assunto', state: 'failed', created: NOW / 1000, error: 'Erro', campaign: null, submission: hex(1) }]);
-  assert.deepEqual(data.campaigns, [{ id: campaign, subject: 'Novidades de dezembro', body: 'Há novidades nas lojas.', flyer: 0, state: 'draft', created: NOW / 1000 }]);
+  assert.deepEqual(data.campaigns, [{ id: campaign, subject: 'Novidades de dezembro', body: 'Há novidades nas lojas.', flyer: 0, state: 'draft', attachments: [], created: NOW / 1000 }]);
   assert.deepEqual(data.counts, { active: 1, pending: 1, unsubscribed: 1 });
 });
 
@@ -579,4 +579,42 @@ test('o preheader corta por pontos de código: um emoji no limite não fica part
   assert.ok(!html.includes('�'));
   assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(html));
   assert.ok(html.includes(`${'a'.repeat(99)}😀`));
+});
+
+test('anexos privados entram no teste e na campanha sem copiar os bytes para cada linha da fila', async () => {
+  const { db, token, blob, deps, post, mails, call } = await setup();
+  await subscriber(db, 1);
+  await subscriber(db, 2);
+  const submit = async (draft, file) => {
+    const body = new FormData();
+    body.set('draft', JSON.stringify(draft));
+    if (file) body.append('files', file);
+    return handle(new Request(`${ORIGIN}/api/communications/campaign`, {
+      method: 'POST', headers: { origin: ORIGIN, cookie: `mh_panel_session=${token}` }, body
+    }), deps);
+  };
+  const draftFields = { subject: 'Anexos da newsletter', body: 'Ofertas do dia' };
+  const rejected = await submit(draftFields, new File(['inválido'], 'ofertas.pdf', { type: 'application/pdf' }));
+  assert.equal(rejected.status, 400);
+  const saved = await submit(draftFields, new File([PDF], 'ofertas.pdf', { type: 'application/pdf' }));
+  assert.equal(saved.status, 200);
+  const { id, attachments } = await saved.json();
+  assert.equal(attachments.length, 1);
+  assert.deepEqual([...blob.privado.files.keys()], [`newsletter/anexos/${attachments[0].id}`]);
+  assert.equal((await post('/api/communications/test', { id })).status, 200);
+  assert.equal((await post('/api/communications/send', { id })).status, 200);
+  const rows = await mails();
+  assert.equal(rows.length, 3);
+  for (const row of rows) {
+    assert.equal(row.mime.includes(PDF.toString('base64')), false);
+    assert.deepEqual(row.attachment_delivery.files, attachments);
+    const response = await call('GET', `/api/communications/mail/${row.id}`);
+    assert.equal(response.status, 200);
+    const mime = await response.text();
+    assert.match(mime, /multipart\/mixed/);
+    assert.match(mime, /filename=ofertas\.pdf/);
+    assert.ok(mime.includes(PDF.toString('base64')));
+    assert.equal(mime.includes('action=unsubscribe'), !!row.subscriber_id);
+  }
+  assert.equal((await post('/api/communications/campaign', { ...draftFields, id, keep: [] })).status, 400);
 });

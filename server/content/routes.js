@@ -3,7 +3,7 @@
 import { requireSession } from '../auth.js';
 import { json, readJson } from '../http.js';
 import { publishSnapshot, readPublic } from './publish.js';
-import { flyerRoutes } from './flyer.js';
+import { flyerRoutes, flyerSlot } from './flyer.js';
 import { getContent, getFlyer, prepareReset, prepareSave } from './repository.js';
 import { ContentError } from './validate.js';
 
@@ -51,7 +51,8 @@ async function readContent(request, deps) {
 async function readFlyer(request, deps) {
   const session = await requireSession(request, deps);
   if (session instanceof Response) return session;
-  return json(200, { flyer: await getFlyer(deps.db) });
+  const id = flyerSlot(request);
+  return id ? json(200, { flyer: await getFlyer(deps.db, id) }) : json(400, { error: 'Publicação inválida.' });
 }
 
 const content = db => getContent(db);
@@ -63,8 +64,8 @@ export const contentRoutes = [
   ['GET', '/api/flyer', readFlyer],
   ...flyerRoutes,
   ['GET', '/data/lojas.json', (request, deps) => readPublic('lojas', deps)],
-  ['GET', '/data/folheto.json', (request, deps) => readPublic('folheto', deps)],
+  ['GET', '/data/folheto.json', (request, deps) => readPublic('folheto', deps, request)],
   ['GET', '/data/config.json', (request, deps) => readPublic('config', deps)],
   ['GET', '/data/legal.json', (request, deps) => readPublic('legal', deps)],
-  ['GET', '/data/folheto-publicado.pdf', (request, deps) => readPublic('folheto-publicado.pdf', deps)]
+  ['GET', '/data/folheto-publicado.pdf', (request, deps) => readPublic('folheto-publicado.pdf', deps, request)]
 ];

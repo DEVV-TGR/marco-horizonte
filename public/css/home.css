@@ -488,3 +488,5 @@
     max-width: 58ch;
   }
 }
+
+.publication-item { display: contents; }

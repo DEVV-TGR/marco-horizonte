@@ -236,14 +236,20 @@ assert.equal(redirect('pagina=outro'),null);
 assert.equal(new URL(redirect('pagina=encontrar&morada=https%3A%2F%2Fexample.com&next=https%3A%2F%2Fexample.com'),'http://localhost/').origin,'http://localhost');
 assert.equal(vm.runInContext(`navigationHref('?pagina=lojas')`,context),'./#lojas');
 assert.equal(vm.runInContext(`navigationHref('?pagina=encontrar')`,context),'./#lojas');
-assert.deepEqual([...vm.runInContext('orderedNavigation().map(item=>navigationHref(item.href))',context)],['./#sobre','./#folheto','./#lojas','./#contactos','/trabalhe-connosco/']);
+assert.deepEqual([...vm.runInContext('orderedNavigation().map(item=>navigationHref(item.href))',context)],['./#sobre','./#folheto','./#promocoes-especiais','./#lojas','./#contactos','/trabalhe-connosco/']);
 
+vm.runInContext('cfg.contentMode = "server"', context);
 context.archive = JSON.parse(fs.readFileSync('conteudo/base/folheto.json')).demo;
 context.leafletActive = value => utilities.leafletActive(value, new Date('2026-12-02T12:00:00Z'));
-const archive = vm.runInContext('flyer={demo:archive}; currentFlyer()',context);
-assert.equal(archive.exemplo,true);
-assert.equal(fs.readFileSync('public/'+archive.caminho).subarray(0,5).toString(),'%PDF-');
-assert.equal(vm.runInContext('flyer={demo:archive,caminho:"data/folheto-publicado.pdf",inicio:"2026-12-01",fim:"2026-12-03"}; currentFlyer().caminho',context),'data/folheto-publicado.pdf');
+assert.equal(vm.runInContext('publicationSchedule=[archive]; currentPublication("folheto")',context),undefined);
+vm.runInContext(`publicationSchedule = [
+ {id: 1, caminho: "terminou.pdf", inicio: "2026-12-01", fim: "2026-12-01"},
+ {id: 2, caminho: "folheto.pdf", inicio: "2026-12-02", fim: "2026-12-02"},
+ {id: 3, caminho: "agendada.pdf", inicio: "2026-12-03", fim: "2026-12-04"},
+ {id: 4, caminho: "especial.pdf", inicio: "2026-12-01", fim: "2026-12-02"},
+]`,context);
+assert.equal(vm.runInContext('currentPublication("folheto").caminho',context),'folheto.pdf');
+assert.equal(vm.runInContext('currentPublication("promocoes-especiais").caminho',context),'especial.pdf');
 
 // Check the real Leaflet construction policy rather than mirroring its fit calculation.
 const leafletCalls={icons:[],popups:[],fits:[]};

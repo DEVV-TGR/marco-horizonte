@@ -42,6 +42,7 @@ import { createStoreMap } from "./store-map.js?v=20261202-r5";
 let cfg,
   stores,
   flyer,
+  publicationSchedule = [],
   t,
   selectedOrigin = null,
   storeMap;
@@ -89,8 +90,10 @@ function navigationHref(href) {
       : href;
 }
 function orderedNavigation() {
-  const order = ["./#sobre", "./#folheto", "./#lojas", "./#contactos", "/trabalhe-connosco/"];
-  const navigation = [...t.nav];
+  const order = ["./#sobre", "./#folheto", "./#promocoes-especiais", "./#lojas", "./#contactos", "/trabalhe-connosco/"];
+  const navigation = [...t.nav.filter(item => navigationHref(item.href) !== "./#folheto")];
+  navigation.push({ publication: "folheto", href: "./#folheto" });
+  navigation.push({ publication: "promocoes-especiais", href: "./#promocoes-especiais" });
   if (!navigation.some(item => item.href === "/trabalhe-connosco/")) navigation.push({ label: "Trabalhe connosco", href: "/trabalhe-connosco/" });
   return navigation.sort((a, b) => {
     const rank = (n) => {
@@ -113,7 +116,7 @@ function shell(content) {
   closeStoreContact();
   releaseMap();
   root.innerHTML = `<a class="skip" href="#conteudo">${e(t.ui.skip)}</a><header class="header"><div class="wrap header-inner">${brand()}<nav class="nav" id="navigation" aria-label="Navegação principal">${orderedNavigation()
-    .map((n) => `<a href="${e(navigationHref(n.href))}">${e(n.label)}</a>`)
+    .map((n) => n.publication ? `<span class="publication-item" data-publication-nav="${n.publication}"></span>` : `<a href="${e(navigationHref(n.href))}">${e(n.label)}</a>`)
     .join(
       "",
     )}</nav>${button("Encontre a sua loja", "./#lojas", "header-cta", "pin")}<button class="icon-btn menu" aria-label="${e(t.ui.menu)}" aria-controls="navigation" aria-expanded="false"><span class="menu-lines" aria-hidden="true"><i></i><i></i><i></i></span></button></div><div class="reading-progress" aria-hidden="true"></div></header><main id="conteudo" tabindex="-1">${content}</main><footer class="footer"><div class="wrap footer-heading"><div>${brand()}<p>O seu supermercado de todos os dias.</p></div><p class="footer-slogan">Perto de si.<br><em>Bom para todos.</em></p></div><div class="wrap footer-stores"><span class="eyebrow">${e(t.rodapeLojas)}</span><nav aria-label="${e(t.lojas.todas)}">${stores.map((s) => `<a href="${storeUrl(s)}">${e(s.nome)}</a>`).join("")}</nav></div><nav class="wrap footer-legal" aria-label="Informação legal"><a href="privacidade/">Privacidade</a><a href="cookies/"><span>Cookies<span class="footer-cookie-detail"> e tecnologias semelhantes</span></span></a><a href="informacao-legal/">Informação legal</a><a href="/contactos/">Fale connosco</a><a href="/trabalhe-connosco/">Trabalhe connosco</a><a href="/#newsletter">Newsletter</a><a class="complaints-link" href="https://www.livroreclamacoes.pt/Inicio/" target="_blank" rel="noopener noreferrer">Livro de Reclamações Eletrónico ↗</a></nav><div class="wrap footer-bottom"><p>© ${new Date().getFullYear()} Marco Horizonte. <span>Horários sujeitos a confirmação.</span></p><a class="panel-entry" href="painel/">Área de gestão ${icon("arrow")}</a><a class="devplus-credit" href="${e(cfg.assinatura.url)}" target="_blank" rel="noopener">${devplusMark()}<span>${e(cfg.assinatura.prefixo)} <strong>${e(cfg.assinatura.nome)}</strong></span></a></div></footer><button type="button" class="back-top icon-btn" aria-label="Voltar ao topo">${icon("arrow")}</button>`;
@@ -155,7 +158,7 @@ function shell(content) {
         showFavoriteStatus(result.message);
       }
       const flyerBtn = ev.target.closest("[data-flyer]");
-      if (flyerBtn) openFlyer();
+      if (flyerBtn) openFlyer(flyerBtn.dataset.flyer);
       const fav = ev.target.closest("[data-favorite]");
       if (fav) {
         const id = fav.dataset.favorite;
@@ -202,9 +205,7 @@ function showFavoriteStatus(message) {
   const status = document.querySelector("#favorites-status");
   if (status) status.textContent = message;
 }
-function flyerCTA() {
-  return `<button class="btn orange" data-flyer="real">${e(t.folheto.botao)}${icon("arrow")}</button><p class="small">${e(t.ui.validade)} ${formatDate(flyer.inicio)} ${e(t.ui.ate)} ${formatDate(flyer.fim)}</p>`;
-}
+
 function formatDate(d) {
   return d
     ? new Intl.DateTimeFormat("pt-PT", {
@@ -236,14 +237,62 @@ function infoTicker() {
   ).join("");
   return `<div class="home-ticker" tabindex="0" aria-label="Informações Marco Horizonte"><div class="ticker-window"><div class="ticker-track"><div class="ticker-group">${group}</div><div class="ticker-group" aria-hidden="true">${group}</div></div></div></div>`;
 }
-function currentFlyer() {
-  if (leafletActive(flyer) && !flyer.exemplo) return flyer;
-  if (flyer.demo?.caminho) return { ...flyer.demo, titulo: "Folheto de arquivo" };
-  return null;
+const publicationLabels = {
+  folheto: { nav: "Folheto", title: "Folheto digital", button: "Ver folheto" },
+  "promocoes-especiais": { nav: "Promoções especiais", title: "Promoções especiais", button: "Ver promoções especiais" },
+};
+
+function currentPublication(section) {
+  const special = section === "promocoes-especiais";
+  const entries = cfg.contentMode !== "server" && flyer?.blob ? [flyer] : publicationSchedule;
+  return entries.find(entry => (entry.id >= 3) === special && !entry.exemplo && leafletActive(entry));
 }
+
+function publicationMarkup(section, entry) {
+  const { title, button } = publicationLabels[section];
+  return `<section id="${section}" class="flyer-section">
+    <div class="wrap"><div class="leaflet-promo">
+      <div class="flyer-copy">
+        <h2>${title}</h2><p>${e(section === "folheto" ? t.folheto.descricao : entry.titulo)}</p>
+        <button type="button" class="btn orange" data-flyer="${section}">${button}${icon("arrow")}</button>
+        <p class="small">${e(t.ui.validade)} ${formatDate(entry.inicio)} ${e(t.ui.ate)} ${formatDate(entry.fim)}</p>
+      </div>
+      <div class="flyer-art">
+        <button type="button" class="flyer-art-trigger" data-flyer="${section}" aria-label="${button}">
+          <span class="flyer-art-book" aria-hidden="true">
+            <span class="flyer-art-sheet flyer-art-sheet-back"></span>
+            <span class="flyer-art-sheet flyer-art-sheet-front">
+              <span class="flyer-art-illustration">${icon("basket")}</span>
+              <span class="flyer-art-rules"></span>
+              <span class="flyer-art-grid"><i></i><i></i><i></i></span>
+            </span>
+          </span>
+        </button>
+      </div>
+    </div></div>
+  </section>`;
+}
+
+function syncPublications() {
+  for (const [section, labels] of Object.entries(publicationLabels)) {
+    const entry = currentPublication(section);
+    const key = entry ? `${entry.caminho}:${entry.updatedAt}` : "";
+    const nav = root.querySelector(`[data-publication-nav="${section}"]`);
+    const hero = root.querySelector(`[data-publication-hero="${section}"]`);
+    const content = root.querySelector(`[data-publication-content="${section}"]`);
+    for (const [target, markup] of [
+      [nav, () => `<a href="./#${section}">${labels.nav}</a>`],
+      [hero, () => `<button type="button" class="btn orange" data-flyer="${section}">${labels.button}${icon("book")}</button>`],
+      [content, () => publicationMarkup(section, entry)],
+    ]) {
+      if (!target || target.dataset.publicationKey === key) continue;
+      target.innerHTML = entry ? markup() : "";
+      target.dataset.publicationKey = key;
+    }
+  }
+}
+
 function home() {
-  const availableFlyer = currentFlyer();
-  const hasFlyer = availableFlyer && !availableFlyer.exemplo;
   const values = t.beneficios.map((item) => [
     item.icone,
     item.titulo,
@@ -257,7 +306,7 @@ function home() {
     <span class="eyebrow pill"><i></i>${e(t.hero.eyebrow)}</span>
     <h1>A fonte dos<br><em>preços baixos.</em></h1>
     <p>${e(t.hero.descricao)}</p>
-    <div class="hero-actions">${availableFlyer ? `<button class="btn orange" data-flyer="pdf">${hasFlyer ? "Ver folheto" : "Ver folheto de arquivo"}${icon("book")}</button>` : ""}${button("Descobrir as lojas", "#lojas", "outline", "arrow")}</div>
+    <div class="hero-actions"><span class="publication-item" data-publication-hero="folheto"></span><span class="publication-item" data-publication-hero="promocoes-especiais"></span>${button("Descobrir as lojas", "#lojas", "outline", "arrow")}</div>
    </div></div>
    <div class="hero-photo-note"><span>${icon("sun")} O melhor do seu dia começa aqui.</span></div>
   </section>
@@ -271,27 +320,8 @@ function home() {
     <div class="about-values values-row">${values.map(([ic, title, desc]) => `<article class="value-card"><span class="value-icon" aria-hidden="true">${icon(ic)}</span><div><h3>${title}</h3><p>${desc}</p></div></article>`).join("")}</div>
    </div>
   </section>
-  <section id="folheto" class="flyer-section">
-   <div class="wrap"><div class="leaflet-promo">
-    <div class="flyer-copy">${chapterLabel("02", "O SEU FOLHETO")}
-     <h2>Folheto digital</h2>
-     <p>${e(hasFlyer ? t.folheto.descricao : availableFlyer ? "O folheto de arquivo está disponível para consulta. As promoções já terminaram." : "Consulte o folheto aqui quando houver uma campanha em vigor.")}</p>
-     ${hasFlyer ? flyerCTA() : availableFlyer ? '<button class="btn orange" data-flyer="pdf">Abrir folheto de arquivo</button>' : ""}
-    </div>
-    <div class="flyer-art">
-      ${availableFlyer ? '<button type="button" class="flyer-art-trigger" data-flyer="pdf" aria-label="Abrir o folheto">' : '<div class="flyer-art-trigger">'}
-        <span class="flyer-art-book" aria-hidden="true">
-          <span class="flyer-art-sheet flyer-art-sheet-back"></span>
-          <span class="flyer-art-sheet flyer-art-sheet-front">
-            <span class="flyer-art-illustration">${icon("basket")}</span>
-            <span class="flyer-art-rules"></span>
-            <span class="flyer-art-grid"><i></i><i></i><i></i></span>
-          </span>
-        </span>
-      ${availableFlyer ? '</button>' : '</div>'}
-    </div>
-   </div></div>
-  </section>
+  <div class="publication-item" data-publication-content="folheto"></div>
+  <div class="publication-item" data-publication-content="promocoes-especiais"></div>
   <section class="section home-stores" id="lojas">
    <div class="wrap">${chapterLabel("03", "AS NOSSAS LOJAS")}
     <div class="chapter-heading stores-heading"><h2>Nove lojas.<br><em>Encontre a sua.</em></h2><p>Escolha a loja, consulte os horários e prepare a sua visita.</p></div>
@@ -525,13 +555,12 @@ function schema(s) {
   script.textContent = JSON.stringify(data);
   document.head.append(script);
 }
-async function openFlyer() {
-  const displayed = currentFlyer();
+async function openFlyer(section) {
+  const displayed = currentPublication(section);
   if (!displayed) return;
-  const text = displayed.exemplo ? { ...t, ui: { ...t.ui, demo: "Folheto de arquivo · promoções terminadas" } } : t;
   try {
     const { openViewer } = await import("./viewer.js?v=20261014-r2");
-    await openViewer(displayed, text, icon);
+    await openViewer(displayed, t, icon);
   } catch {
     const url = safeUrl(displayed.caminho);
     if (url !== "#") window.open(url, "_blank", "noopener");
@@ -548,7 +577,7 @@ async function loadData(name) {
     return r.json();
   };
   try {
-    return await read(`data/${name}.json`);
+    return await read(`data/${name}.json${name === "folheto" ? "?calendario" : ""}`);
   } catch {
     usingReserve = true;
     const reserve = await read(`data/reserva/${name}.json`);
@@ -558,6 +587,8 @@ async function loadData(name) {
 }
 try {
   [cfg, stores, flyer] = await Promise.all(["config", "lojas", "folheto"].map(loadData));
+  if (Array.isArray(flyer)) publicationSchedule = flyer;
+  else if (flyer && !usingReserve) publicationSchedule = [flyer];
   let localContentWarning = "";
   if (cfg.contentMode !== "server") {
     stores = applyStoreOverrides(stores);
@@ -588,6 +619,10 @@ try {
   if (q.has("loja")) detail(stores.find((s) => s.slug === q.get("loja")));
   else if (explorerRedirect(q)) location.replace(explorerRedirect(q));
   else home();
+  syncPublications();
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) syncPublications();
+  }, { signal: pageEvents.signal });
   if (usingReserve) {
     const notice = document.createElement("p");
     notice.className = "wrap local-content-notice";
@@ -604,6 +639,7 @@ try {
     document.querySelector("main")?.prepend(notice);
   }
   statusTimer = setInterval(() => {
+    syncPublications();
     document.querySelectorAll("[data-status]").forEach((el) => {
       const s = stores.find((s) => s.id === el.dataset.status);
       if (!s) return;

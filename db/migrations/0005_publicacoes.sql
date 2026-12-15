@@ -1,0 +1,2 @@
+ALTER TABLE flyer DROP CONSTRAINT flyer_id_check;
+ALTER TABLE flyer ADD CONSTRAINT flyer_id_check CHECK (id BETWEEN 1 AND 4);

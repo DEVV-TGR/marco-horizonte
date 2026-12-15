@@ -1,6 +1,8 @@
 import { esc as e } from './utils.js';
 import { api } from './forms.js';
-let draft = { subject: '', body: '', flyer: true }, activeDraftId;
+const emptyDraft = () => ({ subject: '', body: '', flyer: true, attachments: [], files: [] });
+let draft = emptyDraft(), activeDraftId;
+const attachmentItems = draft => [...draft.attachments, ...draft.files.map(file => ({ filename: file.name, size: file.size }))];
 const labels = { new: 'Por ler', handled: 'Tratado', active: 'Confirmado', pending: 'Por confirmar', unsubscribed: 'Cancelado', local: 'Teste local', queued: 'Em fila', sending: 'A enviar', sent: 'Aceite pelo SMTP', failed: 'Falhou', uncertain: 'Entrega por confirmar', cancelled: 'Cancelado', draft: 'Rascunho' };
 const date = value => new Intl.DateTimeFormat('pt-PT', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Lisbon' }).format(new Date(value * 1000));
 const badge = state => `<span class="comms-badge state-${e(state)}">${e(labels[state] || state)}</span>`;
@@ -73,28 +75,88 @@ function inbox(data) {
   return `<section class="pcard comms-inbox"><div class="comms-tabs" aria-label="Tipo de pedidos"><button type="button" class="active" data-inbox-tab="message" aria-pressed="true">Mensagens <small>${data.submissions.filter(s => s.kind === 'message').length}</small></button><button type="button" data-inbox-tab="career" aria-pressed="false">Candidaturas <small>${data.submissions.filter(s => s.kind === 'career').length}</small></button></div><div data-submission-list></div><p class="comms-retention">Mostram-se os 200 pedidos mais recentes. Os pedidos e currículos são eliminados do servidor após 180 dias. A equipa deve aplicar os mesmos prazos às cópias recebidas por e-mail.</p></section>${outbox(data)}`;
 }
 function newsletter(data) {
-  return `<div class="comms-newsletter-grid"><section class="pcard comms-compose"><h2>Nova campanha</h2><p>Envio apenas para inscrições confirmadas. Cada mensagem inclui uma ligação para cancelar.</p><form data-campaign-form><label>Assunto<input name="subject" maxlength="160" placeholder="As novidades desta semana chegaram" value="${e(draft.subject)}" required></label><label>Mensagem<textarea name="body" rows="8" maxlength="12000" placeholder="Conte aos seus clientes o que há de novo…" required>${e(draft.body)}</textarea></label><label class="comms-check"><input name="flyer" type="checkbox" ${draft.flyer ? 'checked' : ''}>Incluir ligação para o folheto no site</label><div class="comms-actions"><button class="pbtn" type="submit">Guardar rascunho</button><button class="pbtn secondary" type="button" data-preview>Pré-visualizar</button></div><p class="comms-retention">Depois de guardar, pode enviar um teste ou lançar a campanha.</p></form></section><aside class="pcard comms-subscribers"><h2>Subscritores</h2><p>O consentimento é registado com a data, versão do texto e confirmação por e-mail.</p><div class="subscriber-list">${data.subscribers.length ? data.subscribers.map(s => `<div><span><b>${e(s.email)}</b><small>${date(s.confirmed || s.created)}</small></span>${badge(s.status)}</div>`).join('') : '<div class="comms-empty"><h3>Sem subscritores</h3><p>A inscrição fica pendente até ser confirmada por e-mail.</p></div>'}</div><p class="comms-retention">Até 200 registos recentes. Confirmações válidas por 24 horas. Pendentes eliminados após 48 horas; cancelados após 90 dias.</p></aside></div><section class="pcard comms-campaigns"><h2>Campanhas</h2>${data.campaigns.length ? data.campaigns.map(c => `<article><div><h3>${e(c.subject)}</h3><p>${date(c.created)} · ${c.flyer ? 'Com ligação ao folheto' : 'Novidades'}</p>${badge(c.state)}</div><div class="comms-actions">${c.state === 'draft' ? `<button class="pbtn secondary" data-edit="${e(c.id)}">Editar</button>` : ''}<button class="pbtn secondary" data-test="${e(c.id)}">Enviar teste</button>${c.state === 'draft' ? `<button class="pbtn" data-send="${e(c.id)}">${data.config.testMode ? 'Simular envio' : 'Enviar campanha'}</button>` : ''}</div></article>`).join('') : '<p class="comms-empty-inline">Ainda não há campanhas. Prepare a primeira mensagem acima.</p>'}</section>${outbox(data)}`;
+  return `<div class="comms-newsletter-grid"><section class="pcard comms-compose"><h2>Nova campanha</h2><p>Envio apenas para inscrições confirmadas. Cada mensagem inclui uma ligação para cancelar.</p><form data-campaign-form><label>Assunto<input name="subject" maxlength="160" placeholder="As novidades desta semana chegaram" value="${e(draft.subject)}" required></label><label>Mensagem<textarea name="body" rows="8" maxlength="12000" placeholder="Conte aos seus clientes o que há de novo…" required>${e(draft.body)}</textarea></label><label class="comms-check"><input name="flyer" type="checkbox" ${draft.flyer ? 'checked' : ''}>Incluir ligação para o folheto no site</label><label>Anexos<input name="attachments" type="file" accept=".pdf,.png,.jpg,.jpeg" multiple aria-describedby="attachment-limit"></label><p class="comms-retention" id="attachment-limit">Até 3 ficheiros PDF, PNG ou JPG. Máximo de 2 MiB no total.</p><ul data-attachment-list></ul><div class="comms-actions"><button class="pbtn" type="submit">Guardar rascunho</button><button class="pbtn secondary" type="button" data-preview>Pré-visualizar</button><button class="pbtn secondary" type="button" data-new>Novo rascunho</button></div><p class="comms-retention">Depois de guardar, pode enviar um teste ou lançar a campanha.</p></form></section><aside class="pcard comms-subscribers"><h2>Subscritores</h2><p>O consentimento é registado com a data, versão do texto e confirmação por e-mail.</p><div class="subscriber-list">${data.subscribers.length ? data.subscribers.map(s => `<div><span><b>${e(s.email)}</b><small>${date(s.confirmed || s.created)}</small></span>${badge(s.status)}</div>`).join('') : '<div class="comms-empty"><h3>Sem subscritores</h3><p>A inscrição fica pendente até ser confirmada por e-mail.</p></div>'}</div><p class="comms-retention">Até 200 registos recentes. Confirmações válidas por 24 horas. Pendentes eliminados após 48 horas; cancelados após 90 dias.</p></aside></div><section class="pcard comms-campaigns"><h2>Campanhas</h2>${data.campaigns.length ? data.campaigns.map(c => `<article><div><h3>${e(c.subject)}</h3><p>${date(c.created)} · ${c.flyer ? 'Com ligação ao folheto' : 'Novidades'}</p>${badge(c.state)}</div><div class="comms-actions">${c.state === 'draft' ? `<button class="pbtn secondary" data-edit="${e(c.id)}">Editar</button>` : ''}<button class="pbtn secondary" data-test="${e(c.id)}">Enviar teste</button>${c.state === 'draft' ? `<button class="pbtn" data-send="${e(c.id)}">${data.config.testMode ? 'Simular envio' : 'Enviar campanha'}</button>` : ''}</div></article>`).join('') : '<p class="comms-empty-inline">Ainda não há campanhas. Prepare a primeira mensagem acima.</p>'}</section>${outbox(data)}`;
 }
 function outbox(data) {
   return `<details class="pcard comms-outbox"><summary><span>Caixa de saída</span><small>${data.mail.length} envios</small></summary><div class="comms-outbox-content"><p>${data.config.testMode ? 'Abra a pré-visualização para testar as ligações de confirmação e cancelamento. Também pode descarregar a mensagem .eml.' : '“Aceite pelo SMTP” confirma a aceitação pelo fornecedor. A receção na caixa de entrada depende do serviço de e-mail.'}</p><div class="outbox-list">${data.mail.length ? data.mail.map(mail => `<article><div><b>${e(mail.subject)}</b><small>${e(mail.recipient)} · ${date(mail.created)}</small>${mail.error ? `<p class="comms-error">${e(mail.error)}</p>` : ''}</div>${badge(mail.state)}<div class="comms-actions">${mail.state === 'local' ? `<button class="pbtn secondary" data-mail-preview="${e(mail.id)}">Ver conteúdo</button><a class="comms-small-link" href="/api/communications/mail/${e(mail.id)}" download>.eml ↓</a>` : mail.state === 'failed' ? `<button class="pbtn secondary" data-retry="${e(mail.id)}">Repetir envio</button>` : ''}</div></article>`).join('') : '<p class="comms-empty-inline">Os próximos envios aparecerão aqui.</p>'}</div><p class="comms-retention">Mostram-se os 100 envios mais recentes. Histórico conservado por 7 dias; mensagens em fila são preservadas. As falhas exigem repetição manual.</p></div></details>`;
 }
 function wireNewsletter(container, data, refresh) {
   const form = container.querySelector('[data-campaign-form]');
-  const read = () => ({ subject: form.elements.subject.value, body: form.elements.body.value, flyer: form.elements.flyer.checked });
+  const read = () => ({ ...draft, subject: form.elements.subject.value, body: form.elements.body.value, flyer: form.elements.flyer.checked });
   form.oninput = () => { draft = read(); };
+  const list = form.querySelector('[data-attachment-list]');
+  const drawAttachments = () => {
+    list.innerHTML = attachmentItems(draft).map((file, index) => `<li>${e(file.filename)} <button type="button" class="comms-small-link" data-remove-file="${index}" aria-label="Retirar ${e(file.filename)}">Retirar</button></li>`).join('');
+  };
+  if (list) {
+    drawAttachments();
+    list.onclick = event => {
+      const button = event.target.closest('[data-remove-file]');
+      if (!button) return;
+      const index = Number(button.dataset.removeFile);
+      if (index < draft.attachments.length) draft.attachments.splice(index, 1);
+      else draft.files.splice(index - draft.attachments.length, 1);
+      drawAttachments();
+      (list.querySelector('[data-remove-file]') || form.elements.attachments).focus();
+    };
+    form.elements.attachments.onchange = event => {
+      const files = [...event.target.files];
+      event.target.value = '';
+      const all = [...attachmentItems(draft), ...files];
+      if (all.length > 3 || all.some(file => !file.size) || all.reduce((sum, file) => sum + file.size, 0) > 2 * 1024 * 1024) {
+        notice(container, 'Pode juntar até 3 anexos, com 2 MiB no total.', true);
+        return;
+      }
+      draft.files.push(...files);
+      drawAttachments();
+    };
+  }
+  form.querySelector('[data-new]')?.addEventListener('click', () => {
+    draft = emptyDraft();
+    activeDraftId = null;
+    form.elements.subject.value = '';
+    form.elements.body.value = '';
+    form.elements.flyer.checked = true;
+    drawAttachments();
+    form.elements.subject.focus();
+  });
   form.onsubmit = async event => {
-    event.preventDefault(); const button = form.querySelector('[type=submit]'); button.disabled = true;
-    try { draft = read(); const result = await api('/api/communications/campaign', { ...draft, ...(activeDraftId ? { id: activeDraftId } : {}) }); activeDraftId = result.id; await refresh(); notice(container, 'Rascunho guardado. Pode enviar um teste antes de lançar a campanha.'); }
-    catch (error) { notice(container, error.message, true); button.disabled = false; }
+    event.preventDefault();
+    const controls = [...form.elements];
+    draft = read();
+    const editingId = activeDraftId;
+    const { subject, body, flyer, attachments, files } = draft;
+    const payload = { subject, body, flyer, keep: attachments.map(file => file.id), ...(editingId ? { id: editingId } : {}) };
+    controls.forEach(control => { control.disabled = true; });
+    try {
+      let result;
+      if (files.length) {
+        const multipart = new FormData();
+        multipart.set('draft', JSON.stringify(payload));
+        files.forEach(file => multipart.append('files', file));
+        result = await api('/api/communications/campaign', multipart);
+      } else {
+        result = await api('/api/communications/campaign', payload);
+      }
+      if (!container.isConnected) return;
+      activeDraftId = result.id;
+      draft = { ...draft, attachments: result.attachments ?? [], files: [] };
+      await refresh();
+      notice(container, 'Rascunho guardado. Pode enviar um teste antes de lançar a campanha.');
+    } catch (error) {
+      notice(container, error.message, true);
+    } finally {
+      controls.forEach(control => { control.disabled = false; });
+    }
   };
   container.querySelector('[data-preview]').onclick = () => {
     draft = read(); const dialog = document.createElement('dialog'); dialog.className = 'comms-dialog'; dialog.setAttribute('aria-labelledby', 'comms-preview-title');
-    dialog.innerHTML = `<span class="eyebrow">PRÉ-VISUALIZAÇÃO · TEXTO DO E-MAIL</span><h2 id="comms-preview-title">${e(draft.subject || 'O assunto da sua newsletter')}</h2><p class="message-text">${e(draft.body || 'A sua mensagem aparece aqui.')}</p>${draft.flyer ? '<p>Consulte o folheto atualizado: [ligação para o site]</p>' : ''}<hr><p class="comms-retention">O envio inclui a identidade do operador e uma ligação pessoal para cancelar a subscrição.</p><button class="pbtn" data-close>Fechar</button>`;
+    dialog.innerHTML = `<span class="eyebrow">PRÉ-VISUALIZAÇÃO · TEXTO DO E-MAIL</span><h2 id="comms-preview-title">${e(draft.subject || 'O assunto da sua newsletter')}</h2><p class="message-text">${e(draft.body || 'A sua mensagem aparece aqui.')}</p>${draft.flyer ? '<p>Consulte o folheto atualizado: [ligação para o site]</p>' : ''}${attachmentItems(draft).length ? `<p>Anexos</p><ul>${attachmentItems(draft).map(file => `<li>${e(file.filename)}</li>`).join('')}</ul>` : ''}<hr><p class="comms-retention">O envio inclui a identidade do operador e uma ligação pessoal para cancelar a subscrição.</p><button class="pbtn" data-close>Fechar</button>`;
     container.append(dialog); dialog.showModal(); dialog.querySelector('[data-close]').onclick = () => dialog.close(); dialog.onclose = () => dialog.remove();
   };
   container.querySelectorAll('[data-edit]').forEach(button => button.onclick = () => {
-    const value = data.campaigns.find(c => c.id === button.dataset.edit); draft = { subject: value.subject, body: value.body, flyer: !!value.flyer }; activeDraftId = value.id;
-    form.elements.subject.value = draft.subject; form.elements.body.value = draft.body; form.elements.flyer.checked = draft.flyer; form.elements.subject.focus(); form.scrollIntoView({ block: 'center' });
+    const value = data.campaigns.find(c => c.id === button.dataset.edit); draft = { ...emptyDraft(), subject: value.subject, body: value.body, flyer: !!value.flyer, attachments: value.attachments ?? [] }; activeDraftId = value.id;
+    form.elements.subject.value = draft.subject; form.elements.body.value = draft.body; form.elements.flyer.checked = draft.flyer; if (list) drawAttachments(); form.elements.subject.focus(); form.scrollIntoView({ block: 'center' });
   });
   container.querySelectorAll('[data-test]').forEach(button => button.onclick = async () => {
     button.disabled = true;
@@ -102,7 +164,7 @@ function wireNewsletter(container, data, refresh) {
     catch (error) { notice(container, error.message, true); button.disabled = false; }
   });
   container.querySelectorAll('[data-send]').forEach(button => button.onclick = () => confirmation(container, `${data.config.testMode ? 'Simular o envio' : 'Enviar esta campanha'} para ${data.counts.active || 0} ${data.counts.active === 1 ? 'subscritor confirmado' : 'subscritores confirmados'}?`, async () => {
-    const result = await api('/api/communications/send', { id: button.dataset.send }); activeDraftId = null; draft = { subject: '', body: '', flyer: true }; await refresh(); notice(container, `${result.recipients} ${result.recipients === 1 ? 'mensagem' : 'mensagens'} ${data.config.testMode ? (result.recipients === 1 ? 'criada para teste local' : 'criadas para teste local') : (result.recipients === 1 ? 'colocada na fila de envio' : 'colocadas na fila de envio')}.`);
+    const result = await api('/api/communications/send', { id: button.dataset.send }); activeDraftId = null; draft = emptyDraft(); await refresh(); notice(container, `${result.recipients} ${result.recipients === 1 ? 'mensagem' : 'mensagens'} ${data.config.testMode ? (result.recipients === 1 ? 'criada para teste local' : 'criadas para teste local') : (result.recipients === 1 ? 'colocada na fila de envio' : 'colocadas na fila de envio')}.`);
   }));
 }
 function wireOutbox(container, data, refresh) {

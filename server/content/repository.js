@@ -38,8 +38,8 @@ export function inFlyerOrder(metadata) {
 }
 
 /** Metadados do folheto publicado, ou null. */
-export async function getFlyer(db) {
-  const { rows } = await db.query('SELECT metadata FROM flyer WHERE id = 1');
+export async function getFlyer(db, id = 1) {
+  const { rows } = await db.query('SELECT metadata FROM flyer WHERE id = $1', [id]);
   return rows.length === 0 ? null : inFlyerOrder(rows[0].metadata);
 }
 
@@ -111,20 +111,27 @@ export function mergeStores(overrides) {
  * Grava o folheto (metadados + PDF já copiado para folhetos/) e devolve o caminho do PDF anterior, ou null.
  * O PDF anterior só é apagado por quem chama, depois de publicar (o site pode ainda apontar para ele).
  */
-export async function writeFlyer(tx, { metadata, url, pathname }, now) {
-  const previous = await tx.query('SELECT blob_pathname FROM flyer WHERE id = 1 FOR UPDATE');
+export async function writeFlyer(tx, { metadata, url, pathname }, now, id = 1) {
+  // Serializa alterações aos dois lugares de cada tipo, mesmo quando ainda estão vazios.
+  await tx.query('SELECT pg_advisory_xact_lock($1::bigint)', [4_851_000 + (id <= 2 ? 1 : 2)]);
+  const other = id % 2 ? id + 1 : id - 1;
+  const { rows } = await tx.query('SELECT id, metadata, blob_pathname FROM flyer WHERE id IN ($1, $2)', [id, other]);
+  const sibling = rows.find(row => row.id === other)?.metadata;
+  if (sibling && sibling.inicio <= metadata.fim && metadata.inicio <= sibling.fim) {
+    throw new ContentError('As datas coincidem com outra publicação deste tipo. Escolha um período diferente.');
+  }
   await tx.query(
-    `INSERT INTO flyer (id, metadata, blob_url, blob_pathname, updated_at) VALUES (1, $1::jsonb, $2, $3, to_timestamp($4::float8 / 1000.0))
+    `INSERT INTO flyer (id, metadata, blob_url, blob_pathname, updated_at) VALUES ($5, $1::jsonb, $2, $3, to_timestamp($4::float8 / 1000.0))
      ON CONFLICT (id) DO UPDATE SET metadata = EXCLUDED.metadata, blob_url = EXCLUDED.blob_url, blob_pathname = EXCLUDED.blob_pathname, updated_at = EXCLUDED.updated_at`,
-    [JSON.stringify(metadata), url, pathname, now]
+    [JSON.stringify(metadata), url, pathname, now, id]
   );
   await touch(tx, now);
-  return previous.rows[0]?.blob_pathname ?? null;
+  return rows.find(row => row.id === id)?.blob_pathname ?? null;
 }
 
-/** Remove o folheto publicado (volta o exemplo da base) e devolve o caminho do PDF removido, ou null. */
-export async function removeFlyer(tx, now) {
-  const { rows } = await tx.query('DELETE FROM flyer WHERE id = 1 RETURNING blob_pathname');
+export async function removeFlyer(tx, now, id = 1) {
+  await tx.query('SELECT pg_advisory_xact_lock($1::bigint)', [4_851_000 + (id <= 2 ? 1 : 2)]);
+  const { rows } = await tx.query('DELETE FROM flyer WHERE id = $1 RETURNING blob_pathname', [id]);
   await touch(tx, now);
   return rows[0]?.blob_pathname ?? null;
 }

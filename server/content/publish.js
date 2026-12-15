@@ -11,6 +11,7 @@
 // a ser servido antigo pela cache do Blob até 60 s depois (visto na preview do PR #6). Só a função lê
 // estes ficheiros; o site recebe-os por /data/*. O PDF do folheto (Tarefa 6) continua no store público.
 import { json } from '../http.js';
+import { leafletActive } from '../../public/js/utils.js';
 import { BASE } from './base.js';
 import { getContent, inFlyerOrder, mergeStores } from './repository.js';
 
@@ -42,12 +43,13 @@ export async function publishSnapshot(deps) {
   await deps.db.transaction(async tx => {
     await tx.query('SELECT pg_advisory_xact_lock($1::bigint)', [PUBLISH_LOCK]);
     const { stores } = await getContent(tx);
-    const { rows } = await tx.query('SELECT metadata, blob_url FROM flyer WHERE id = 1');
-    const flyer = rows[0] ?? null;
+    const { rows } = await tx.query('SELECT id, metadata, blob_url FROM flyer ORDER BY id');
+    const flyer = rows.find(row => row.id === 1);
     const snapshot = {
       lojas: mergeStores(stores),
       folheto: { ...BASE.flyer, ...(flyer ? inFlyerOrder(flyer.metadata) : {}) },
-      pdf: { url: flyer?.blob_url ?? null }
+      pdf: { url: flyer?.blob_url ?? null },
+      publications: rows.map(row => ({ id: row.id, metadata: row.metadata, url: row.blob_url }))
     };
     await deps.blob.privado.put(SNAPSHOT, JSON.stringify(snapshot), snapshotOptions);
   });
@@ -92,10 +94,38 @@ async function snapshotPart(deps, part, fallback) {
   return publicResponse(200, JSON.stringify(snapshot?.[part] ?? fallback), PUBLIC_CACHE);
 }
 
-async function publishedPdf(deps) {
-  let pointer = null;
+function publications(snapshot) {
+  if (Array.isArray(snapshot?.publications)) return snapshot.publications;
+  return snapshot?.pdf?.url ? [{ id: 1, metadata: snapshot.folheto, url: snapshot.pdf.url }] : [];
+}
+
+const pdfVersion = entry => entry.url?.split('/').at(-1);
+
+async function publicationSchedule(deps) {
   try {
-    pointer = (await readSnapshot(deps))?.pdf ?? null;
+    const snapshot = await readSnapshot(deps);
+    await tag(deps);
+    const entries = publications(snapshot).map(entry => ({
+      ...entry.metadata,
+      id: entry.id,
+      caminho: `data/folheto-publicado.pdf?id=${entry.id}&v=${encodeURIComponent(pdfVersion(entry))}`
+    }));
+    return publicResponse(200, JSON.stringify(entries), PUBLIC_CACHE);
+  } catch {
+    return unavailable();
+  }
+}
+
+async function publishedPdf(deps, request) {
+  const params = new URL(request.url).searchParams;
+  const id = params.get('id') ?? '1';
+  const version = params.get('v');
+  let pointer;
+  try {
+    const snapshot = await readSnapshot(deps);
+    pointer = publications(snapshot).find(entry => String(entry.id) === id
+      && (!version || pdfVersion(entry) === version)
+      && leafletActive(entry.metadata, new Date(deps.now())));
   } catch {
     console.error('[mh] leitura do snapshot falhou');
     return unavailable();
@@ -109,7 +139,7 @@ async function publishedPdf(deps) {
   }
   if (!url) return json(404, { error: 'Pedido indisponível.' });
   await tag(deps);
-  return new Response(null, { status: 302, headers: { Location: url, 'Cache-Control': PUBLIC_CACHE } });
+  return new Response(null, { status: 302, headers: { Location: url, 'Cache-Control': 'no-store' } });
 }
 
 function legal(deps) {
@@ -121,11 +151,12 @@ function legal(deps) {
 }
 
 /** Leituras públicas de /data/*. Nenhuma toca na base de dados. */
-export async function readPublic(name, deps) {
+export async function readPublic(name, deps, request) {
   switch (name) {
     case 'lojas': return snapshotPart(deps, 'lojas', BASE.stores);
-    case 'folheto': return snapshotPart(deps, 'folheto', BASE.flyer);
-    case 'folheto-publicado.pdf': return publishedPdf(deps);
+    case 'folheto': return new URL(request.url).searchParams.has('calendario')
+      ? publicationSchedule(deps) : snapshotPart(deps, 'folheto', BASE.flyer);
+    case 'folheto-publicado.pdf': return publishedPdf(deps, request);
     case 'config': return publicResponse(200, JSON.stringify({ ...BASE.config, contentMode: 'server' }), STATIC_CACHE);
     case 'legal': return publicResponse(200, JSON.stringify(legal(deps)), STATIC_CACHE);
     default: return json(404, { error: 'Pedido indisponível.' });
