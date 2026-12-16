@@ -13,7 +13,7 @@ import { requireSession } from '../auth.js';
 import { json, readJson } from '../http.js';
 import { BASE } from './base.js';
 import { publishSnapshot } from './publish.js';
-import { getContent, getFlyer, importStores, removeFlyer, writeFlyer } from './repository.js';
+import { getContent, getFlyer, importStores, lockAllSlots, removeAllFlyers, removeFlyer, writeFlyer } from './repository.js';
 import { ContentError, inspectPdf, MAX_PDF_BYTES, validateFlyerMetadata, validateStores } from './validate.js';
 
 export const PENDING_PATH = /^folhetos\/pendentes\/[0-9a-f]{32}\.pdf$/;
@@ -78,7 +78,7 @@ async function stagePdf(deps, value, pathname, id = 1) {
 }
 
 /**
- * Grava na base (`write` devolve o caminho do PDF anterior) e publica. Com erro na base, apaga a cópia nova.
+ * Grava na base (`write` devolve o caminho do PDF anterior, ou uma lista) e publica. Com erro na base, apaga a cópia nova.
  * O PDF anterior só é apagado com o snapshot publicado e a cache da CDN apagada.
  */
 async function commitAndPublish(deps, staged, write, respond) {
@@ -98,9 +98,11 @@ async function commitAndPublish(deps, staged, write, respond) {
     console.error('[mh] publicação do snapshot falhou');
     return json(503, { error: PUBLISH_ERROR });
   }
-  if (previous && previous !== staged?.pathname) {
-    if (published.purged) await quietly(deps.blob.publico.del(previous), 'não foi possível apagar o PDF anterior do folheto');
-    else console.error('[mh] PDF anterior do folheto mantido: a cache pode ainda apontar para ele');
+  const replaced = [previous].flat().filter(pathname => pathname && pathname !== staged?.pathname);
+  if (replaced.length) {
+    if (published.purged) {
+      for (const pathname of replaced) await quietly(deps.blob.publico.del(pathname), 'não foi possível apagar o PDF anterior do folheto');
+    } else console.error('[mh] PDF anterior do folheto mantido: a cache pode ainda apontar para ele');
   }
   return json(200, await respond(deps.db));
 }
@@ -143,7 +145,8 @@ async function deleteFlyer(request, deps) {
 
 /**
  * POST /api/content/import: substitui as lojas e o folheto pelos do browser, numa só transação.
- * `flyer: null` remove o folheto publicado; com folheto, vem o `pathname` do PDF enviado diretamente.
+ * `flyer: null` remove o folheto do primeiro espaço; com folheto, vem o `pathname` do PDF enviado diretamente.
+ * Os outros três espaços só saem com `reset: true` («Repor dados» nas Definições), que não aceita um folheto novo.
  */
 async function importContent(request, deps) {
   const session = await requireSession(request, deps);
@@ -151,11 +154,13 @@ async function importContent(request, deps) {
   const payload = await readJson(request, IMPORT_BODY_LIMIT, deps.config);
   let stores;
   let staged = null;
+  const reset = payload.reset === true;
   try {
+    if (payload.reset !== undefined && (!reset || payload.flyer)) throw new ContentError('Pedido inválido.');
     stores = validateStores(payload.stores, BASE.storesById, BASE.serviceIds);
   } catch (error) {
     if (!(error instanceof ContentError)) throw error;
-    // Lojas recusadas: o PDF que o painel já enviou não vai ser usado.
+    // Pedido ou lojas recusados: o PDF que o painel já enviou não vai ser usado.
     if (typeof payload.pathname === 'string' && PENDING_PATH.test(payload.pathname)) {
       await quietly(deps.blob.publico.del(payload.pathname), 'não foi possível apagar o PDF pendente');
     }
@@ -167,7 +172,9 @@ async function importContent(request, deps) {
     return stageFailure(error);
   }
   const write = async (tx, now) => {
+    await lockAllSlots(tx);
     await importStores(tx, stores, now);
+    if (reset) return removeAllFlyers(tx, now);
     return staged ? writeFlyer(tx, staged, now) : removeFlyer(tx, now);
   };
   return commitAndPublish(deps, staged, write, async db => ({ content: await getContent(db), flyer: await getFlyer(db) }));

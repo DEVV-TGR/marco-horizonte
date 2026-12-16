@@ -6,9 +6,11 @@ import { LOCAL_DESTINATION, ready } from './forms.js';
 import { dispatchSoon, enqueue, smtpConfigured } from './mail.js';
 import { inspectAttachments, selectAttachments, writeAttachments } from './attachments.js';
 import { unsubscribeToken } from './newsletter.js';
+import { flyerActive } from '../content/repository.js';
 
 const ID = /^[0-9a-f]{32}$/;
 const NOT_SAVED = 'Guarde um rascunho antes de enviar. Esta campanha pode já ter sido enviada.';
+const NO_FLYER = 'Não há nenhum folheto em vigor. Desmarque a ligação para o folheto, guarde o rascunho e tente novamente.';
 const NOT_READY = 'Configure SMTP e os dados legais antes do envio.';
 // O envio de uma campanha continua depois da resposta (waitUntil) até 240 s; a função tem 300 s (vercel.json).
 // O que não sair nesse tempo, ou passar o limite por hora, fica em fila para o cron (Tarefa 11).
@@ -73,6 +75,8 @@ export async function sendCampaign(deps, data, { test = false } = {}) {
       ({ rows: audience } = await tx.query("SELECT id, email FROM subscribers WHERE status = 'active' ORDER BY created_at, id"));
     }
     if (audience.length === 0) throw new CommunicationError('Ainda não existem subscritores confirmados.');
+    // Sem folheto em vigor, a secção #folheto não existe no site e o botão do e-mail não abriria nada.
+    if (campaign.flyer && !await flyerActive(tx, deps.now())) throw new CommunicationError(NO_FLYER);
     const suffix = campaign.flyer ? `\n\nConsulte o folheto atualizado: ${config.siteUrl}/#folheto` : '';
     const tokens = new Map(audience.filter(person => person.id).map(person => [person.id, unsubscribeToken(config, person.id)]));
     if (tokens.size > 0) {

@@ -52,6 +52,17 @@ const context = vm.createContext({
   }
 });
 vm.runInContext(fs.readFileSync('privado/js/content-client.js', 'utf8').replace(/^import .*\n/gm, '').replace(/export /g, ''), context);
+// O painel resume os dois espaços de folheto: em vigor, senão o próximo agendado, senão o último a terminar.
+const period = (titulo, inicio, fim) => ({ titulo, inicio, fim });
+for (const [entries, expected] of [
+  [[null, null], undefined],
+  [[period('a', '2026-12-10', '2026-12-24'), period('b', '2026-12-25', '2026-12-31')], 'a'],
+  [[period('a', '2026-12-01', '2026-12-15'), period('b', '2026-12-16', '2026-12-31')], 'b'],
+  [[period('a', '2026-12-01', '2026-12-15'), period('b', '2026-12-20', '2026-12-31')], 'b'],
+  [[period('a', '2027-01-05', '2027-01-10'), period('b', '2026-12-20', '2026-12-31')], 'b'],
+  [[period('a', '2026-11-01', '2026-11-10'), period('b', '2026-12-01', '2026-12-15')], 'b'],
+  [[period('a', '2026-12-01', '2026-12-15'), null], 'a']
+]) assert.equal(context.currentFlyer(entries, '2026-12-16')?.titulo, expected);
 const local = context.createContentClient('local', stores);
 await local.loadStores();
 await local.saveStore({ ...stores[0], nome: 'Loja local' });
@@ -79,6 +90,7 @@ assert.equal(imported.path, '/api/content/import');
 assert.equal(imported.options.method, 'POST');
 const payload = JSON.parse(imported.options.body);
 assert.equal(payload.pdfBase64, undefined, 'O PDF já não vai em base64 no corpo do pedido.');
+assert.equal('reset' in payload, false, 'A importação do navegador nunca pede a reposição de todas as publicações.');
 assert.match(payload.pathname, /^folhetos\/pendentes\/[0-9a-f]{32}\.pdf$/);
 assert.equal(tokens.at(-1), payload.pathname, 'O token é pedido para o mesmo caminho que vai na importação.');
 assert.equal(blobUploads.get(payload.pathname), await localPDF.blob.text(), 'O PDF vai diretamente para o Blob.');
@@ -93,7 +105,7 @@ assert.equal(blobUploads.get(saved.pathname), await localPDF.blob.text());
 assert.equal((await shared.readFlyer()).blob.size, localPDF.blob.size);
 await shared.removeStore(stores[0].id);
 await shared.resetAll();
-assert.deepEqual(JSON.parse(calls.at(-1).options.body), { stores: [], flyer: null });
+assert.deepEqual(JSON.parse(calls.at(-1).options.body), { stores: [], flyer: null, reset: true });
 authenticated = false;
 await assert.rejects(shared.saveStore(stores[0]), error => error.status === 401);
 const uploadsBeforeExpiry = blobUploads.size;

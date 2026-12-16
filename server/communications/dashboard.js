@@ -6,6 +6,7 @@ import { json, readJson, readMultipart } from '../http.js';
 import { CAMPAIGN_MULTIPART_LIMIT } from './attachments.js';
 import { saveCampaign, sendCampaign } from './campaigns.js';
 import { CommunicationError } from './fields.js';
+import { flyerActive } from '../content/repository.js';
 import { publicConfig, publicRequest } from './forms.js';
 import { deliveryMime, dispatchSoon, readText } from './mail.js';
 
@@ -16,10 +17,10 @@ const INVALID_REQUEST = 'Pedido inválido.';
 // Datas em segundos (como o time.time() do Python): o painel faz new Date(value * 1000).
 const EPOCH = column => `extract(epoch from ${column})::float8`;
 
-/** O mesmo JSON do Python: config, submissions (200), subscribers (200), mail (100), campaigns (50) e counts. */
+/** O mesmo JSON do Python: config, submissions (200), subscribers (200), mail (100), campaigns (50) e counts; mais flyerActive. */
 export async function dashboard(deps) {
   const { db } = deps;
-  const [submissions, subscribers, mail, campaigns, counts] = await Promise.all([
+  const [submissions, subscribers, mail, campaigns, counts, hasFlyer] = await Promise.all([
     db.query(`SELECT id, kind, name, email, phone, stores, category, message, cv_pathname, ${EPOCH('created_at')} AS created, status
               FROM submissions ORDER BY created_at DESC, id DESC LIMIT 200`),
     db.query(`SELECT id, email, status, ${EPOCH('created_at')} AS created, ${EPOCH('confirmed_at')} AS confirmed, ${EPOCH('withdrawn_at')} AS withdrawn, version
@@ -27,10 +28,12 @@ export async function dashboard(deps) {
     db.query(`SELECT id, recipient, subject, state, ${EPOCH('created_at')} AS created, error, campaign_id AS campaign, submission_id AS submission
               FROM mail ORDER BY created_at DESC, id DESC LIMIT 100`),
     db.query(`SELECT id, subject, body, flyer, state, attachments, ${EPOCH('created_at')} AS created FROM campaigns ORDER BY created_at DESC, id DESC LIMIT 50`),
-    db.query('SELECT status, count(*)::int AS n FROM subscribers GROUP BY status')
+    db.query('SELECT status, count(*)::int AS n FROM subscribers GROUP BY status'),
+    flyerActive(db, deps.now())
   ]);
   return {
     config: publicConfig(deps.config),
+    flyerActive: hasFlyer,
     // `stores` em texto JSON e `filename` só quando há CV, como no SQLite do Python (o painel faz JSON.parse).
     submissions: submissions.rows.map(({ cv_pathname: cv, stores, ...row }) => ({
       id: row.id, kind: row.kind, name: row.name, email: row.email, phone: row.phone, stores: JSON.stringify(stores ?? []),

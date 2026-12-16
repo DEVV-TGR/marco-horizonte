@@ -1,6 +1,7 @@
 // Lojas e folheto na base de dados (tabelas store_overrides, content_state e flyer da migração 0001).
 // Mesmo contrato do ContentRepository do Python: { mode:'server', version:1, stores, updatedAt }.
 import { BASE } from './base.js';
+import { leafletActive } from '../../public/js/utils.js';
 import { ContentError, validateStore, validateStores } from './validate.js';
 
 /**
@@ -20,6 +21,12 @@ function inBaseOrder(store) {
 }
 
 const iso = epochMs => (epochMs === null || epochMs === undefined ? null : new Date(Math.round(Number(epochMs))).toISOString());
+
+/** Há um folheto (espaços 1 e 2) em vigor em Lisboa? As promoções especiais (3 e 4) não contam. `now` em ms. */
+export async function flyerActive(db, now) {
+  const { rows } = await db.query('SELECT metadata FROM flyer WHERE id IN (1, 2)');
+  return rows.some(row => leafletActive(row.metadata, new Date(now)));
+}
 
 /** Alterações guardadas (por id, ordem binária como o ORDER BY id do SQLite) e a data da última alteração. */
 export async function getContent(db) {
@@ -107,13 +114,15 @@ export function mergeStores(overrides) {
   return BASE.stores.map(store => byId.get(store.id) ?? store);
 }
 
+/** Serializa alterações aos dois lugares do tipo de `id`, mesmo quando ainda estão vazios. */
+const lockSlots = (tx, id) => tx.query('SELECT pg_advisory_xact_lock($1::bigint)', [4_851_000 + (id <= 2 ? 1 : 2)]);
+
 /**
  * Grava o folheto (metadados + PDF já copiado para folhetos/) e devolve o caminho do PDF anterior, ou null.
  * O PDF anterior só é apagado por quem chama, depois de publicar (o site pode ainda apontar para ele).
  */
 export async function writeFlyer(tx, { metadata, url, pathname }, now, id = 1) {
-  // Serializa alterações aos dois lugares de cada tipo, mesmo quando ainda estão vazios.
-  await tx.query('SELECT pg_advisory_xact_lock($1::bigint)', [4_851_000 + (id <= 2 ? 1 : 2)]);
+  await lockSlots(tx, id);
   const other = id % 2 ? id + 1 : id - 1;
   const { rows } = await tx.query('SELECT id, metadata, blob_pathname FROM flyer WHERE id IN ($1, $2)', [id, other]);
   const sibling = rows.find(row => row.id === other)?.metadata;
@@ -130,8 +139,25 @@ export async function writeFlyer(tx, { metadata, url, pathname }, now, id = 1) {
 }
 
 export async function removeFlyer(tx, now, id = 1) {
-  await tx.query('SELECT pg_advisory_xact_lock($1::bigint)', [4_851_000 + (id <= 2 ? 1 : 2)]);
+  await lockSlots(tx, id);
   const { rows } = await tx.query('DELETE FROM flyer WHERE id = $1 RETURNING blob_pathname', [id]);
   await touch(tx, now);
   return rows[0]?.blob_pathname ?? null;
+}
+
+/**
+ * Bloqueia os dois tipos, sempre pela mesma ordem. A importação chama-a ANTES de mexer nas lojas: gravar um folheto
+ * bloqueia os espaços e só depois content_state, e a ordem inversa podia acabar num deadlock.
+ */
+export async function lockAllSlots(tx) {
+  await lockSlots(tx, 1);
+  await lockSlots(tx, 3);
+}
+
+/** Remove os folhetos e as promoções especiais (os quatro espaços) e devolve os caminhos dos PDFs removidos. */
+export async function removeAllFlyers(tx, now) {
+  await lockAllSlots(tx);
+  const { rows } = await tx.query('DELETE FROM flyer RETURNING blob_pathname');
+  await touch(tx, now);
+  return rows.map(row => row.blob_pathname);
 }
