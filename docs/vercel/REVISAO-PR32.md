@@ -1,6 +1,6 @@
 # Revisão do PR #32
 
-Revisão em 15/12/2026 do ramo `codex/promocoes-newsletter` para `main`, a partir de `b6edfe5dfaa6cbdfee54b601f9af9ef4a47fbdca`. O PR mantém-se em rascunho por instrução do Tomás. A receção do único teste SMTP, com PNG e PDF, foi confirmada pelo Tomás e pelas capturas fornecidas nesta conversa. A evidência e os limites das verificações estão descritos abaixo. O merge publica em produção; a sua cópia de segurança e as migrações em `main` ainda não foram feitas nesta revisão.
+Revisão em 15–16/12/2026 do ramo `codex/promocoes-newsletter` para `main`, a partir de `b6edfe5dfaa6cbdfee54b601f9af9ef4a47fbdca`. O PR mantém-se em rascunho por instrução do Tomás. A receção do único teste SMTP, com PNG e PDF, foi confirmada pelo Tomás e pelas capturas fornecidas nesta conversa. A evidência e os limites das verificações estão descritos abaixo. O merge publica em produção; a sua cópia de segurança e as migrações em `main` ainda não foram feitas nesta revisão.
 
 ## Resultado da revisão local
 
@@ -27,7 +27,7 @@ Verificações locais: `npm test` (358 testes de servidor, sem falhas, e verific
 - **SMTP:** após a rejeição inicial pela revisão automática, o Tomás autorizou explicitamente a transferência temporária das oito variáveis de Preview do ramo `codex/t13-verificacao-preview` para o ramo do PR, o único envio interno para `developerplusteam@gmail.com` e a reposição dos âmbitos e do modo local. O teste e a reposição foram executados; ver sequência abaixo. Não foram mostrados os valores das credenciais. A receção dos dois anexos foi confirmada pelo Tomás e pelas capturas do e-mail recebido.
 - **produção:** nenhuma migração, configuração, publicação de conteúdo ou envio efetuado nesta revisão. Preparar a sua cópia e migrações apenas depois da validação de Preview e antes de integrar o código que exige as novas colunas.
 
-O CI e o deploy Vercel passaram no commit `b92146f`. O PR continuava em rascunho. Antes do teste SMTP, a consulta agregada de `mail` em Preview mostrou 14 mensagens locais, uma enviada anteriormente e nenhuma em fila ou a enviar.
+O CI e o deploy Vercel passaram no commit `4735bd0`, incluindo os testes em Node 24. O PR continuava em rascunho. Antes do teste SMTP, a consulta agregada de `mail` em Preview mostrou 14 mensagens locais, uma enviada anteriormente e nenhuma em fila ou a enviar.
 
 ## Evidência na Preview em 15/12/2026
 
@@ -53,4 +53,19 @@ As capturas mostram duas imagens do modelo que não carregaram: o logo e a fotog
 
 Nos endereços equivalentes de produção, as consultas responderam `200 image/png` para o logo e `200 image/jpeg` para a fotografia. Não se alterou a proteção da Preview nem o modelo para contornar esta limitação. A apresentação do e-mail com imagens de produção num cliente de correio não foi testada nesta revisão. O bloco azul junto ao PDF é o próprio PNG sintético de 240 × 120 píxeis, preparado com cor uniforme; não é uma imagem do cabeçalho em falta.
 
-Os fixtures de publicação e o rascunho permanecem em Preview, identificados como `[TESTE PR32]`, para revisão da equipa. O upload inicial de PNG/JPG/PDF pela interface da newsletter e os limites de três ficheiros/2 MiB têm cobertura local automatizada; não foram todos reproduzidos na interface remota. O retry tem também a evidência real acima. A limpeza tem a evidência automatizada da tabela; não foi ativado o cron de Preview. O teste de entrega dos dois anexos está confirmado e o correio foi reposto em modo local. O PR mantém-se em rascunho e produção não foi alterada.
+## Editor na Preview em 16/12/2026
+
+O Tomás selecionou os três ficheiros no editor da campanha sintética `[TESTE PR32] Editor PDF PNG JPG`. O painel guardou o upload e, após recarregar e editar novamente, mostrou os três nomes. Guardar sem alterações também teve sucesso. Foi criado apenas um teste **local** (`5057b5ffe1db771c8d19836a0faeda2f`), sem transmissão SMTP. Depois, os três anexos foram retirados pelo editor e o rascunho foi guardado e reaberto: a lista ficou vazia.
+
+O `.eml` desse teste, descarregado pelo painel **depois** da remoção, continuou com os três ficheiros. Os bytes de cada anexo foram comparados com os originais e eram iguais:
+
+| Ficheiro | Tipo MIME | Bytes |
+|---|---|---:|
+| `cartaz-teste.png` | `image/png` | 521 |
+| `folheto-a.pdf` | `application/pdf` | 661 |
+| `fotografia-teste.jpg` | `image/jpeg` | 194446 |
+| **Total** | | **195628** |
+
+Isto confirma upload, conservação e remoção dos três formatos pela interface remota, e a independência dos anexos de um envio já criado. Os limites exatos de 2 MiB e a recusa de um quarto ficheiro têm cobertura automatizada local; não foram reproduzidos na interface remota. O painel continuava em modo local e a caixa de saída passou a 17 registos.
+
+Os fixtures de publicação e os dois rascunhos permanecem em Preview, identificados como `[TESTE PR32]`, para revisão da equipa. O retry tem também a evidência real acima. A limpeza tem a evidência automatizada da tabela; não foi ativado o cron de Preview. O teste de entrega dos dois anexos está confirmado e o correio foi reposto em modo local. O PR mantém-se em rascunho e produção não foi alterada.
