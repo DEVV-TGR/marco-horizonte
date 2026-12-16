@@ -61,7 +61,7 @@ As fontes e decisões de enquadramento já registadas estão em [ENQUADRAMENTO-L
 
 ## Ligação para o folheto
 
-Uma campanha com «Incluir ligação para o folheto no site» só segue, no teste ou no envio real, se houver um folheto em vigor (espaços 1 ou 2, data de Lisboa). As promoções especiais não contam. Sem folheto em vigor, o envio é recusado antes de criar e-mails; num rascunho novo, a opção só vem marcada quando há folheto em vigor.
+Uma campanha com «Incluir ligação para o folheto no site» só segue, no teste ou no envio real, se o site tiver um folheto em vigor (espaços 1 ou 2, data de Lisboa). A verificação usa o snapshot publicado, que é o que o site lê, e não a base de dados; se não for possível lê-lo, o envio com ligação é recusado e os restantes seguem. As promoções especiais não contam. Sem folheto em vigor, o envio é recusado antes de criar e-mails; num rascunho novo, a opção só vem marcada quando há folheto em vigor.
 
 ## Anexos de campanhas
 

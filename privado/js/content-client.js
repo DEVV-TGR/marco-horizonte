@@ -60,6 +60,8 @@ export function createContentClient(mode, baseStores, { signal, putBlob } = {}) 
     snapshot = { stores: Object.fromEntries(value.stores.map(store => [store.id, store])), updatedAt: value.updatedAt };
     return response.json();
   }
+  /** Só os metadados de um espaço no servidor (null = vazio), sem descarregar o PDF. */
+  const readFlyerInfo = async id => (await api(`/api/flyer?id=${id}`)).flyer;
   async function readFlyer(id = 1) {
     if (!shared) return localFlyer.readFlyer();
     const { flyer } = await api(id === 1 ? '/api/flyer' : `/api/flyer?id=${id}`);
@@ -104,7 +106,7 @@ export function createContentClient(mode, baseStores, { signal, putBlob } = {}) 
     } });
   }
   return {
-    shared, readContent, summary, loadStores, readFlyer, saveFlyer, prepareLocalImport, importLocal,
+    shared, readContent, summary, loadStores, readFlyer, readFlyerInfo, saveFlyer, prepareLocalImport, importLocal,
     saveStore: store => shared ? api('/api/content', { method: 'PUT', body: { store } }) : Promise.resolve(localContent.saveStore(store)),
     removeStore: id => shared ? api('/api/content', { method: 'DELETE', body: { id } }) : Promise.resolve(localContent.removeStoreOverride(id)),
     resetFlyer: (id = 1) => shared ? api(id === 1 ? '/api/flyer' : `/api/flyer?id=${id}`, { method: 'DELETE', body: {} }) : localFlyer.resetFlyer(),

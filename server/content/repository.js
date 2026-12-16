@@ -1,7 +1,6 @@
 // Lojas e folheto na base de dados (tabelas store_overrides, content_state e flyer da migração 0001).
 // Mesmo contrato do ContentRepository do Python: { mode:'server', version:1, stores, updatedAt }.
 import { BASE } from './base.js';
-import { leafletActive } from '../../public/js/utils.js';
 import { ContentError, validateStore, validateStores } from './validate.js';
 
 /**
@@ -21,12 +20,6 @@ function inBaseOrder(store) {
 }
 
 const iso = epochMs => (epochMs === null || epochMs === undefined ? null : new Date(Math.round(Number(epochMs))).toISOString());
-
-/** Há um folheto (espaços 1 e 2) em vigor em Lisboa? As promoções especiais (3 e 4) não contam. `now` em ms. */
-export async function flyerActive(db, now) {
-  const { rows } = await db.query('SELECT metadata FROM flyer WHERE id IN (1, 2)');
-  return rows.some(row => leafletActive(row.metadata, new Date(now)));
-}
 
 /** Alterações guardadas (por id, ordem binária como o ORDER BY id do SQLite) e a data da última alteração. */
 export async function getContent(db) {
