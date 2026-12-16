@@ -145,3 +145,9 @@ Se `failed` aparecer de repente em muitos e-mails, a causa mais provável é a p
 A Vercel guarda os logs durante pouco tempo (depende do plano): o que for importante passa para `REGISTO.md`.
 
 **O que os logs nunca têm** (Global Constraints): e-mails, nomes, telefones, mensagens, IPs, tokens, cookies, conteúdos de CV, ids de pedidos ou caminhos de ficheiros. Só o nome da rota e o código de resposta (`[mh] GET /api/cron/hourly 500`), o nome da variável em falta (`[mh] configuração inválida: MH_HASH_KEY`) ou textos fixos (`[mh] cron: limpeza submissions falhou`). Se aparecer alguma coisa diferente, é um erro a corrigir.
+
+## Folhetos, promoções especiais e anexos da newsletter
+
+Aplicar `0005_publicacoes` e `0006_anexos_newsletter` segundo o procedimento de migração acima. Em cada tipo de publicação, o painel tem dois espaços para poder manter um PDF em vigor e preparar o seguinte. Os períodos do mesmo tipo não se podem sobrepor. A validade inclui as datas inicial e final em `Europe/Lisbon`. A página pública lê o calendário do snapshot; à entrada de cada PDF, a função confirma a validade e a versão. O painel autenticado consegue abrir os PDFs fora do período para os preparar. Uma ligação direta ao Blob público já obtida anteriormente pode continuar a abrir o PDF.
+
+Na Preview, validar as duas publicações com PDFs sintéticos, datas ativas e datas futura/passada, incluindo o menu móvel, a consulta autenticada e o download público. Na newsletter, guardar um rascunho com uma imagem e um PDF, retirar um anexo e confirmar que o .eml de um teste anterior ainda o contém. Para validar o SMTP, usar a caixa interna configurada para a Preview e repor o modo local depois do teste.

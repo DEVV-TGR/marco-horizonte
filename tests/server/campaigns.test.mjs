@@ -6,6 +6,8 @@ import test from 'node:test';
 import { handle } from '../../server/app.js';
 import { createSession, passwordRecord } from '../../server/auth.js';
 import { markUncertain, readText, SendError, settleCampaigns } from '../../server/communications/mail.js';
+import { saveCampaign, sendCampaign } from '../../server/communications/campaigns.js';
+import { purge } from '../../server/maintenance.js';
 import { unsubscribeToken } from '../../server/communications/newsletter.js';
 import { loadConfig } from '../../server/config.js';
 import { createTestDb } from './helpers/db.mjs';
@@ -126,7 +128,7 @@ test('GET /api/communications devolve o mesmo JSON do Python (datas em segundos,
   assert.equal(data.submissions[0].filename, null);
   assert.deepEqual(data.subscribers[0], { id: hex(91), email: 'pessoa1@example.test', status: 'active', created: (NOW - 1000) / 1000, confirmed: (NOW - 1000) / 1000, withdrawn: null, version: '2026-12-14' });
   assert.deepEqual(data.mail, [{ id: hex(5), recipient: 'x@example.test', subject: 'Assunto', state: 'failed', created: NOW / 1000, error: 'Erro', campaign: null, submission: hex(1) }]);
-  assert.deepEqual(data.campaigns, [{ id: campaign, subject: 'Novidades de dezembro', body: 'Há novidades nas lojas.', flyer: 0, state: 'draft', created: NOW / 1000 }]);
+  assert.deepEqual(data.campaigns, [{ id: campaign, subject: 'Novidades de dezembro', body: 'Há novidades nas lojas.', flyer: 0, state: 'draft', attachments: [], created: NOW / 1000 }]);
   assert.deepEqual(data.counts, { active: 1, pending: 1, unsubscribed: 1 });
 });
 
@@ -579,4 +581,117 @@ test('o preheader corta por pontos de código: um emoji no limite não fica part
   assert.ok(!html.includes('�'));
   assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(html));
   assert.ok(html.includes(`${'a'.repeat(99)}😀`));
+});
+
+test('anexos privados entram no teste e na campanha sem copiar os bytes para cada linha da fila', async () => {
+  const { db, token, blob, deps, post, mails, call } = await setup();
+  await subscriber(db, 1);
+  await subscriber(db, 2);
+  const submit = async (draft, file) => {
+    const body = new FormData();
+    body.set('draft', JSON.stringify(draft));
+    if (file) body.append('files', file);
+    return handle(new Request(`${ORIGIN}/api/communications/campaign`, {
+      method: 'POST', headers: { origin: ORIGIN, cookie: `mh_panel_session=${token}` }, body
+    }), deps);
+  };
+  const draftFields = { subject: 'Anexos da newsletter', body: 'Ofertas do dia' };
+  const rejected = await submit(draftFields, new File(['inválido'], 'ofertas.pdf', { type: 'application/pdf' }));
+  assert.equal(rejected.status, 400);
+  const saved = await submit(draftFields, new File([PDF], 'ofertas.pdf', { type: 'application/pdf' }));
+  assert.equal(saved.status, 200);
+  const { id, attachments } = await saved.json();
+  assert.equal(attachments.length, 1);
+  assert.deepEqual([...blob.privado.files.keys()], [`newsletter/anexos/${attachments[0].id}`]);
+  assert.equal((await post('/api/communications/test', { id })).status, 200);
+  assert.equal((await post('/api/communications/send', { id })).status, 200);
+  const rows = await mails();
+  assert.equal(rows.length, 3);
+  for (const row of rows) {
+    assert.equal(row.mime.includes(PDF.toString('base64')), false);
+    assert.deepEqual(row.attachment_delivery.files, attachments);
+    const response = await call('GET', `/api/communications/mail/${row.id}`);
+    assert.equal(response.status, 200);
+    const mime = await response.text();
+    assert.match(mime, /multipart\/mixed/);
+    assert.match(mime, /filename=ofertas\.pdf/);
+    assert.ok(mime.includes(PDF.toString('base64')));
+    assert.equal(!!linkToken(parseMail(Buffer.from(mime)).text, 'unsubscribe'), !!row.subscriber_id);
+  }
+  assert.equal((await post('/api/communications/campaign', { ...draftFields, id, keep: [] })).status, 400);
+});
+
+const PNG = Buffer.from('89504e470d0a1a0a00000000', 'hex');
+const JPG = Buffer.from('ffd8ffe000000000', 'hex');
+const attachmentFiles = () => [
+  new File([PDF], 'ofertas.pdf', { type: 'application/pdf' }),
+  new File([PNG], 'cartaz.png', { type: 'image/png' }),
+  new File([JPG], 'loja.jpg', { type: 'image/jpeg' })
+];
+
+test('rascunho mantém e retira anexos; o .eml anterior e a limpeza respeitam as referências da fila', async () => {
+  const { db, deps, call, blob, mails } = await setup();
+  const data = { subject: 'Anexos de teste', body: 'Conteúdo sintético' };
+  const id = await saveCampaign(deps, data, attachmentFiles());
+  const original = (await db.query('SELECT attachments FROM campaigns WHERE id = $1', [id])).rows[0].attachments;
+  assert.equal(original.length, 3);
+  await saveCampaign(deps, { ...data, id });
+  assert.deepEqual((await db.query('SELECT attachments FROM campaigns WHERE id = $1', [id])).rows[0].attachments, original);
+  await sendCampaign(deps, { id }, { test: true });
+  const [mail] = await mails();
+  await saveCampaign(deps, { ...data, id, keep: [] });
+  assert.deepEqual((await db.query('SELECT attachments FROM campaigns WHERE id = $1', [id])).rows[0].attachments, []);
+  const response = await call('GET', `/api/communications/mail/${mail.id}`);
+  assert.equal(response.status, 200);
+  const mime = await response.text();
+  for (const [name, content] of [['ofertas.pdf', PDF], ['cartaz.png', PNG], ['loja.jpg', JPG]]) {
+    assert.ok(mime.includes(`filename=${name}`));
+    assert.ok(mime.includes(content.toString('base64')));
+  }
+  // Os ficheiros já passaram a margem de uma hora; só as referências os protegem.
+  for (const file of blob.privado.files.values()) file.uploadedAt = new Date(NOW - 2 * 3600000);
+  assert.equal((await purge(deps, NOW)).orphanAttachments, 0);
+  assert.equal(blob.privado.files.size, 3);
+  await db.query('DELETE FROM mail WHERE id = $1', [mail.id]);
+  assert.equal((await purge(deps, NOW)).orphanAttachments, 3);
+  assert.equal(blob.privado.files.size, 0);
+});
+
+test('retry recupera os anexos originais depois de alterar o rascunho e falhar a leitura do Blob', async () => {
+  const { db, deps, blob, transport, post, pending, mails } = await setup({ ...devEnv, ...SMTP, MH_TEST_EMAIL: 'equipa@example.test' });
+  const data = { subject: 'Teste retry', body: 'Conteúdo sintético' };
+  const id = await saveCampaign(deps, data, attachmentFiles().slice(0, 2));
+  blob.privado.failNext = 'get';
+  await sendCampaign(deps, { id }, { test: true });
+  await Promise.all(pending);
+  const [failed] = await mails();
+  assert.equal(failed.state, 'failed');
+  assert.equal(transport.sent.length, 0);
+  await saveCampaign(deps, { ...data, id, keep: [] }, [attachmentFiles()[2]]);
+  assert.equal((await post('/api/communications/retry', { id: failed.id })).status, 200);
+  await Promise.all(pending);
+  assert.equal(transport.sent.length, 1);
+  const raw = transport.sent[0].raw.toString();
+  assert.ok(raw.includes(PDF.toString('base64')));
+  assert.ok(raw.includes(PNG.toString('base64')));
+  assert.ok(!raw.includes('filename=loja.jpg'));
+  assert.equal((await mails())[0].state, 'sent');
+  assert.equal((await mails())[0].attachment_delivery, null);
+  assert.equal((await db.query('SELECT state FROM campaigns WHERE id = $1', [id])).rows[0].state, 'draft');
+});
+
+test('limites dos anexos incluem os ficheiros mantidos e aceitam exatamente 2 MiB', async () => {
+  const { deps, db, blob } = await setup();
+  const data = { subject: 'Limites', body: 'Conteúdo sintético' };
+  const pdf = size => new File([PDF, Buffer.alloc(size - PDF.length)], 'limite.pdf', { type: 'application/pdf' });
+  await assert.rejects(saveCampaign(deps, data, [...attachmentFiles(), attachmentFiles()[0]]), /3 anexos/);
+  await assert.rejects(saveCampaign(deps, data, [pdf(2 * 1024 * 1024 + 1)]), /2 MiB/);
+  await assert.rejects(saveCampaign(deps, data, [new File([''], 'vazio.png', { type: 'image/png' })]), /2 MiB/);
+  assert.equal(blob.privado.files.size, 0);
+  const id = await saveCampaign(deps, data, [pdf(2 * 1024 * 1024)]);
+  await assert.rejects(saveCampaign(deps, { ...data, id }, [attachmentFiles()[1]]), /2 MiB/);
+  const [{ attachments }] = (await db.query('SELECT attachments FROM campaigns WHERE id = $1', [id])).rows;
+  assert.equal(attachments.length, 1);
+  assert.equal(attachments[0].size, 2 * 1024 * 1024);
+  assert.equal(blob.privado.files.size, 1);
 });

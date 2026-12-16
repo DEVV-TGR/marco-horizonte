@@ -58,3 +58,9 @@ Eliminar um pedido elimina o CV e os e-mails ligados ainda guardados. Cópias re
 O formulário é um canal complementar ao Livro de Reclamações. Mantêm-se o acesso destacado ao portal e as pendências de identificação dos operadores, registos, fornecedores e revisão das políticas. A fonte pública é `conteudo/base/legal.json`, servida como `/data/legal.json`; não coloque aí contas, contratos privados ou segredos.
 
 As fontes e decisões de enquadramento já registadas estão em [ENQUADRAMENTO-LEGAL.md](ENQUADRAMENTO-LEGAL.md). Esta atualização descreve a implementação técnica; não aprova a informação legal nem abre o serviço ao público.
+
+## Anexos de campanhas
+
+O editor aceita até três ficheiros PDF, PNG ou JPG, com um máximo de 2 MiB no total. Os anexos seguem como ficheiros no e-mail de teste e no envio da campanha. O painel permite preservar ou retirar os anexos ao editar um rascunho. Em modo local, o ficheiro `.eml` inclui os anexos.
+
+O Blob privado guarda cada ficheiro uma vez. O Postgres guarda os metadados e as referências de cada envio, incluindo as dos testes de rascunhos que entretanto foram editados. As referências de envios concluídos são libertadas; o cron remove ficheiros sem referências após uma hora. Enquanto uma campanha ou um envio conservado referenciar um ficheiro, o cron preserva-o.

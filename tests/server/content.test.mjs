@@ -434,7 +434,7 @@ test('/data/folheto-publicado.pdf: 404 sem folheto; 302 para o Blob quando há f
   const pdf = await handle(req('GET', '/data/folheto-publicado.pdf'), { ...deps, db: depsWithoutDb().db });
   assert.equal(pdf.status, 302);
   assert.equal(pdf.headers.get('location'), url);
-  assert.equal(pdf.headers.get('cache-control'), PUBLIC_CACHE);
+  assert.equal(pdf.headers.get('cache-control'), 'no-store');
   const flyer = await (await call('GET', '/data/folheto.json', { auth: false })).json();
   assert.deepEqual(flyer, { ...BASE.flyer, ...metadata });
   assert.deepEqual(await (await call('GET', '/api/flyer')).json(), { flyer: metadata });

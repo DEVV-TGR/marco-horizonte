@@ -4,6 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { CommunicationError, emailAddress, field } from './fields.js';
 import { LOCAL_DESTINATION, ready } from './forms.js';
 import { dispatchSoon, enqueue, smtpConfigured } from './mail.js';
+import { inspectAttachments, selectAttachments, writeAttachments } from './attachments.js';
 import { unsubscribeToken } from './newsletter.js';
 
 const ID = /^[0-9a-f]{32}$/;
@@ -16,7 +17,7 @@ const at = ms => ms / 1000;
 const tokenHash = value => createHash('sha256').update(value).digest('hex');
 
 /** Guarda (ou altera) um rascunho. Só um rascunho pode ser alterado. @returns {Promise<string>} id */
-export async function saveCampaign(deps, data) {
+export async function saveCampaign(deps, data, files = []) {
   const subject = field(data, 'subject', 160);
   if (subject.includes('\n')) throw new CommunicationError('O assunto deve ocupar uma única linha.');
   const body = field(data, 'body', 12000);
@@ -24,14 +25,18 @@ export async function saveCampaign(deps, data) {
   // Como o `data.get('id') or secrets.token_hex(16)` do Python: sem id (ou vazio) é uma campanha nova.
   const id = data.id ? data.id : randomBytes(16).toString('hex');
   if (typeof id !== 'string' || !ID.test(id)) throw new CommunicationError('Campanha inválida.');
+  const added = await inspectAttachments(files);
   await deps.db.transaction(async tx => {
-    const { rows } = await tx.query('SELECT state FROM campaigns WHERE id = $1 FOR UPDATE', [id]);
+    await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`newsletter:${id}`]);
+    const { rows } = await tx.query('SELECT state, attachments FROM campaigns WHERE id = $1 FOR UPDATE', [id]);
     if (rows[0] && rows[0].state !== 'draft') throw new CommunicationError('Uma campanha enviada já não pode ser alterada.');
+    const attachments = selectAttachments(rows[0]?.attachments ?? [], data.keep, added);
+    if (added.length) await writeAttachments(deps.blob.privado, added);
     // Como o INSERT OR REPLACE do Python: a data passa a ser a da última gravação.
     await tx.query(
-      `INSERT INTO campaigns (id, subject, body, flyer, state, created_at) VALUES ($1, $2, $3, $4, 'draft', to_timestamp($5::float8))
-       ON CONFLICT (id) DO UPDATE SET subject = EXCLUDED.subject, body = EXCLUDED.body, flyer = EXCLUDED.flyer, created_at = EXCLUDED.created_at`,
-      [id, subject, body, flyer, at(deps.now())]
+      `INSERT INTO campaigns (id, subject, body, flyer, state, created_at, attachments) VALUES ($1, $2, $3, $4, 'draft', to_timestamp($5::float8), $6::jsonb)
+       ON CONFLICT (id) DO UPDATE SET subject = EXCLUDED.subject, body = EXCLUDED.body, flyer = EXCLUDED.flyer, created_at = EXCLUDED.created_at, attachments = EXCLUDED.attachments`,
+      [id, subject, body, flyer, at(deps.now()), JSON.stringify(attachments)]
     );
   });
   return id;
@@ -58,7 +63,7 @@ export async function sendCampaign(deps, data, { test = false } = {}) {
   const id = data.id;
   if (typeof id !== 'string' || !ID.test(id)) throw new CommunicationError(NOT_SAVED);
   const mailIds = await deps.db.transaction(async tx => {
-    const { rows: [campaign] } = await tx.query('SELECT subject, body, flyer, state FROM campaigns WHERE id = $1 FOR UPDATE', [id]);
+    const { rows: [campaign] } = await tx.query('SELECT subject, body, flyer, state, attachments FROM campaigns WHERE id = $1 FOR UPDATE', [id]);
     if (!campaign || (!test && campaign.state !== 'draft')) throw new CommunicationError(NOT_SAVED);
     let audience;
     if (test) {
@@ -106,6 +111,7 @@ export async function sendCampaign(deps, data, { test = false } = {}) {
         body: campaign.body + suffix + footer,
         html,
         campaignId: id,
+        attachments: campaign.attachments,
         subscriberId: person.id
       }));
     }

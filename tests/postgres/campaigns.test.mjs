@@ -12,6 +12,7 @@ import { loadConfig } from '../../server/config.js';
 import { startPostgres } from '../server/helpers/postgres.mjs';
 import { devEnv } from '../server/helpers/request.mjs';
 import { createHash } from 'node:crypto';
+import { writeFlyer } from '../../server/content/repository.js';
 
 const hex = n => String(n).padStart(32, '0');
 
@@ -26,6 +27,39 @@ async function postgres(t) {
   await applyMigrations(db, 'db/migrations');
   return { db, pool };
 }
+
+test('publicações simultâneas do mesmo tipo nunca gravam períodos sobrepostos', { timeout: 15000 }, async t => {
+  const { db } = await postgres(t);
+  for (const pair of [[1, 2], [3, 4]]) {
+    const save = id => db.transaction(tx => writeFlyer(tx, {
+      metadata: { inicio: '2026-12-15', fim: '2026-12-16' },
+      url: `https://teste.public.blob.vercel-storage.com/folhetos/${id}.pdf`,
+      pathname: `folhetos/${id}.pdf`
+    }, Date.now(), id));
+    const results = await Promise.allSettled(pair.map(save));
+    assert.equal(results.filter(result => result.status === 'fulfilled').length, 1);
+    assert.match(results.find(result => result.status === 'rejected').reason.message, /datas coincidem/);
+  }
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM flyer')).rows[0].n, 2);
+});
+
+test('0005 e 0006 preservam os dados existentes e a segunda aplicação não altera nada', { timeout: 15000 }, async t => {
+  const { db } = await postgres(t);
+  await db.query('ALTER TABLE flyer DROP CONSTRAINT flyer_id_check; ALTER TABLE flyer ADD CONSTRAINT flyer_id_check CHECK (id = 1)');
+  await db.query('ALTER TABLE campaigns DROP COLUMN attachments; ALTER TABLE mail DROP COLUMN attachment_delivery');
+  await db.query("DELETE FROM schema_migrations WHERE version IN ('0005_publicacoes', '0006_anexos_newsletter')");
+  await db.query("INSERT INTO flyer (id, metadata, blob_url, blob_pathname) VALUES (1, '{\"titulo\":\"Existente\"}', 'https://example.test/atual.pdf', 'folhetos/atual.pdf')");
+  await db.query("INSERT INTO campaigns (id, subject, body, state) VALUES ($1, 'Existente', 'Corpo', 'draft')", [hex(1)]);
+  await db.query("INSERT INTO mail (id, recipient, subject, mime, state) VALUES ($1, 'equipa@example.test', 'Existente', $2, 'queued')", [hex(2), Buffer.from('MIME existente')]);
+  assert.deepEqual(await applyMigrations(db, 'db/migrations'), ['0005_publicacoes', '0006_anexos_newsletter']);
+  assert.deepEqual((await db.query('SELECT metadata, blob_pathname FROM flyer')).rows, [{ metadata: { titulo: 'Existente' }, blob_pathname: 'folhetos/atual.pdf' }]);
+  assert.deepEqual((await db.query('SELECT subject, attachments FROM campaigns')).rows, [{ subject: 'Existente', attachments: [] }]);
+  const [mail] = (await db.query('SELECT mime, state, attachment_delivery FROM mail')).rows;
+  assert.equal(mail.mime.toString(), 'MIME existente');
+  assert.equal(mail.state, 'queued');
+  assert.equal(mail.attachment_delivery, null);
+  assert.deepEqual(await applyMigrations(db, 'db/migrations'), []);
+});
 
 test('duas ligações PostgreSQL: os últimos cancelamentos simultâneos fecham a campanha', { timeout: 15000 }, async t => {
   const { db } = await postgres(t);

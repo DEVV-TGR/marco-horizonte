@@ -236,14 +236,38 @@ assert.equal(redirect('pagina=outro'),null);
 assert.equal(new URL(redirect('pagina=encontrar&morada=https%3A%2F%2Fexample.com&next=https%3A%2F%2Fexample.com'),'http://localhost/').origin,'http://localhost');
 assert.equal(vm.runInContext(`navigationHref('?pagina=lojas')`,context),'./#lojas');
 assert.equal(vm.runInContext(`navigationHref('?pagina=encontrar')`,context),'./#lojas');
-assert.deepEqual([...vm.runInContext('orderedNavigation().map(item=>navigationHref(item.href))',context)],['./#sobre','./#folheto','./#lojas','./#contactos','/trabalhe-connosco/']);
+assert.deepEqual([...vm.runInContext('orderedNavigation().map(item=>navigationHref(item.href))',context)],['./#sobre','./#folheto','./#promocoes-especiais','./#lojas','./#contactos','/trabalhe-connosco/']);
 
+vm.runInContext('cfg.contentMode = "server"', context);
 context.archive = JSON.parse(fs.readFileSync('conteudo/base/folheto.json')).demo;
 context.leafletActive = value => utilities.leafletActive(value, new Date('2026-12-02T12:00:00Z'));
-const archive = vm.runInContext('flyer={demo:archive}; currentFlyer()',context);
-assert.equal(archive.exemplo,true);
-assert.equal(fs.readFileSync('public/'+archive.caminho).subarray(0,5).toString(),'%PDF-');
-assert.equal(vm.runInContext('flyer={demo:archive,caminho:"data/folheto-publicado.pdf",inicio:"2026-12-01",fim:"2026-12-03"}; currentFlyer().caminho',context),'data/folheto-publicado.pdf');
+assert.equal(vm.runInContext('publicationSchedule=[archive]; currentPublication("folheto")',context),undefined);
+vm.runInContext(`publicationSchedule = [
+ {id: 1, caminho: "terminou.pdf", inicio: "2026-12-01", fim: "2026-12-01"},
+ {id: 2, caminho: "folheto.pdf", inicio: "2026-12-02", fim: "2026-12-02"},
+ {id: 3, caminho: "agendada.pdf", inicio: "2026-12-03", fim: "2026-12-04"},
+ {id: 4, caminho: "especial.pdf", inicio: "2026-12-01", fim: "2026-12-02"},
+]`,context);
+assert.equal(vm.runInContext('currentPublication("folheto").caminho',context),'folheto.pdf');
+assert.equal(vm.runInContext('currentPublication("promocoes-especiais").caminho',context),'especial.pdf');
+
+// Os mesmos pontos de inserção servem a navegação de desktop e o menu móvel.
+element('#app').querySelector = element;
+for (const activeIds of [[], [2], [4], [2, 4], []]) {
+ vm.runInContext(`publicationSchedule = ${JSON.stringify(activeIds.map(id => ({
+  id, titulo: 'Publicação de teste', caminho: `teste-${id}.pdf`, inicio: '2026-12-02', fim: '2026-12-02'
+ })))}; syncPublications();`, context);
+ for (const [section, id] of [['folheto', 2], ['promocoes-especiais', 4]]) {
+  const active = activeIds.includes(id);
+  const nav = element(`[data-publication-nav="${section}"]`).innerHTML;
+  const hero = element(`[data-publication-hero="${section}"]`).innerHTML;
+  const content = element(`[data-publication-content="${section}"]`).innerHTML;
+  assert.equal(nav.includes(`href="./#${section}"`), active);
+  assert.equal(hero.includes(`data-flyer="${section}"`), active);
+  assert.equal(content.includes(`id="${section}"`), active);
+  assert.equal(content.includes(`data-flyer="${section}"`), active);
+ }
+}
 
 // Check the real Leaflet construction policy rather than mirroring its fit calculation.
 const leafletCalls={icons:[],popups:[],fits:[]};

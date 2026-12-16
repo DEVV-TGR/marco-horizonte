@@ -2,11 +2,12 @@
 // Referência histórica ao backend removido: Porta Communications.dashboard e as rotas privadas de backend/http.py (_communications_get, _communications_post).
 // Todas as rotas exigem sessão; o 401 vem antes de ler o corpo, como no Python.
 import { requireSession } from '../auth.js';
-import { json, readJson } from '../http.js';
+import { json, readJson, readMultipart } from '../http.js';
+import { CAMPAIGN_MULTIPART_LIMIT } from './attachments.js';
 import { saveCampaign, sendCampaign } from './campaigns.js';
 import { CommunicationError } from './fields.js';
 import { publicConfig, publicRequest } from './forms.js';
-import { dispatchSoon, readText } from './mail.js';
+import { deliveryMime, dispatchSoon, readText } from './mail.js';
 
 const ID = /^[0-9a-f]{32}$/;
 const BODY_LIMIT = 64 * 1024;
@@ -25,7 +26,7 @@ export async function dashboard(deps) {
               FROM subscribers ORDER BY created_at DESC, id DESC LIMIT 200`),
     db.query(`SELECT id, recipient, subject, state, ${EPOCH('created_at')} AS created, error, campaign_id AS campaign, submission_id AS submission
               FROM mail ORDER BY created_at DESC, id DESC LIMIT 100`),
-    db.query(`SELECT id, subject, body, flyer, state, ${EPOCH('created_at')} AS created FROM campaigns ORDER BY created_at DESC, id DESC LIMIT 50`),
+    db.query(`SELECT id, subject, body, flyer, state, attachments, ${EPOCH('created_at')} AS created FROM campaigns ORDER BY created_at DESC, id DESC LIMIT 50`),
     db.query('SELECT status, count(*)::int AS n FROM subscribers GROUP BY status')
   ]);
   return {
@@ -72,11 +73,16 @@ async function readMail(request, deps, { id }) {
   const session = await requireSession(request, deps);
   if (session instanceof Response) return session;
   if (!ID.test(id)) return unavailable();
-  const { rows } = await deps.db.query("SELECT subject, mime FROM mail WHERE id = $1 AND state = 'local' AND mime IS NOT NULL", [id]);
+  const { rows } = await deps.db.query("SELECT subject, mime, attachment_delivery FROM mail WHERE id = $1 AND state = 'local' AND mime IS NOT NULL", [id]);
   if (rows.length === 0) return unavailable();
   const { subject, mime } = rows[0];
   if (new URL(request.url).search === '?preview=1') return json(200, { subject, body: readText(mime) || 'Sem conteúdo de texto.' });
-  return attachment(mime, 'message/rfc822', 'mensagem.eml', mime.length);
+  try {
+    const raw = await deliveryMime(deps, rows[0]);
+    return attachment(raw, 'message/rfc822', 'mensagem.eml', raw.length);
+  } catch {
+    return json(503, { error: 'Não foi possível recuperar os anexos da mensagem.' });
+  }
 }
 
 function submissionId(data) {
@@ -135,6 +141,28 @@ function action(run) {
   };
 }
 
+async function saveDraft(request, deps) {
+  const session = await requireSession(request, deps);
+  if (session instanceof Response) return session;
+  return publicRequest(async () => {
+    const save = async (data, files) => {
+      const id = await saveCampaign(deps, data, files);
+      const { rows } = await deps.db.query('SELECT attachments FROM campaigns WHERE id = $1', [id]);
+      return { id, attachments: rows[0].attachments };
+    };
+    if (!request.headers.get('content-type')?.toLowerCase().startsWith('multipart/form-data;')) {
+      return save(await readJson(request, BODY_LIMIT, deps.config));
+    }
+    const form = await readMultipart(request, CAMPAIGN_MULTIPART_LIMIT, deps.config);
+    const payload = form.get('draft');
+    if (typeof payload !== 'string' || payload.length > BODY_LIMIT) throw new CommunicationError(INVALID_REQUEST);
+    let data;
+    try { data = JSON.parse(payload); } catch { throw new CommunicationError(INVALID_REQUEST); }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new CommunicationError(INVALID_REQUEST);
+    return save(data, form.getAll('files'));
+  });
+}
+
 async function readDashboard(request, deps) {
   const session = await requireSession(request, deps);
   if (session instanceof Response) return session;
@@ -145,7 +173,7 @@ export const dashboardRoutes = [
   ['GET', '/api/communications', readDashboard],
   ['GET', '/api/communications/cv/:id', downloadCv],
   ['GET', '/api/communications/mail/:id', readMail],
-  ['POST', '/api/communications/campaign', action(async (deps, data) => ({ id: await saveCampaign(deps, data) }))],
+  ['POST', '/api/communications/campaign', saveDraft],
   ['POST', '/api/communications/test', action((deps, data) => sendCampaign(deps, data, { test: true }))],
   ['POST', '/api/communications/send', action((deps, data) => sendCampaign(deps, data))],
   ['POST', '/api/communications/delete', action(deleteSubmission)],

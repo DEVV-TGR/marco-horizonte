@@ -15,6 +15,7 @@ async function send(path, init) {
   } finally { clearTimeout(timer); }
 }
 export function api(path, body) {
+  if (typeof FormData !== 'undefined' && body instanceof FormData) return send(path, { body });
   return send(path, { headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
 }
 function feedback(form, message, error = false) {

@@ -19,7 +19,7 @@ const NOW = Date.parse('2026-12-09T10:00:00Z');
 const ORIGIN = 'https://marcohorizonte.pt';
 const MB = 1024 * 1024;
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj <</Type /Catalog>> endobj\n2 0 obj <</Type /Page>> endobj\n%%EOF\n');
-const FLYER = { titulo: 'Folheto de teste', inicio: '2026-10-13', fim: '2026-10-20', nomeFicheiro: 'folheto.pdf', paginas: 1 };
+const FLYER = { titulo: 'Folheto de teste', inicio: '2026-12-08', fim: '2026-12-09', nomeFicheiro: 'folheto.pdf', paginas: 1 };
 const ACTIVE = 'Use um PDF sem scripts, anexos ou ações automáticas.';
 const PENDING_MISSING = 'O PDF enviado já não está disponível. Envie-o novamente.';
 let counter = 0;
@@ -372,4 +372,76 @@ test('Blob em baixo ao ler ou copiar o pendente: 503 e nada gravado', async (t) 
   }
   assert.equal(await getFlyer(db), null);
   assert.deepEqual(published(), []);
+});
+
+test('folheto agendado e promoções escolhem datas em Lisboa e mantêm os PDFs independentes', async () => {
+  const { call, publish, upload, deps, published } = await setup();
+  assert.equal((await publish()).status, 200);
+  const save = async (id, inicio, fim) => call('PUT', `/api/flyer?id=${id}`, {
+    body: { flyer: { ...FLYER, inicio, fim }, pathname: await upload() }
+  });
+  assert.equal((await save(2, '2026-12-09', '2026-12-10')).status, 400);
+  assert.equal((await save(2, '2026-12-10', '2026-12-11')).status, 200);
+  assert.equal((await save(3, '2026-12-09', '2026-12-10')).status, 200);
+  assert.equal(published().length, 3);
+
+  const get = path => handle(req('GET', path), { ...deps, db: undefined });
+  const calendar = await (await get('/data/folheto.json?calendario')).json();
+  assert.deepEqual(calendar.map(entry => entry.id), [1, 2, 3]);
+  const paths = calendar.map(entry => `/${entry.caminho}`);
+  const statuses = async () => Promise.all(paths.map(async path => (await get(path)).status));
+  deps.now = () => Date.parse('2026-12-09T23:59:59Z');
+  assert.deepEqual(await statuses(), [302, 404, 302]);
+  deps.now = () => Date.parse('2026-12-10T00:00:00Z');
+  assert.deepEqual(await statuses(), [404, 302, 302]);
+  deps.now = () => Date.parse('2026-12-12T00:00:00Z');
+  assert.deepEqual(await statuses(), [404, 404, 404]);
+  deps.now = () => NOW;
+  assert.equal((await call('GET', '/api/flyer/pdf?id=2')).status, 302);
+  assert.equal((await call('GET', '/api/flyer/pdf?id=3', { auth: false })).status, 401);
+});
+
+test('no verão a validade pública muda à meia-noite de Lisboa e uma versão anterior nunca abre', async () => {
+  const { call, publish, deps } = await setup();
+  const summer = { ...FLYER, inicio: '2026-07-01', fim: '2026-07-01' };
+  assert.equal((await publish(summer)).status, 200);
+  const publicGet = path => handle(req('GET', path), { ...deps, db: undefined });
+  const path = async () => '/' + (await (await publicGet('/data/folheto.json?calendario')).json())[0].caminho;
+  const first = await path();
+  for (const [instant, status] of [
+    ['2026-06-30T22:59:59.999Z', 404],
+    ['2026-06-30T23:00:00.000Z', 302],
+    ['2026-07-01T22:59:59.999Z', 302],
+    ['2026-07-01T23:00:00.000Z', 404]
+  ]) {
+    deps.now = () => Date.parse(instant);
+    const response = await publicGet(first);
+    assert.equal(response.status, status, instant);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+  }
+  deps.now = () => NOW;
+  assert.equal((await call('GET', '/api/flyer/pdf')).status, 302, 'o painel abre publicações agendadas');
+  assert.equal((await publish({ ...summer, titulo: 'Nova versão' })).status, 200);
+  deps.now = () => Date.parse('2026-07-01T12:00:00Z');
+  assert.equal((await publicGet(first)).status, 404);
+  assert.equal((await publicGet(await path())).status, 302);
+  // Mantém a sessão válida para isolar a consulta autenticada da validade comercial.
+  deps.now = () => NOW;
+  assert.equal((await publish({ ...FLYER, inicio: '2026-12-01', fim: '2026-12-02' })).status, 200);
+  assert.equal((await publicGet(await path())).status, 404);
+  assert.equal((await call('GET', '/api/flyer/pdf')).status, 302, 'o painel abre publicações terminadas');
+});
+
+test('promoções recusam sobreposição inclusiva sem afetar o folheto nem os PDFs existentes', async () => {
+  const { call, upload, publish, published, db } = await setup();
+  assert.equal((await publish()).status, 200);
+  const save = async (id, inicio, fim) => call('PUT', `/api/flyer?id=${id}`, {
+    body: { flyer: { ...FLYER, inicio, fim }, pathname: await upload() }
+  });
+  assert.equal((await save(3, '2026-12-08', '2026-12-09')).status, 200);
+  const before = published();
+  assert.equal((await save(4, '2026-12-09', '2026-12-10')).status, 400);
+  assert.deepEqual(published(), before);
+  assert.equal(await getFlyer(db, 4), null);
+  assert.equal((await save(4, '2026-12-10', '2026-12-11')).status, 200);
 });

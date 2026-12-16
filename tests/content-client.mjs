@@ -47,7 +47,7 @@ const context = vm.createContext({
       if (options.method === 'DELETE') sharedPDF = null;
       return response({ flyer: sharedPDF });
     }
-    if (path === '/data/folheto-publicado.pdf') return { ok: true, blob: async () => localPDF.blob };
+    if (path === '/api/flyer/pdf?id=1') return { ok: true, blob: async () => localPDF.blob };
     throw new Error(`Unexpected request: ${path}`);
   }
 });

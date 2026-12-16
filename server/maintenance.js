@@ -21,6 +21,7 @@
 //   PDF do folheto sem dono ................. não é o da base de dados nem o do snapshot, tem mais de 1 h,
 //                                             e o conteúdo não muda há 1 h (a CDN pode ainda servir o snapshot antigo)
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { ATTACHMENT_PREFIX } from './communications/attachments.js';
 import { dispatch, markUncertain, settleCampaigns } from './communications/mail.js';
 import { readSnapshot } from './content/publish.js';
 import { json } from './http.js';
@@ -226,8 +227,9 @@ async function purgeOrphanCvs(deps, now) {
 /** Caminho no Blob público do PDF para que o snapshot publicado aponta, ou null. Lança se não o conseguir ler. */
 async function publishedFlyer(deps) {
   // A mesma leitura que serve /data/folheto-publicado.pdf: o PDF que o site está mesmo a mostrar.
-  const url = (await readSnapshot(deps))?.pdf?.url;
-  return url ? decodeURIComponent(new URL(url).pathname.slice(1)) : null;
+  const snapshot = await readSnapshot(deps);
+  const urls = [snapshot?.pdf?.url, ...(snapshot?.publications ?? []).map(entry => entry.url)];
+  return urls.filter(Boolean).map(url => decodeURIComponent(new URL(url).pathname.slice(1)));
 }
 
 /**
@@ -237,19 +239,37 @@ async function publishedFlyer(deps) {
 async function purgeOrphanFlyers(deps, now) {
   const published = await publishedFlyer(deps);
   const { rows: [state] } = await deps.db.query(
-    `SELECT (SELECT blob_pathname FROM flyer WHERE id = 1) AS current,
+    `SELECT ARRAY(SELECT blob_pathname FROM flyer) AS current,
             COALESCE((SELECT updated_at >= to_timestamp($1::float8) FROM content_state WHERE id = 1), false) AS recent`,
     [at(now - RETENTION.orphanFiles)]
   );
   if (state.recent) return 0;
-  const keep = new Set([state.current, published].filter(Boolean));
+  const keep = new Set([...state.current, ...published]);
   const files = await olderThan(deps.blob.publico, 'folhetos/', now - RETENTION.orphanFiles);
   const orphans = files.map(file => file.pathname).filter(pathname => FILE_FLYER.test(pathname) && !keep.has(pathname));
   await deleteBlobs(deps.blob.publico, orphans);
   return orphans.length;
 }
 
+async function purgeOrphanAttachments(deps, now) {
+  const files = await olderThan(deps.blob.privado, ATTACHMENT_PREFIX, now - RETENTION.orphanFiles);
+  const ids = files.map(file => file.pathname.slice(ATTACHMENT_PREFIX.length)).filter(id => /^[0-9a-f]{32}$/.test(id));
+  if (!ids.length) return 0;
+  const { rows } = await deps.db.query(
+    `SELECT item->>'id' AS id FROM campaigns CROSS JOIN LATERAL jsonb_array_elements(attachments) AS item
+     WHERE item->>'id' = ANY($1::text[])
+     UNION
+     SELECT item->>'id' FROM mail CROSS JOIN LATERAL jsonb_array_elements(attachment_delivery->'files') AS item
+     WHERE item->>'id' = ANY($1::text[])`, [ids]
+  );
+  const owned = new Set(rows.map(row => row.id));
+  const orphans = ids.filter(id => !owned.has(id));
+  await deleteBlobs(deps.blob.privado, orphans.map(id => ATTACHMENT_PREFIX + id));
+  return orphans.length;
+}
+
 const RULES = [
+  ['orphanAttachments', purgeOrphanAttachments],
   ['submissions', purgeSubmissions],
   ['mail', purgeMail],
   ['subscribers', purgeSubscribers],

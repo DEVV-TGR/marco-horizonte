@@ -7,10 +7,10 @@ const TABLES = ['schema_migrations', 'accounts', 'sessions', 'rate_limits', 'sto
 
 test('migrações aplicam-se uma vez e são idempotentes', async () => {
   const db = await createEmptyPglite();
-  assert.deepEqual(await applyMigrations(db, MIGRATIONS_DIR), ['0001_inicial', '0002_falhas_campanha', '0003_cursor_limpeza_cv', '0004_recuperar_palavra_passe']);
+  assert.deepEqual(await applyMigrations(db, MIGRATIONS_DIR), ['0001_inicial', '0002_falhas_campanha', '0003_cursor_limpeza_cv', '0004_recuperar_palavra_passe', '0005_publicacoes', '0006_anexos_newsletter']);
   assert.deepEqual(await applyMigrations(db, MIGRATIONS_DIR), []);
   const { rows } = await db.query('SELECT version FROM schema_migrations ORDER BY version');
-  assert.deepEqual(rows, [{ version: '0001_inicial' }, { version: '0002_falhas_campanha' }, { version: '0003_cursor_limpeza_cv' }, { version: '0004_recuperar_palavra_passe' }]);
+  assert.deepEqual(rows, [{ version: '0001_inicial' }, { version: '0002_falhas_campanha' }, { version: '0003_cursor_limpeza_cv' }, { version: '0004_recuperar_palavra_passe' }, { version: '0005_publicacoes' }, { version: '0006_anexos_newsletter' }]);
 });
 
 test('todas as tabelas de A4 existem', async () => {

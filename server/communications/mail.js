@@ -1,3 +1,4 @@
+import { loadAttachments } from './attachments.js';
 // Fila de e-mails: compor e gravar (Tarefa 8) e enviar por SMTP (Tarefa 9).
 // O MIME é composto na hora de pôr em fila, como no Python (enqueue), e fica em `mail.mime` até ser enviado.
 //
@@ -32,7 +33,7 @@ function senderDomain(from) {
  * `renderHtml`, sem o assunto, que vem de `subject`), é multipart/alternative: o texto (igual) e o HTML.
  * @returns {Promise<Buffer>}
  */
-export function compose(config, { id, recipient, subject, body, html = null, replyTo, date }) {
+export function compose(config, { id, recipient, subject, body, html = null, replyTo, date, attachments }) {
   const from = config.mail.from ?? FALLBACK_FROM;
   const message = new MailComposer({
     from,
@@ -41,6 +42,7 @@ export function compose(config, { id, recipient, subject, body, html = null, rep
     text: `${body}\n\n—\n${identity(config)}`,
     ...(html ? { html: renderHtml(config, { subject, ...html }) } : {}),
     date,
+    attachments,
     messageId: `<${id}@${senderDomain(from)}>`,
     ...(replyTo ? { replyTo } : {})
   });
@@ -53,7 +55,7 @@ export function compose(config, { id, recipient, subject, body, html = null, rep
  * MH_REPLY_TO, se estiver definido (o remetente pode ser uma caixa que não recebe).
  * @returns {Promise<string>} o id da linha
  */
-export async function enqueue(tx, deps, { recipient, subject, body, html = null, campaignId = null, subscriberId = null, submissionId = null }) {
+export async function enqueue(tx, deps, { recipient, subject, body, html = null, campaignId = null, subscriberId = null, submissionId = null, attachments = [] }) {
   const to = emailAddress(recipient);
   let replyTo = null;
   if (submissionId) {
@@ -62,14 +64,24 @@ export async function enqueue(tx, deps, { recipient, subject, body, html = null,
   }
   replyTo ??= deps.config.mail.replyTo ?? null;
   const id = randomBytes(16).toString('hex');
-  const mime = await compose(deps.config, { id, recipient: to, subject, body, html, replyTo, date: new Date(deps.now()) });
+  const now = deps.now();
+  const options = { id, recipient: to, subject, body, html, replyTo, date: new Date(now) };
+  const mime = await compose(deps.config, options);
+  const delivery = attachments.length ? JSON.stringify({ options, files: attachments }) : null;
   const state = deps.config.mail.mode === 'local' ? 'local' : 'queued';
   await tx.query(
-    `INSERT INTO mail (id, recipient, subject, mime, state, created_at, campaign_id, subscriber_id, submission_id)
-     VALUES ($1, $2, $3, $4, $5, to_timestamp($6::float8 / 1000.0), $7, $8, $9)`,
-    [id, to, subject, mime, state, deps.now(), campaignId, subscriberId, submissionId]
+    `INSERT INTO mail (id, recipient, subject, mime, state, created_at, campaign_id, subscriber_id, submission_id, attachment_delivery)
+     VALUES ($1, $2, $3, $4, $5, to_timestamp($6::float8 / 1000.0), $7, $8, $9, $10::jsonb)`,
+    [id, to, subject, mime, state, now, campaignId, subscriberId, submissionId, delivery]
   );
   return id;
+}
+
+export async function deliveryMime(deps, row) {
+  const delivery = row.attachment_delivery;
+  if (!delivery) return row.mime;
+  const attachments = await loadAttachments(deps.blob.privado, delivery.files);
+  return compose(deps.config, { ...delivery.options, date: new Date(delivery.options.date), attachments });
 }
 
 // Texto do Python para qualquer falha de envio: nunca os detalhes do servidor (podem ter endereços ou o utilizador).
@@ -195,7 +207,7 @@ async function claim(deps, ids) {
       `UPDATE mail SET state = 'sending', sending_since = to_timestamp($1::float8)
        WHERE id = (SELECT id FROM mail WHERE state = 'queued' AND ($2::text[] IS NULL OR id = ANY($2::text[]))
                    ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)
-       RETURNING id, recipient, mime, campaign_id, subscriber_id`,
+       RETURNING id, recipient, mime, campaign_id, subscriber_id, attachment_delivery`,
       [at(now), ids]
     );
     const row = rows[0];
@@ -204,7 +216,7 @@ async function claim(deps, ids) {
       // O subscritor pode ter cancelado depois de a campanha entrar em fila.
       const { rows: subscriber } = await tx.query('SELECT status FROM subscribers WHERE id = $1', [row.subscriber_id]);
       if (subscriber[0]?.status !== 'active') {
-        await tx.query("UPDATE mail SET state = 'cancelled', mime = NULL WHERE id = $1", [row.id]);
+        await tx.query("UPDATE mail SET state = 'cancelled', mime = NULL, attachment_delivery = NULL WHERE id = $1", [row.id]);
         return { skipped: true, campaign_id: row.campaign_id };
       }
     }
@@ -267,7 +279,10 @@ export async function dispatch(deps, { ids = null, deadlineMs = 20_000, max = 50
     let outcome = 'failed';
     if (row.mime) {
       try {
-        await deps.transport.send({ from, to: row.recipient, raw: row.mime });
+        const raw = await deliveryMime(deps, row).catch(() => {
+          throw new SendError(false);
+        });
+        await deps.transport.send({ from, to: row.recipient, raw });
         outcome = 'sent';
       } catch (error) {
         // Só um SendError com uncertain = false prova que não foi aceite; qualquer outra exceção fica incerta.
@@ -278,7 +293,7 @@ export async function dispatch(deps, { ids = null, deadlineMs = 20_000, max = 50
     }
     // Se esta gravação falhar depois de um envio, a linha fica em sending e passa a uncertain: nunca sai duas vezes.
     if (outcome === 'sent') {
-      await deps.db.query("UPDATE mail SET state = 'sent', mime = NULL, error = NULL WHERE id = $1 AND state = 'sending'", [row.id]);
+      await deps.db.query("UPDATE mail SET state = 'sent', mime = NULL, attachment_delivery = NULL, error = NULL WHERE id = $1 AND state = 'sending'", [row.id]);
       result.sent += 1;
     } else {
       await deps.db.query('UPDATE mail SET state = $2, error = $3 WHERE id = $1 AND state = \'sending\'',
