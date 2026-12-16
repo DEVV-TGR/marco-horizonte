@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-function environment(reduced) {
+function environment(reduced, narrow = false) {
   const frames = new Map(), observers = [], animations = [], scrolls = [];
   let sequence = 0;
   function element(type = '', top = 100) {
@@ -21,21 +21,22 @@ function environment(reduced) {
   }
   const heading = element('h1'), offscreen = element('h2', 1500), excluded = element('h2'); excluded.excluded = true;
   const header = element(), progress = element(), back = element(), root = element(), document = element(), events = element(), media = Object.assign(element(), { matches: reduced });
-  const image = element(), imageContainer = element('', 0), cover = element(), display = element('', 900);
+  const mobile = Object.assign(element(), { matches: narrow });
+  const image = element(), imageContainer = element('.hero-backdrop', 0), cover = element(), display = element('', 900);
   image.parentElement = imageContainer; display.querySelector = () => cover;
   root.querySelector = selector => ({ '.header': header, '.reading-progress': progress, '.back-top': back })[selector];
   root.querySelectorAll = selector => selector.includes('main .eyebrow') ? [heading, offscreen, excluded] : selector.startsWith('.hero-backdrop') ? [image] : selector === '.flyer-display' ? [display] : [];
   document.documentElement = { scrollHeight: 2200 }; document.hidden = false;
   const context = vm.createContext({
-    innerHeight: 844, innerWidth: 390, scrollY: 0, document, window: { scrollTo: options => scrolls.push(options) }, AbortController,
-    addEventListener: events.addEventListener.bind(events), matchMedia: () => media,
+    innerHeight: 844, innerWidth: narrow ? 390 : 1024, scrollY: 0, document, window: { scrollTo: options => scrolls.push(options) }, AbortController,
+    addEventListener: events.addEventListener.bind(events), matchMedia: query => query.includes('max-width') ? mobile : media,
     requestAnimationFrame(callback) { const id = ++sequence; frames.set(id, callback); return id; }, cancelAnimationFrame: id => frames.delete(id),
     IntersectionObserver: class { constructor(callback) { this.callback = callback; this.observed = new Set(); observers.push(this); } observe(node) { this.observed.add(node); } unobserve(node) { this.observed.delete(node); } disconnect() { this.observed.clear(); this.disconnected = true; } },
     ResizeObserver: class { observe() {} disconnect() { this.disconnected = true; } }
   });
   vm.runInContext(fs.readFileSync('public/js/motion.js', 'utf8').replace(/export /g, ''), context);
   const drain = () => { let count = 0; while (frames.size) { if (++count > 100) throw new Error('Animation did not settle'); const [id, callback] = frames.entries().next().value; frames.delete(id); callback(); } };
-  return { context, root, heading, offscreen, excluded, image, cover, media, events, document, animations, observers, frames, progress, back, scrolls, drain };
+  return { context, root, heading, offscreen, excluded, image, cover, media, mobile, events, document, animations, observers, frames, progress, back, scrolls, drain };
 }
 
 const reduced = environment(true);
@@ -77,4 +78,21 @@ animated.events.dispatch('pagehide', { persisted: false });
 assert.equal(animated.frames.size, 0);
 for (const node of [animated.root, animated.document, animated.media, animated.events, animated.back]) for (const listeners of node.listeners.values()) assert.equal(listeners.size, 0);
 assert.equal(animated.root.classList.contains('motion-enabled'), false);
-console.log('Movimento: reduced motion inicial/dinâmico, conteúdo completo, exclusão formulários, pausa hidden, scroll instantâneo e cleanup/BFCache: PASS');
+
+const phone = environment(false, true);
+motion = phone.context.initMotion(phone.root);
+assert.equal(phone.image.attributes['data-motion-parallax'], undefined);
+assert.equal(phone.cover.attributes['data-motion-flyer'], '');
+phone.mobile.matches = false; phone.mobile.dispatch('change');
+assert.equal(phone.image.attributes['data-motion-parallax'], '');
+const visualObserver = phone.observers[1];
+visualObserver.callback([...visualObserver.observed].map(target => ({ target, isIntersecting: true })));
+phone.drain();
+assert(phone.image.properties.has('--motion-y'));
+phone.mobile.matches = true; phone.mobile.dispatch('change');
+phone.drain();
+assert.equal(phone.image.attributes['data-motion-parallax'], undefined);
+assert.equal(phone.image.properties.has('--motion-y'), false);
+assert.equal(phone.cover.attributes['data-motion-flyer'], '');
+motion.destroy();
+console.log('Movimento: reduced motion inicial/dinâmico, conteúdo completo, exclusão formulários, pausa hidden, scroll instantâneo e cleanup/BFCache, capa mobile e mudança de breakpoint: PASS');

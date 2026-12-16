@@ -651,6 +651,18 @@ test('cron sem segredo → 401, sem tocar na base de dados', async () => {
   assert.deepEqual(touched, []);
 });
 
+test('HEAD autenticado no cron → 405 sem executar a manutenção', async () => {
+  const { db, deps } = await setup(prodEnv);
+  await submission(db, hex(2), { created: NOW - 181 * DAY, kind: 'message' });
+  const headers = { authorization: `Bearer ${SECRET}` };
+  const response = await handle(req('HEAD', '/api/cron/hourly', { headers }), deps);
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get('allow'), 'GET');
+  assert.equal(await response.text(), '');
+  const next = await handle(req('GET', '/api/cron/hourly', { headers }), deps);
+  assert.equal((await next.json()).purged.submissions, 1);
+});
+
 test('fora de produção não há CRON_SECRET: o cron responde sempre 401', async () => {
   const { deps } = await setup();
   for (const authorization of ['Bearer null', 'Bearer undefined', 'Bearer ', `Bearer ${SECRET}`]) {

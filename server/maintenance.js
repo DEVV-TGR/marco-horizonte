@@ -383,6 +383,9 @@ function authorized(request, config) {
 
 async function hourly(request, deps) {
   if (!authorized(request, deps.config)) return json(401, { error: 'Pedido não autorizado.' });
+  if (request.method === 'HEAD') {
+    return new Response(null, { status: 405, headers: { Allow: 'GET', 'Cache-Control': 'no-store' } });
+  }
   const result = await runHourly(deps);
   return json(result.errors.length > 0 ? 500 : 200, result);
 }

@@ -21,7 +21,7 @@ import {
   localDate,
   validDate,
 } from "./utils.js?v=20261014-r2";
-import { initMotion } from "./motion.js?v=20261014-r2";
+import { initMotion } from "./motion.js?v=20261216-r1";
 import { devplusMark } from "./devplus-mark.js?v=20261014-r2";
 const root = document.querySelector("#app");
 import { icon } from "./icons.js?v=20261214-r1";
