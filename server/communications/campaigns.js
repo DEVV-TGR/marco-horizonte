@@ -6,9 +6,12 @@ import { LOCAL_DESTINATION, ready } from './forms.js';
 import { dispatchSoon, enqueue, smtpConfigured } from './mail.js';
 import { inspectAttachments, selectAttachments, writeAttachments } from './attachments.js';
 import { unsubscribeToken } from './newsletter.js';
+import { publishedFlyerActive } from '../content/publish.js';
 
 const ID = /^[0-9a-f]{32}$/;
 const NOT_SAVED = 'Guarde um rascunho antes de enviar. Esta campanha pode já ter sido enviada.';
+const NO_FLYER = 'Não há nenhum folheto em vigor. Desmarque a ligação para o folheto, guarde o rascunho e tente novamente.';
+const FLYER_UNKNOWN = 'Não foi possível confirmar o folheto publicado. Tente novamente dentro de momentos.';
 const NOT_READY = 'Configure SMTP e os dados legais antes do envio.';
 // O envio de uma campanha continua depois da resposta (waitUntil) até 240 s; a função tem 300 s (vercel.json).
 // O que não sair nesse tempo, ou passar o limite por hora, fica em fila para o cron (Tarefa 11).
@@ -62,6 +65,10 @@ export async function sendCampaign(deps, data, { test = false } = {}) {
   const { config } = deps;
   const id = data.id;
   if (typeof id !== 'string' || !ID.test(id)) throw new CommunicationError(NOT_SAVED);
+  // Só as campanhas com ligação leem o que está publicado, e antes da transação, para não a manter aberta à espera do Blob.
+  // null = não se sabe (o Blob falhou, ou a ligação foi marcada entretanto).
+  const { rows: [linked] } = await deps.db.query('SELECT id FROM campaigns WHERE id = $1 AND flyer', [id]);
+  const flyerActive = linked ? await publishedFlyerActive(deps).catch(() => null) : null;
   const mailIds = await deps.db.transaction(async tx => {
     const { rows: [campaign] } = await tx.query('SELECT subject, body, flyer, state, attachments FROM campaigns WHERE id = $1 FOR UPDATE', [id]);
     if (!campaign || (!test && campaign.state !== 'draft')) throw new CommunicationError(NOT_SAVED);
@@ -73,6 +80,8 @@ export async function sendCampaign(deps, data, { test = false } = {}) {
       ({ rows: audience } = await tx.query("SELECT id, email FROM subscribers WHERE status = 'active' ORDER BY created_at, id"));
     }
     if (audience.length === 0) throw new CommunicationError('Ainda não existem subscritores confirmados.');
+    // Sem folheto em vigor, a secção #folheto não existe no site e o botão do e-mail não abriria nada.
+    if (campaign.flyer && !flyerActive) throw new CommunicationError(flyerActive === null ? FLYER_UNKNOWN : NO_FLYER);
     const suffix = campaign.flyer ? `\n\nConsulte o folheto atualizado: ${config.siteUrl}/#folheto` : '';
     const tokens = new Map(audience.filter(person => person.id).map(person => [person.id, unsubscribeToken(config, person.id)]));
     if (tokens.size > 0) {

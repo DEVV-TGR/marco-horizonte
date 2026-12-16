@@ -7,11 +7,12 @@ import { handle } from '../../server/app.js';
 import { createSession, passwordRecord } from '../../server/auth.js';
 import { markUncertain, readText, SendError, settleCampaigns } from '../../server/communications/mail.js';
 import { saveCampaign, sendCampaign } from '../../server/communications/campaigns.js';
+import { publishSnapshot } from '../../server/content/publish.js';
 import { purge } from '../../server/maintenance.js';
 import { unsubscribeToken } from '../../server/communications/newsletter.js';
 import { loadConfig } from '../../server/config.js';
 import { createTestDb } from './helpers/db.mjs';
-import { createFakeBlob } from './helpers/fake-blob.mjs';
+import { createFakeBlob, createFakeCdn } from './helpers/fake-blob.mjs';
 import { createFakeTransport } from './helpers/fake-transport.mjs';
 import { linkToken, parseMail } from './helpers/mail.mjs';
 import { devEnv, prodEnv, req } from './helpers/request.mjs';
@@ -22,6 +23,7 @@ const NOW = Date.parse('2026-12-09T10:00:00Z');
 const ORIGIN = 'http://localhost:3000';
 const NOT_SAVED = 'Guarde um rascunho antes de enviar. Esta campanha pode já ter sido enviada.';
 const NOT_READY = 'Configure SMTP e os dados legais antes do envio.';
+const NO_FLYER = 'Não há nenhum folheto em vigor. Desmarque a ligação para o folheto, guarde o rascunho e tente novamente.';
 const UNAVAILABLE_FILE = 'Ficheiro indisponível.';
 const SMTP = {
   MH_MAIL_MODE: 'smtp',
@@ -41,7 +43,7 @@ async function setup(env = devEnv) {
   const transport = createFakeTransport();
   const pending = [];
   const config = loadConfig(env);
-  const deps = { config, db, blob, transport, now: () => NOW, waitUntil: promise => pending.push(promise) };
+  const deps = { config, db, blob, cdn: createFakeCdn(), transport, now: () => NOW, waitUntil: promise => pending.push(promise) };
   const origin = config.siteUrl;
   const call = (method, path, { body, auth = true, cookie } = {}) => {
     const headers = {};
@@ -78,8 +80,17 @@ async function submission(db, blob, { id, kind = 'career', created = NOW, cv = k
   if (pathname) await blob.privado.put(pathname, PDF, { contentType: 'application/pdf' });
 }
 
+/** Grava na base e publica no snapshot que o site lê: espaços 1–2 são folhetos e 3–4 promoções especiais. */
+async function publication(deps, id, inicio, fim) {
+  const { db } = deps;
+  const metadata = { titulo: 'Publicação de teste', inicio, fim, nomeFicheiro: 'f.pdf', paginas: 1, caminho: 'data/folheto-publicado.pdf', exemplo: false };
+  await db.query('INSERT INTO flyer (id, metadata, blob_url, blob_pathname) VALUES ($1, $2::jsonb, $3, $4)',
+    [id, JSON.stringify(metadata), `https://teste.public.blob.vercel-storage.com/folhetos/${id}.pdf`, `folhetos/${id}.pdf`]);
+  await publishSnapshot(deps);
+}
+
 async function draft(post, extra = {}) {
-  const response = await post('/api/communications/campaign', { subject: 'Novidades de dezembro', body: 'Há novidades nas lojas.', flyer: true, ...extra });
+  const response = await post('/api/communications/campaign', { subject: 'Novidades de dezembro', body: 'Há novidades nas lojas.', flyer: false, ...extra });
   assert.equal(response.status, 200, JSON.stringify(response.body));
   return response.body.id;
 }
@@ -175,10 +186,11 @@ test('campanha enviada já não pode ser alterada', async () => {
 
 test('envio em modo local: só para os ativos, com folheto e ligação de cancelamento válida; campanha → local', async () => {
   const { db, post, mails, transport, pending, deps } = await setup();
+  await publication(deps, 1, '2026-12-08', '2026-12-09');
   const active = [await subscriber(db, 1), await subscriber(db, 2)];
   await subscriber(db, 3, 'pending');
   await subscriber(db, 4, 'unsubscribed');
-  const id = await draft(post);
+  const id = await draft(post, { flyer: true });
   assert.deepEqual(await post('/api/communications/send', { id }), { status: 200, body: { recipients: 2 } });
   const rows = await mails();
   assert.deepEqual(rows.map(r => r.recipient).sort(), ['pessoa1@example.test', 'pessoa2@example.test']);
@@ -205,8 +217,9 @@ test('envio em modo local: só para os ativos, com folheto e ligação de cancel
 });
 
 test('a campanha real leva HTML com fotografia, folheto e cancelar', async () => {
-  const { db, post, mails } = await setup();
+  const { db, deps, post, mails } = await setup();
   await subscriber(db, 1);
+  await publication(deps, 1, '2026-12-08', '2026-12-09');
   const id = await draft(post, { body: 'Promoção <b>já</b> & mais', flyer: true });
   await post('/api/communications/send', { id });
   const [row] = await mails();
@@ -219,6 +232,73 @@ test('a campanha real leva HTML com fotografia, folheto e cancelar', async () =>
   assert.ok(html.includes('Cancelar subscrição'));
   const token = linkToken(text, 'unsubscribe');
   assert.ok(html.includes(`href="http://localhost:3000/newsletter/?action=unsubscribe#token=${token}"`), html);
+});
+
+test('a ligação para o folheto exige um folheto em vigor em Lisboa, no teste e no envio real', async () => {
+  const cases = [
+    ['sem publicações', [], false],
+    ['espaço 1 em vigor', [[1, '2026-12-08', '2026-12-09']], true],
+    ['só o espaço 2 em vigor', [[1, '2026-12-01', '2026-12-05'], [2, '2026-12-09', '2026-12-12']], true],
+    ['só uma promoção especial em vigor', [[3, '2026-12-08', '2026-12-12']], false],
+    ['folheto agendado', [[1, '2026-12-10', '2026-12-12']], false],
+    ['folheto terminado', [[1, '2026-12-01', '2026-12-08']], false]
+  ];
+  for (const [name, publications, active] of cases) {
+    const { db, deps, post, mails, dashboard } = await setup();
+    await subscriber(db, 1);
+    for (const entry of publications) await publication(deps, ...entry);
+    const id = await draft(post, { flyer: true });
+    assert.equal((await dashboard()).flyerActive, active, name);
+    for (const path of ['/api/communications/test', '/api/communications/send']) {
+      const response = await post(path, { id });
+      if (active) assert.equal(response.status, 200, `${name} ${path}`);
+      else assert.deepEqual(response, { status: 400, body: { error: NO_FLYER } }, `${name} ${path}`);
+    }
+    assert.equal((await mails()).length, active ? 2 : 0, name);
+    assert.equal((await db.query('SELECT state FROM campaigns')).rows[0].state, active ? 'local' : 'draft', name);
+    if (active) continue;
+    // Sem a ligação, a mesma campanha pode sair.
+    await draft(post, { id, flyer: false });
+    assert.equal((await post('/api/communications/send', { id })).status, 200, name);
+  }
+});
+
+test('a ligação para o folheto segue o que está publicado no site, e não a base de dados', async () => {
+  const { db, deps, blob, post, mails, dashboard } = await setup();
+  await subscriber(db, 1);
+  const id = await draft(post, { flyer: true });
+  const sends = ['/api/communications/test', '/api/communications/send'];
+  // O folheto ficou gravado na base, mas a publicação falhou: o site não tem a secção #folheto.
+  blob.privado.failNext = 'put';
+  await assert.rejects(publication(deps, 1, '2026-12-08', '2026-12-09'));
+  assert.equal((await db.query('SELECT id FROM flyer')).rows.length, 1);
+  assert.equal((await dashboard()).flyerActive, false);
+  for (const path of sends) assert.deepEqual(await post(path, { id }), { status: 400, body: { error: NO_FLYER } }, path);
+  // O inverso: retirado da base, mas ainda publicado no site.
+  await publishSnapshot(deps);
+  await db.query('DELETE FROM flyer');
+  assert.equal((await dashboard()).flyerActive, true);
+  assert.equal((await post(sends[0], { id })).status, 200);
+  assert.equal((await mails()).length, 1);
+});
+
+test('sem conseguir ler o que está publicado, só param as campanhas com ligação; o painel continua a abrir', async () => {
+  const { db, deps, blob, post, mails, call } = await setup();
+  await subscriber(db, 1);
+  await publication(deps, 1, '2026-12-08', '2026-12-09');
+  const linked = await draft(post, { flyer: true });
+  const plain = await draft(post, { flyer: false });
+  blob.privado.failNext = 'get';
+  const panel = await call('GET', '/api/communications');
+  assert.equal(panel.status, 200);
+  assert.equal((await panel.json()).flyerActive, false);
+  blob.privado.failNext = 'get';
+  assert.deepEqual(await post('/api/communications/send', { id: linked }), { status: 400, body: { error: 'Não foi possível confirmar o folheto publicado. Tente novamente dentro de momentos.' } });
+  assert.deepEqual(await mails(), []);
+  // Sem ligação nem sequer lê o snapshot: a falha preparada fica por usar.
+  blob.privado.failNext = 'get';
+  assert.equal((await post('/api/communications/send', { id: plain })).status, 200);
+  assert.equal(blob.privado.failNext, 'get');
 });
 
 test('campanha sem folheto não tem botão; o teste diz Mensagem de teste.', async () => {

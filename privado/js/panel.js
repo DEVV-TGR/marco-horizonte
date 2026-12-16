@@ -1,7 +1,7 @@
-import {renderCommunications} from './panel-communications.js?v=20261215-r1';
+import {renderCommunications} from './panel-communications.js?v=20261216-r2';
 import {getContentDiagnostics} from './content-store.js?v=20261014-r2';
 import {readStoredFlyer} from './flyer-store.js?v=20261014-r2';
-import {createContentClient} from './content-client.js?v=20261215-r1';
+import {createContentClient,currentFlyer} from './content-client.js?v=20261216-r2';
 import {validatePDF} from './pdf-service.js?v=20261014-r2';
 import {renderPanelCover,stopPanelPreviews} from './panel-pdf-preview.js?v=20261014-r2';
 import {esc as e,known,coordinates,localDate,leafletActive,validDate} from './utils.js?v=20261014-r2';
@@ -64,13 +64,26 @@ const paths={grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',book:'M12
 const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name]||paths.grid}"/></svg>`;
 const navItems=[['overview','Visão geral','grid'],['flyer','Folheto','book'],['specials','Promoções especiais','basket'],['stores','Lojas','pin'],['inbox','Mensagens e CV','file'],['newsletter','Newsletter','book'],['settings','Definições','settings']];
 const titles={overview:['Visão geral','Gerir os conteúdos da Marco Horizonte.'],flyer:['Folheto','Atualize o PDF e as datas de validade.'],specials:['Promoções especiais','Publique um PDF com as ofertas de produtos selecionados.'],stores:['Lojas','Moradas, contactos e horários das nove lojas.'],inbox:['Mensagens e candidaturas','Consulte e acompanhe os pedidos recebidos.'],newsletter:['Newsletter','Prepare e envie novidades aos subscritores.'],settings:['Definições','Exporte os conteúdos e gira os dados do site.']};
-let cfg,baseStores,baseFlyer,stores,saved,candidate,flyerDraft=null,validating=false,active='overview',selectedStore,savingFlyer=false,storageAvailable=true,adminSession;
+let cfg,baseStores,baseFlyer,stores,saved,secondFlyer=null,candidate,flyerDraft=null,validating=false,active='overview',selectedStore,savingFlyer=false,storageAvailable=true,adminSession;
 const storeDrafts=new Map(),storeTabs=new Map();
 let previewPage=1;
 const days=[['1','Segunda-feira'],['2','Terça-feira'],['3','Quarta-feira'],['4','Quinta-feira'],['5','Sexta-feira'],['6','Sábado'],['0','Domingo']];
 const dateFormat=value=>validDate(value)?new Intl.DateTimeFormat('pt-PT',{day:'numeric',month:'short',year:'numeric'}).format(new Date(`${value}T12:00:00`)):'Sem validade definida';
 const readableSize=bytes=>bytes>=1024*1024?`${(bytes/1024/1024).toLocaleString('pt-PT',{maximumFractionDigits:1})} MB`:`${Math.round(bytes/1024)} KB`;
-const flyerState=()=>!saved?'Sem publicação':leafletActive(saved)?'Ativo':saved.inicio>localDate().date?'Agendado':'Terminou';
+// O segundo folheto (só no servidor) começa só com os metadados: o PDF pode ter 30 MB e o painel não espera por ele.
+// Descarrega-se quando a capa, a pré-visualização ou a cópia precisarem; pedidos ao mesmo tempo partilham a transferência.
+let secondFlyerPDF=null;
+function loadSecondFlyer(){
+ if(secondFlyer?.blob)return Promise.resolve(secondFlyer);
+ const info=secondFlyer;
+ return secondFlyerPDF||=contentClient.readFlyer(2).then(value=>{if(!value)throw Error('O segundo folheto já não está guardado.');if(secondFlyer===info)secondFlyer=value;return value;}).finally(()=>{secondFlyerPDF=null;});
+}
+// Só o segundo folheto do servidor pode vir sem PDF; o espaço principal e o modo local já o trazem.
+const flyerWithPDF=value=>value&&!value.blob&&contentClient.shared?loadSecondFlyer():Promise.resolve(value||baseDemo());
+// O folheto que o painel resume, entre o espaço principal (saved) e o segundo (secondFlyer).
+const shownFlyer=()=>currentFlyer([saved,secondFlyer],localDate().date);
+const flyerState=value=>!value?'Sem publicação':leafletActive(value)?'Ativo':value.inicio>localDate().date?'Agendado':'Terminou';
+const flyerBadge=()=>{const value=shownFlyer();return `<span class="badge ${value&&leafletActive(value)?'green':'neutral'}">${icon('clock')}${flyerState(value)}</span>`;};
 const baseDemo=()=>baseFlyer.demo||baseFlyer;
 const notice=text=>`<div class="local-note">${icon('shield')}<p>${text}</p></div>`;
 function friendlyError(error,fallback){if(error?.name==='QuotaExceededError')return 'O navegador ficou sem espaço. Exporte os dados antes de libertar armazenamento.';if(error?.name==='SecurityError')return 'O armazenamento está bloqueado neste navegador. Verifique as permissões.';return error?.message||fallback;}
@@ -107,12 +120,13 @@ function storeHealth(store){
 function render(){
  stopPanelMotion();stopPanelPreviews();closeViewer();
  const [title,subtitle]=titles[active],content=document.querySelector('#workspace-content');
- const action=active==='overview'?`<button class="pbtn" data-section="flyer">${icon('upload')} Atualizar folheto</button>`:active==='flyer'?`<span class="badge ${saved&&leafletActive(saved)?'green':'neutral'}">${icon('clock')}${flyerState()}</span>`:active==='stores'?`<span class="network-count">${icon('pin')}${stores.length} lojas na rede</span>`:'';
+ const action=active==='overview'?`<button class="pbtn" data-section="flyer">${icon('upload')} Atualizar folheto</button>`:active==='flyer'?flyerBadge():active==='stores'?`<span class="network-count">${icon('pin')}${stores.length} lojas na rede</span>`:'';
  content.innerHTML=`<div class="page-heading"><div><h1>${e(title)}</h1><p>${e(subtitle)}</p></div>${action?`<div class="heading-actions">${action}</div>`:""}</div><div id="section-content"></div>`;
  ({overview:renderOverview,flyer:renderFlyer,specials:()=>renderPublicationSlots(document.querySelector('#section-content'), [3, 4], 'Promoção'),stores:renderStores,settings:renderSettings,inbox:()=>renderCommunications(document.querySelector('#section-content'),'inbox',stores),newsletter:()=>renderCommunications(document.querySelector('#section-content'),'newsletter',stores)})[active]();
  enterPanelSection();
 }
 function renderOverview(){
+ const flyer=shownFlyer();
  const health=stores.map(storeHealth),complete=health.filter(value=>value.count===3).length,pending=stores.filter(store=>!store.confirmada).length;
  document.querySelector('#section-content').innerHTML=`
  <section class="metrics" aria-label="Estado das lojas">
@@ -121,16 +135,17 @@ function renderOverview(){
   <article class="metric"><span class="metric-icon">${icon('clock')}</span><div><span>Por confirmar</span><strong>${pending}</strong></div></article>
  </section>
  <div class="dashboard-grid">
-  <section class="pcard flyer-summary"><div class="card-head"><h2>Folheto atual</h2><span class="badge ${saved&&leafletActive(saved)?'green':'neutral'}">${flyerState()}</span></div>
+  <section class="pcard flyer-summary"><div class="card-head"><h2>Folheto atual</h2><span class="badge ${flyer&&leafletActive(flyer)?'green':'neutral'}">${flyerState(flyer)}</span></div>
    <button class="summary-preview" id="overview-preview" aria-label="Pré-visualizar o folheto"><div class="pdf-cover" id="overview-cover"><span class="pdf-fallback">${icon('file')}<b>A carregar o PDF…</b></span></div><span class="preview-open">${icon('book')} Abrir PDF</span></button>
-   <div class="summary-copy"><div><h3>${e(saved?.titulo||baseDemo().titulo)}</h3><p>${saved?`${dateFormat(saved.inicio)} — ${dateFormat(saved.fim)}`:'PDF de exemplo · sem validade comercial'}</p></div><button class="pbtn secondary" data-section="flyer">Editar ${icon('arrow')}</button></div>
+   <div class="summary-copy"><div><h3>${e(flyer?.titulo||baseDemo().titulo)}</h3><p>${flyer?`${dateFormat(flyer.inicio)} — ${dateFormat(flyer.fim)}`:'PDF de exemplo · sem validade comercial'}</p></div><button class="pbtn secondary" data-section="flyer">Editar ${icon('arrow')}</button></div>
   </section>
   <section class="pcard quick-actions"><div class="card-head"><h2>Ações rápidas</h2></div>
    ${[['inbox','Mensagens e candidaturas','Consultar pedidos e currículos','file'],['newsletter','Newsletter','Preparar uma campanha','book'],['stores','Lojas','Editar moradas, contactos e horários','pin'],['settings','Exportar conteúdos','Guardar uma cópia dos dados','download']].map(([section,title,description,glyph])=>`<button type="button" class="quick-action" data-section="${section}"><span class="quick-action-icon">${icon(glyph)}</span><span><b>${title}</b><small>${description}</small></span>${icon('arrow')}</button>`).join('')}
   </section>
  </div>`;
- document.querySelector('#overview-preview').onclick=()=>previewFlyer(saved||baseDemo());
- renderCover(saved||baseDemo(),document.querySelector('#overview-cover'));
+ document.querySelector('#overview-preview').onclick=async event=>{const button=event.currentTarget;try{const value=await flyerWithPDF(flyer);if(button.isConnected)await previewFlyer(value);}catch(error){if(!panelEvents.signal.aborted)toast(friendlyError(error,'Não foi possível abrir o PDF.'),'error');}};
+ const cover=document.querySelector('#overview-cover');
+ flyerWithPDF(flyer).then(value=>renderCover(value,cover)).catch(()=>{if(cover.isConnected)cover.innerHTML=coverFallback();});
 }
 function renderFlyer(){
  previewPage=1;
@@ -155,7 +170,7 @@ function renderFlyer(){
  field('flyer-form').onsubmit=async ev=>{
   ev.preventDefault();if(savingFlyer)return;const opener=document.activeElement;
   try{const next=value();savingFlyer=true;field('save-flyer').disabled=true;const previous=candidate;const result=await contentClient.saveFlyer(next);saved=result;if(candidate===previous)candidate=result;flyerDraft=null;
-   if(isCurrent()){document.querySelector('.heading-actions').innerHTML=`<span class="badge ${leafletActive(saved)?'green':'neutral'}">${icon('clock')}${flyerState()}</span>`;field('flyer-save-state').textContent=contentClient.shared?'Guardado no servidor':'Guardado localmente';field('flyer-save-state').classList.remove('dirty');status(contentClient.shared?'Folheto guardado no servidor. Está disponível no site durante a validade definida.':'Guardado neste navegador. Abra ou atualize o site para ver o folheto nas datas definidas.');}
+   if(isCurrent()){document.querySelector('.heading-actions').innerHTML=flyerBadge();field('flyer-save-state').textContent=contentClient.shared?'Guardado no servidor':'Guardado localmente';field('flyer-save-state').classList.remove('dirty');status(contentClient.shared?'Folheto guardado no servidor. Está disponível no site durante a validade definida.':'Guardado neste navegador. Abra ou atualize o site para ver o folheto nas datas definidas.');}
    if(!panelEvents.signal.aborted)toast(contentClient.shared?'Folheto guardado no servidor.':'Folheto guardado neste navegador.');
   }catch(err){if(!panelEvents.signal.aborted){status(friendlyError(err,'Não foi possível guardar o folheto.'));toast(friendlyError(err,'Não foi possível guardar o folheto.'),'error');}}
   finally{savingFlyer=false;if(isCurrent()){field('save-flyer').disabled=false;restoreFocus(opener);}}
@@ -204,6 +219,10 @@ async function bindPublicationSlot(card,id){
  };
  const fill=value=>{
   savedPublication=selected=value;
+  if(id===2){
+   secondFlyer=value;
+   if(active==='flyer'&&card.isConnected)document.querySelector('.heading-actions').innerHTML=flyerBadge();
+  }
   form.reset();
   fields.title.value=value?.titulo||'';
   fields.start.value=value?.inicio||localDate().date;
@@ -246,9 +265,10 @@ async function bindPublicationSlot(card,id){
  });
 }
 function fileInfo(value){return value?.blob?`${icon('file')}<span><b>${e(value.nomeFicheiro)}</b><small>${readableSize(value.blob.size)}${value.paginas?` · ${value.paginas} páginas`:''}</small></span><span class="file-check">${icon('check')}</span>`:`${icon('info')}<span>Ainda não foi carregado um PDF.</span>`;}
+const coverFallback=()=>`<span class="pdf-fallback">${icon('file')}<b>Pré-visualização indisponível</b><small>Pode abrir o PDF completo em «Abrir PDF».</small></span>`;
 async function renderCover(value,target,pageNumber=1){
  return renderPanelCover(value,target,pageNumber,{
-  fallbackHTML:`<span class="pdf-fallback">${icon('file')}<b>Pré-visualização indisponível</b><small>Pode abrir o PDF completo em «Abrir PDF».</small></span>`,
+  fallbackHTML:coverFallback(),
   onPage:entry=>{if(target.id!=='flyer-cover')return;previewPage=entry.page;const counter=document.querySelector('#preview-counter');if(counter)counter.textContent=`Página ${entry.page} de ${entry.numPages}`;const prev=document.querySelector('#cover-prev'),next=document.querySelector('#cover-next');if(prev)prev.disabled=entry.page<=1;if(next)next.disabled=entry.page>=entry.numPages;},
   onError:()=>{const counter=document.querySelector('#preview-counter');if(counter&&target.id==='flyer-cover')counter.textContent='Abra o PDF para consultar o documento.';}
  });
@@ -291,9 +311,10 @@ function enhanceStoreEditor(store){
  const copy=document.createElement('button');copy.type='button';copy.className='text-button schedule-copy';copy.textContent='Copiar segunda-feira para terça a sexta';copy.onclick=()=>{const monday=form.querySelector('[data-day="1"]');['2','3','4','5'].forEach(day=>{const row=form.querySelector(`[data-day="${day}"]`);row.querySelectorAll('input[type=time]').forEach((input,i)=>input.value=monday.querySelectorAll('input[type=time]')[i].value);row.querySelector('.day-closed').checked=monday.querySelector('.day-closed').checked;row.querySelector('.day-closed').onchange();});form.dispatchEvent(new Event('input',{bubbles:true}));toast('Horário de segunda-feira copiado para os dias úteis.');};sections[2].querySelector('.field-note').after(copy);
 }
 function renderSettings(){
+ const flyer=shownFlyer();
  const summary=contentClient.summary(),last=summary.updatedAt?new Intl.DateTimeFormat('pt-PT',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Lisbon'}).format(new Date(summary.updatedAt)):'Ainda sem alterações nas lojas';
- document.querySelector('#section-content').innerHTML=`<div class="settings-grid"><section class="pcard export-card"><div class="card-head"><div><h2>Exportar conteúdos</h2></div><span class="metric-icon blue">${icon('download')}</span></div><p class="card-description">Exporte os dados completos da rede, com todas as alterações ${contentClient.shared?'guardadas no servidor':'guardadas neste navegador'}.</p><div class="settings-stats"><div><strong>${stores.length}</strong><span>lojas no ficheiro</span></div><div><strong>${summary.editedStores}</strong><span>lojas editadas</span></div></div><div class="download-item"><span class="download-file-icon">${icon('pin')}</span><div><h3>Dados das lojas</h3><p>Moradas, contactos, serviços e horários · JSON</p></div><button class="pbtn" id="export-data">${icon('download')}Exportar</button></div><div class="download-item"><span class="download-file-icon orange">${icon('book')}</span><div><h3>Folheto guardado</h3><p>${saved?.blob?`${e(saved.nomeFicheiro)} · ${readableSize(saved.blob.size)}`:'Guarde primeiro o seu PDF no painel.'}</p></div><button class="pbtn secondary" id="download-flyer" ${!saved?.blob?'disabled':''}>${icon('download')}PDF</button></div><div class="settings-meta"><span>Última edição das lojas</span><b>${e(last)}</b></div></section><section class="pcard environment-card"><div class="card-head"><h2>Armazenamento</h2>${icon('shield')}</div><div class="environment-status"><span class="dot"></span><div><b>${storageAvailable?'Disponível':'Indisponível'}</b><p>${contentClient.shared?'Conteúdos guardados no servidor.':storageAvailable?'Conteúdos guardados neste navegador.':'Verifique as permissões e o espaço disponível.'}</p></div></div><p class="card-description">${contentClient.shared?'As alterações guardadas ficam disponíveis no site. Atualize a página para as consultar.':'Abra o site neste navegador e endereço para consultar as alterações.'}</p><p class="settings-access-note">${icon('shield')} Acesso protegido por sessão.</p></section><section class="pcard reset-card"><div><h2>${contentClient.shared?'Repor conteúdos do servidor':'Repor a demonstração'}</h2><p>Remove ${contentClient.shared?'as alterações partilhadas':'apenas as alterações locais'} e o PDF guardado. O site volta a usar os dados originais e o folheto de exemplo.</p></div><button class="pbtn secondary danger" id="reset-all">${icon('refresh')}${contentClient.shared?'Repor dados do servidor':'Repor dados locais'}</button><div id="reset-all-confirm"></div></section></div>`;
- document.querySelector('#export-data').onclick=()=>download(new Blob([JSON.stringify(stores,null,2)],{type:'application/json'}),`marco-horizonte-lojas-${localDate().date}.json`);document.querySelector('#download-flyer').onclick=()=>saved?.blob&&download(saved.blob,saved.nomeFicheiro||'folheto-marco-horizonte.pdf');document.querySelector('#reset-all').onclick=()=>confirmInline(document.querySelector('#reset-all-confirm'),'Repor as lojas e o folheto? Exporte primeiro se quiser guardar uma cópia.',async()=>{await contentClient.resetAll();saved=candidate=null;flyerDraft=null;storeDrafts.clear();storeTabs.clear();stores=await contentClient.loadStores();if(document.querySelector('#reset-all-confirm'))renderSettings();toast('Dados originais repostos.');});
+ document.querySelector('#section-content').innerHTML=`<div class="settings-grid"><section class="pcard export-card"><div class="card-head"><div><h2>Exportar conteúdos</h2></div><span class="metric-icon blue">${icon('download')}</span></div><p class="card-description">Exporte os dados completos da rede, com todas as alterações ${contentClient.shared?'guardadas no servidor':'guardadas neste navegador'}.</p><div class="settings-stats"><div><strong>${stores.length}</strong><span>lojas no ficheiro</span></div><div><strong>${summary.editedStores}</strong><span>lojas editadas</span></div></div><div class="download-item"><span class="download-file-icon">${icon('pin')}</span><div><h3>Dados das lojas</h3><p>Moradas, contactos, serviços e horários · JSON</p></div><button class="pbtn" id="export-data">${icon('download')}Exportar</button></div><div class="download-item"><span class="download-file-icon orange">${icon('book')}</span><div><h3>Folheto guardado</h3><p>${flyer?`${e(flyer.nomeFicheiro)} · ${readableSize(flyer.blob?.size??flyer.tamanho)}`:'Guarde primeiro o seu PDF no painel.'}</p></div><button class="pbtn secondary" id="download-flyer" ${!flyer?'disabled':''}>${icon('download')}PDF</button></div><div class="settings-meta"><span>Última edição das lojas</span><b>${e(last)}</b></div></section><section class="pcard environment-card"><div class="card-head"><h2>Armazenamento</h2>${icon('shield')}</div><div class="environment-status"><span class="dot"></span><div><b>${storageAvailable?'Disponível':'Indisponível'}</b><p>${contentClient.shared?'Conteúdos guardados no servidor.':storageAvailable?'Conteúdos guardados neste navegador.':'Verifique as permissões e o espaço disponível.'}</p></div></div><p class="card-description">${contentClient.shared?'As alterações guardadas ficam disponíveis no site. Atualize a página para as consultar.':'Abra o site neste navegador e endereço para consultar as alterações.'}</p><p class="settings-access-note">${icon('shield')} Acesso protegido por sessão.</p></section><section class="pcard reset-card"><div><h2>${contentClient.shared?'Repor conteúdos do servidor':'Repor a demonstração'}</h2><p>${contentClient.shared?'Remove as alterações das lojas e retira do site todos os folhetos e promoções especiais, incluindo os agendados.':'Remove apenas as alterações locais e o PDF guardado. O site volta a usar os dados originais e o folheto de exemplo.'}</p></div><button class="pbtn secondary danger" id="reset-all">${icon('refresh')}${contentClient.shared?'Repor dados do servidor':'Repor dados locais'}</button><div id="reset-all-confirm"></div></section></div>`;
+ document.querySelector('#export-data').onclick=()=>download(new Blob([JSON.stringify(stores,null,2)],{type:'application/json'}),`marco-horizonte-lojas-${localDate().date}.json`);document.querySelector('#download-flyer').onclick=async event=>{const button=event.currentTarget;button.disabled=true;try{const value=await flyerWithPDF(flyer);if(value.blob)download(value.blob,value.nomeFicheiro||'folheto-marco-horizonte.pdf');}catch(error){if(!panelEvents.signal.aborted)toast(friendlyError(error,'Não foi possível descarregar o PDF.'),'error');}finally{button.disabled=false;}};document.querySelector('#reset-all').onclick=()=>confirmInline(document.querySelector('#reset-all-confirm'),contentClient.shared?'Repor as lojas e retirar todos os folhetos e promoções especiais? Exporte primeiro se quiser guardar uma cópia.':'Repor as lojas e o folheto? Exporte primeiro se quiser guardar uma cópia.',async()=>{await contentClient.resetAll();saved=candidate=secondFlyer=null;flyerDraft=null;storeDrafts.clear();storeTabs.clear();stores=await contentClient.loadStores();if(document.querySelector('#reset-all-confirm'))renderSettings();toast('Dados originais repostos.');});
  void renderStorageActions();
 }
 async function renderStorageActions(){
@@ -304,7 +325,7 @@ async function renderStorageActions(){
    button.disabled=true;
    try{const value=await contentClient.prepareLocalImport();if(!button.isConnected)return;if(!value.stores.length&&!value.flyer)throw Error('Este navegador não tem lojas editadas nem um folheto local para importar.');
     const names=value.stores.map(store=>store.nome).join(', ')||'nenhuma loja editada';
-    const pdf=value.flyer?`PDF «${value.flyer.titulo}» (${readableSize(value.flyer.blob.size)})`:'sem PDF local (o servidor voltará ao folheto de exemplo)';
+    const pdf=value.flyer?`PDF «${value.flyer.titulo}» (${readableSize(value.flyer.blob.size)})`:'sem PDF local (o folheto do primeiro espaço será retirado do site)';
     confirmInline(card.querySelector('#import-confirm'),`Importar ${value.stores.length} lojas: ${names}; ${pdf}. Esta operação substitui as alterações e o folheto guardados no servidor. Os dados deste navegador serão conservados.`,async()=>{
      await contentClient.importLocal(value);stores=await contentClient.loadStores();saved=candidate=await contentClient.readFlyer();flyerDraft=null;storeDrafts.clear();if(card.isConnected)renderSettings();toast('Conteúdos importados para o servidor. A cópia local foi conservada.');
     },'Importar para o servidor');
@@ -330,6 +351,8 @@ function closePanelAccess(error){
 try{
  adminSession=await requireSession();
  const results=await Promise.all(['config','lojas','folheto'].map(async name=>{const res=await fetch(`/data/${name}.json`,{cache:'no-store'});if(!res.ok)throw Error();return res.json();}));[cfg,baseStores,baseFlyer]=results;contentClient=createContentClient(adminSession.contentMode,baseStores,{signal:panelEvents.signal});stores=await contentClient.loadStores();
- try{saved=await contentClient.readFlyer();}catch(error){if(contentClient.shared)throw error;storageAvailable=false;saved=null;flyerStorageError=error.message;}candidate=saved;if(!contentClient.shared){try{const key='mh-panel-storage-check';localStorage.setItem(key,'1');localStorage.removeItem(key);}catch{storageAvailable=false;}}
- shell();stopSessionMonitor=monitorSession(adminSession,closePanelAccess);window.addEventListener('storage',async event=>{if(!contentClient.shared&&event.key==='marco-horizonte-content-v1'&&document.querySelector('#workspace-content')){stores=await contentClient.loadStores();if(active==='overview')render();}},{signal:panelEvents.signal});const diagnostics=getContentDiagnostics();if(!contentClient.shared&&(diagnostics.message||flyerStorageError))toast([diagnostics.message,flyerStorageError].filter(Boolean).join(' '),'error');
+ try{saved=await contentClient.readFlyer();}catch(error){if(contentClient.shared)throw error;storageAvailable=false;saved=null;flyerStorageError=error.message;}candidate=saved;
+ let secondFlyerError=false;if(contentClient.shared){try{secondFlyer=await contentClient.readFlyerInfo(2);}catch(error){if(error.status===401)throw error;secondFlyerError=true;}}
+ if(!contentClient.shared){try{const key='mh-panel-storage-check';localStorage.setItem(key,'1');localStorage.removeItem(key);}catch{storageAvailable=false;}}
+ shell();if(secondFlyerError)toast('Não foi possível ler o segundo folheto. Atualize a página para tentar novamente.','error');stopSessionMonitor=monitorSession(adminSession,closePanelAccess);window.addEventListener('storage',async event=>{if(!contentClient.shared&&event.key==='marco-horizonte-content-v1'&&document.querySelector('#workspace-content')){stores=await contentClient.loadStores();if(active==='overview')render();}},{signal:panelEvents.signal});const diagnostics=getContentDiagnostics();if(!contentClient.shared&&(diagnostics.message||flyerStorageError))toast([diagnostics.message,flyerStorageError].filter(Boolean).join(' '),'error');
 }catch(error){if(error.status===401){root.replaceChildren();goToLogin();}else if(!adminSession){closePanelAccess(error);}else{root.innerHTML=`<div class="panel-error">${icon('info')}<h1>Não foi possível abrir o painel.</h1><p>Verifique a ligação e os ficheiros de dados. Pode tentar atualizar a página.</p><a class="pbtn" href="/">Voltar ao site</a></div>`;root.removeAttribute('aria-busy');console.error(error);}}

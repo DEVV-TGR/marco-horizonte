@@ -99,6 +99,17 @@ function publications(snapshot) {
   return snapshot?.pdf?.url ? [{ id: 1, metadata: snapshot.folheto, url: snapshot.pdf.url }] : [];
 }
 
+/**
+ * O site tem um folheto (espaços 1 e 2) em vigor em Lisboa? As promoções especiais (3 e 4) não contam.
+ * Lê o snapshot e não a base: se a publicação falhar depois do commit, o site continua com o anterior.
+ * Lança se o Blob falhar.
+ */
+export async function publishedFlyerActive(deps) {
+  const now = new Date(deps.now());
+  return publications(await readSnapshot(deps))
+    .some(({ id, metadata }) => id <= 2 && !metadata.exemplo && leafletActive(metadata, now));
+}
+
 const pdfVersion = entry => entry.url?.split('/').at(-1);
 
 async function publicationSchedule(deps) {

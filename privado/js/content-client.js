@@ -34,6 +34,14 @@ const loadPut = async () => (await import(BLOB_CLIENT)).put;
 
 const randomHex = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
 
+/** Dos espaços de folheto (null = vazio), o que o painel resume: em vigor, senão o próximo agendado, senão o último a terminar. */
+export function currentFlyer(entries, today) {
+  const flyers = entries.filter(Boolean);
+  return flyers.find(value => value.inicio <= today && today <= value.fim)
+    || flyers.filter(value => value.inicio > today).sort((a, b) => a.inicio.localeCompare(b.inicio))[0]
+    || flyers.sort((a, b) => b.fim.localeCompare(a.fim))[0];
+}
+
 /** The demo stays local; shared mode routes each mutation through authentication. */
 export function createContentClient(mode, baseStores, { signal, putBlob } = {}) {
   const shared = mode === 'server';
@@ -52,6 +60,8 @@ export function createContentClient(mode, baseStores, { signal, putBlob } = {}) 
     snapshot = { stores: Object.fromEntries(value.stores.map(store => [store.id, store])), updatedAt: value.updatedAt };
     return response.json();
   }
+  /** Só os metadados de um espaço no servidor (null = vazio), sem descarregar o PDF. */
+  const readFlyerInfo = async id => (await api(`/api/flyer?id=${id}`)).flyer;
   async function readFlyer(id = 1) {
     if (!shared) return localFlyer.readFlyer();
     const { flyer } = await api(id === 1 ? '/api/flyer' : `/api/flyer?id=${id}`);
@@ -96,12 +106,12 @@ export function createContentClient(mode, baseStores, { signal, putBlob } = {}) 
     } });
   }
   return {
-    shared, readContent, summary, loadStores, readFlyer, saveFlyer, prepareLocalImport, importLocal,
+    shared, readContent, summary, loadStores, readFlyer, readFlyerInfo, saveFlyer, prepareLocalImport, importLocal,
     saveStore: store => shared ? api('/api/content', { method: 'PUT', body: { store } }) : Promise.resolve(localContent.saveStore(store)),
     removeStore: id => shared ? api('/api/content', { method: 'DELETE', body: { id } }) : Promise.resolve(localContent.removeStoreOverride(id)),
     resetFlyer: (id = 1) => shared ? api(id === 1 ? '/api/flyer' : `/api/flyer?id=${id}`, { method: 'DELETE', body: {} }) : localFlyer.resetFlyer(),
     resetAll: async () => {
-      if (shared) await api('/api/content/import', { method: 'POST', body: { stores: [], flyer: null } });
+      if (shared) await api('/api/content/import', { method: 'POST', body: { stores: [], flyer: null, reset: true } });
       else { localContent.resetContent(); await localFlyer.resetFlyer(); }
     }
   };

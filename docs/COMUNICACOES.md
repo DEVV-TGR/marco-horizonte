@@ -59,6 +59,10 @@ O formulário é um canal complementar ao Livro de Reclamações. Mantêm-se o a
 
 As fontes e decisões de enquadramento já registadas estão em [ENQUADRAMENTO-LEGAL.md](ENQUADRAMENTO-LEGAL.md). Esta atualização descreve a implementação técnica; não aprova a informação legal nem abre o serviço ao público.
 
+## Ligação para o folheto
+
+Uma campanha com «Incluir ligação para o folheto no site» só segue, no teste ou no envio real, se o site tiver um folheto em vigor (espaços 1 ou 2, data de Lisboa). A verificação usa o snapshot publicado, que é o que o site lê, e não a base de dados; se não for possível lê-lo, o envio com ligação é recusado e os restantes seguem. As promoções especiais não contam. Sem folheto em vigor, o envio é recusado antes de criar e-mails; num rascunho novo, a opção só vem marcada quando há folheto em vigor.
+
 ## Anexos de campanhas
 
 O editor aceita até três ficheiros PDF, PNG ou JPG, com um máximo de 2 MiB no total. Os anexos seguem como ficheiros no e-mail de teste e no envio da campanha. O painel permite preservar ou retirar os anexos ao editar um rascunho. Em modo local, o ficheiro `.eml` inclui os anexos.

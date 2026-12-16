@@ -341,6 +341,52 @@ test('importação com PDF inválido não altera nada e apaga o pendente', async
   assert.deepEqual(pending(), []);
 });
 
+/** Ocupa os quatro espaços, sem sobreposição dentro de cada tipo. */
+async function fillSlots({ call, upload }) {
+  for (const [id, inicio, fim] of [[1, '2026-12-08', '2026-12-09'], [2, '2026-12-10', '2026-12-11'], [3, '2026-12-08', '2026-12-09'], [4, '2026-12-10', '2026-12-11']]) {
+    const r = await call('PUT', `/api/flyer?id=${id}`, { body: { flyer: { ...FLYER, inicio, fim }, pathname: await upload() } });
+    assert.equal(r.status, 200);
+  }
+}
+
+test('«Repor dados» retira os quatro espaços, o calendário público e todos os PDFs', async () => {
+  const context = await setup();
+  const { call, published, db } = context;
+  await fillSlots(context);
+  assert.equal(published().length, 4);
+  const r = await call('POST', '/api/content/import', { body: { stores: [], flyer: null, reset: true } });
+  assert.equal(r.status, 200);
+  assert.deepEqual((await db.query('SELECT id FROM flyer')).rows, []);
+  assert.deepEqual(await (await call('GET', '/data/folheto.json?calendario', { auth: false })).json(), []);
+  assert.deepEqual(published(), []);
+});
+
+test('«Repor dados» não aceita um folheto novo no mesmo pedido nem valores que não sejam true', async () => {
+  const context = await setup();
+  const { call, published, pending, upload, db } = context;
+  await fillSlots(context);
+  for (const body of [
+    { stores: [], flyer: FLYER, pathname: await upload(), reset: true },
+    { stores: [], flyer: null, reset: 'true' }
+  ]) {
+    assert.equal((await call('POST', '/api/content/import', { body })).status, 400);
+  }
+  assert.equal((await db.query('SELECT id FROM flyer')).rows.length, 4);
+  assert.equal(published().length, 4);
+  assert.deepEqual(pending(), []);
+});
+
+test('a importação do navegador só mexe no primeiro espaço, com ou sem folheto', async () => {
+  const context = await setup();
+  const { call, upload, db } = context;
+  await fillSlots(context);
+  const ids = async () => (await db.query('SELECT id FROM flyer ORDER BY id')).rows.map(row => row.id);
+  assert.equal((await call('POST', '/api/content/import', { body: { stores: [], flyer: null } })).status, 200);
+  assert.deepEqual(await ids(), [2, 3, 4]);
+  assert.equal((await call('POST', '/api/content/import', { body: { stores: [], flyer: FLYER, pathname: await upload() } })).status, 200);
+  assert.deepEqual(await ids(), [1, 2, 3, 4]);
+});
+
 test('importação com flyer null remove o folheto publicado e o seu PDF', async () => {
   const { call, publish, published, db } = await setup();
   await publish();

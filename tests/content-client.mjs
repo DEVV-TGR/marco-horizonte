@@ -47,11 +47,23 @@ const context = vm.createContext({
       if (options.method === 'DELETE') sharedPDF = null;
       return response({ flyer: sharedPDF });
     }
+    if (path === '/api/flyer?id=2') return response({ flyer: { titulo: 'Segundo', inicio: '2026-12-25', fim: '2026-12-31', nomeFicheiro: 'segundo.pdf', tamanho: 31457280 } });
     if (path === '/api/flyer/pdf?id=1') return { ok: true, blob: async () => localPDF.blob };
     throw new Error(`Unexpected request: ${path}`);
   }
 });
 vm.runInContext(fs.readFileSync('privado/js/content-client.js', 'utf8').replace(/^import .*\n/gm, '').replace(/export /g, ''), context);
+// O painel resume os dois espaços de folheto: em vigor, senão o próximo agendado, senão o último a terminar.
+const period = (titulo, inicio, fim) => ({ titulo, inicio, fim });
+for (const [entries, expected] of [
+  [[null, null], undefined],
+  [[period('a', '2026-12-10', '2026-12-24'), period('b', '2026-12-25', '2026-12-31')], 'a'],
+  [[period('a', '2026-12-01', '2026-12-15'), period('b', '2026-12-16', '2026-12-31')], 'b'],
+  [[period('a', '2026-12-01', '2026-12-15'), period('b', '2026-12-20', '2026-12-31')], 'b'],
+  [[period('a', '2027-01-05', '2027-01-10'), period('b', '2026-12-20', '2026-12-31')], 'b'],
+  [[period('a', '2026-11-01', '2026-11-10'), period('b', '2026-12-01', '2026-12-15')], 'b'],
+  [[period('a', '2026-12-01', '2026-12-15'), null], 'a']
+]) assert.equal(context.currentFlyer(entries, '2026-12-16')?.titulo, expected);
 const local = context.createContentClient('local', stores);
 await local.loadStores();
 await local.saveStore({ ...stores[0], nome: 'Loja local' });
@@ -79,6 +91,7 @@ assert.equal(imported.path, '/api/content/import');
 assert.equal(imported.options.method, 'POST');
 const payload = JSON.parse(imported.options.body);
 assert.equal(payload.pdfBase64, undefined, 'O PDF já não vai em base64 no corpo do pedido.');
+assert.equal('reset' in payload, false, 'A importação do navegador nunca pede a reposição de todas as publicações.');
 assert.match(payload.pathname, /^folhetos\/pendentes\/[0-9a-f]{32}\.pdf$/);
 assert.equal(tokens.at(-1), payload.pathname, 'O token é pedido para o mesmo caminho que vai na importação.');
 assert.equal(blobUploads.get(payload.pathname), await localPDF.blob.text(), 'O PDF vai diretamente para o Blob.');
@@ -91,9 +104,19 @@ assert.deepEqual(Object.keys(saved), ['flyer', 'pathname']);
 assert.notEqual(saved.pathname, payload.pathname, 'Cada envio usa um caminho novo.');
 assert.equal(blobUploads.get(saved.pathname), await localPDF.blob.text());
 assert.equal((await shared.readFlyer()).blob.size, localPDF.blob.size);
+// O painel abre com os metadados do segundo folheto: nunca espera pelo PDF, que pode ter 30 MB.
+const beforeInfo = calls.length;
+const info = await shared.readFlyerInfo(2);
+assert.equal(info.titulo, 'Segundo');
+assert.equal(info.blob, undefined);
+assert.deepEqual(calls.slice(beforeInfo).map(call => call.path), ['/api/flyer?id=2']);
+const startup = fs.readFileSync('privado/js/panel.js', 'utf8').split('adminSession=await requireSession();')[1];
+const beforeShell = startup.slice(0, startup.indexOf('shell();'));
+assert.match(beforeShell, /readFlyerInfo\(2\)/);
+assert.doesNotMatch(beforeShell, /readFlyer\(2\)/);
 await shared.removeStore(stores[0].id);
 await shared.resetAll();
-assert.deepEqual(JSON.parse(calls.at(-1).options.body), { stores: [], flyer: null });
+assert.deepEqual(JSON.parse(calls.at(-1).options.body), { stores: [], flyer: null, reset: true });
 authenticated = false;
 await assert.rejects(shared.saveStore(stores[0]), error => error.status === 401);
 const uploadsBeforeExpiry = blobUploads.size;
