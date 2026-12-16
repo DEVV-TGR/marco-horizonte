@@ -71,11 +71,13 @@ As cópias são **ramos do Neon** criados a partir do ramo a proteger. No Neon o
 - **antes de cada migração em `main`** (e, por cuidado, também em `preview` e `dev`);
 - **uma vez por semana** para `main`, por exemplo à segunda-feira.
 
-**Como:** Neon → `marco-horizonte` → Branches → New branch → origem `main` → incluir dados e esquema → nome `backup-AAAAMMDD-main` → Auto-delete **Never**.
+**Como:** Neon → `marco-horizonte` → Branches → New branch → origem `main` → incluir dados e esquema → nome `backup-AAAAMMDD-main` → Auto-delete **14 dias** depois da criação.
 
 **Quantas:** manter as **2 mais recentes** de cada origem e apagar as mais antigas (o plano Free do Neon tem um número limitado de ramos). Registar a criação e a remoção em `REGISTO.md`.
 
 Uma cópia de segurança contém dados pessoais (pedidos, CV referenciados, subscritores). Tem as mesmas regras de acesso que a base principal e **não** é limpa pelo cron: por isso só se guardam as 2 mais recentes.
+
+**Porquê 14 dias:** a política de privacidade publicada diz que um dado apagado pode ficar nestas cópias até cerca de 2 semanas. Uma cópia sem eliminação automática deixa de cumprir esse prazo se ninguém a apagar à mão. Como as cópias expiram sozinhas, a cópia semanal de `main` tem mesmo de ser feita: sem ela, ao fim de 14 dias não há nenhuma.
 
 Os ficheiros do Blob (CV e PDF do folheto) **não** são copiados por estes ramos. O conteúdo das lojas e os metadados do folheto estão na base de dados; o PDF do folheto pode voltar a ser carregado pelo painel.
 

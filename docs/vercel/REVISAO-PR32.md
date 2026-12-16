@@ -1,5 +1,9 @@
 # Revisão do PR #32
 
+> **Estado a 16/12/2026: integrado e em produção.** As migrações `0005` e `0006` foram aplicadas em `main` depois da cópia `backup-20261216-main`, e o PR foi integrado às 08:41 UTC (`a2a3677`). O texto abaixo é o registo da revisão anterior ao merge: onde diz que o PR está em rascunho ou que a produção não foi alterada, descreve esse momento. Os passos seguintes estão em [REGISTO.md](REGISTO.md).
+>
+> **Erros encontrados depois do merge**, corrigidos num PR próprio (`fix/publicacoes-painel`): «Repor dados do servidor» só retirava o folheto do primeiro espaço; a newsletter podia levar a ligação para o folheto sem haver um em vigor; a visão geral do painel ignorava o segundo folheto.
+
 Revisão em 15–16/12/2026 do ramo `codex/promocoes-newsletter` para `main`, a partir de `b6edfe5dfaa6cbdfee54b601f9af9ef4a47fbdca`. O PR mantém-se em rascunho por instrução do Tomás. A receção do único teste SMTP, com PNG e PDF, foi confirmada pelo Tomás e pelas capturas fornecidas nesta conversa. A evidência e os limites das verificações estão descritos abaixo. O merge publica em produção; a sua cópia de segurança e as migrações em `main` ainda não foram feitas nesta revisão.
 
 ## Resultado da revisão local

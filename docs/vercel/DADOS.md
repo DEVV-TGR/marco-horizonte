@@ -59,12 +59,15 @@ As migrações em `db/migrations/` **nunca correm no build**: um deploy não alt
 
 Para cada ramo de destino:
 
-1. Na consola Neon (projeto `marco-horizonte`), criar um ramo de segurança `backup-AAAAMMDD-<origem>` a partir do ramo de destino (por exemplo `backup-20261215-dev`), com dados e esquema e sem eliminação automática, conforme [Operação](OPERACAO.md#cópias-de-segurança).
+1. Na consola Neon (projeto `marco-horizonte`), criar um ramo de segurança `backup-AAAAMMDD-<origem>` a partir do ramo de destino (por exemplo `backup-20261215-dev`), com dados e esquema e eliminação automática a 14 dias, conforme [Operação](OPERACAO.md#cópias-de-segurança).
 2. Obter o URL **direto, sem pooler**, do ramo de destino e exportá-lo só nessa shell: `export DATABASE_URL_UNPOOLED=…` (o valor não se escreve em ficheiros nem em conversas).
 3. Correr `npm run db:migrate`. O script mostra o nome da base e o *host* (nunca o utilizador, a palavra-passe ou o URL completo) e pede para escrever o *host* para confirmar; se não coincidir, aborta sem alterar nada.
 4. Confirmar que o script lista as versões aplicadas (por exemplo `0001_inicial`). Voltar a correr deve responder «Nada a aplicar».
 5. Registar em `REGISTO.md` a data, quem aplicou, o ramo e as versões.
 6. Só depois de verificar o ramo `dev`, repetir para `preview` e, por fim, para `main`.
+7. Depois do deploy, confirmar uma rota que use mesmo as colunas ou tabelas novas. `/api/saude` **não** serve: responde sem consultar a base de dados.
+
+**Se o script não puder ser usado** (por exemplo, sem o URL direto do ramo): SQL Editor do Neon, com o texto comparado com o ficheiro, uma transação por migração e o respetivo `INSERT` em `schema_migrations` dentro dela. Registar em `REGISTO.md` que foi por esta via.
 
 Cada migração corre numa transação, em conjunto com o seu registo em `schema_migrations`: se falhar, a base fica como estava. Para recuperar de um erro maior, seguir o procedimento de reposição em [Operação](OPERACAO.md#repor-uma-cópia).
 
