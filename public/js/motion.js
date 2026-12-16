@@ -18,6 +18,7 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 export function initMotion(root) {
   instances.get(root)?.destroy();
   const media = matchMedia('(prefers-reduced-motion: reduce)');
+  const mobile = matchMedia('(max-width: 720px)');
   const events = new AbortController();
   const header = root.querySelector('.header');
   const progress = root.querySelector('.reading-progress');
@@ -145,11 +146,14 @@ export function initMotion(root) {
         else finish(element); // Without an observer the rest of the page stays visible.
       }
     }
-    for (const [container, item] of visuals) if (!container.isConnected || !item.element.isConnected) {
+    for (const [container, item] of visuals) if (
+      !container.isConnected || !item.element.isConnected || (mobile.matches && container.matches('.hero-backdrop'))
+    ) {
       visualObserver?.unobserve(container); resetVisual(item); visuals.delete(container);
     }
     if (visualObserver && !media.matches) {
-      for (const image of root.querySelectorAll('.hero-backdrop > img, .page-banner-image > img, .contact-visual > img')) {
+      const imageSelector = '.page-banner-image > img, .contact-visual > img';
+      for (const image of root.querySelectorAll(mobile.matches ? imageSelector : `.hero-backdrop > img, ${imageSelector}`)) {
         addVisual(image, image.parentElement, 'image');
       }
       for (const display of root.querySelectorAll('.flyer-display')) {
@@ -226,6 +230,7 @@ export function initMotion(root) {
     } else { layoutDirty = true; schedule(); }
   }, listens);
   media.addEventListener('change', preferences, listens);
+  mobile.addEventListener('change', refresh, listens);
   back?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: media.matches ? 'instant' : 'smooth' }), listens);
   // Revisão final (M5): no telemóvel o botão fixo tapava um cartão da grelha das lojas. Enquanto a grelha está no
   // ecrã, o botão ganha `over-stores` e o CSS de telemóvel (home.css) esconde-o.

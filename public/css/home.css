@@ -381,7 +381,7 @@
  #app .header .menu{width:44px;height:44px}
  #app .header .nav.open{top:72px;padding:18px 20px}
  #app .header .nav.open a{min-height:44px;display:flex;align-items:center}
- #app .home-editorial .home-opening{display:flex;flex-direction:column;min-height:calc(100svh - 73px - env(safe-area-inset-top));min-height:calc(100dvh - 73px - env(safe-area-inset-top))}
+ #app .home-editorial .home-opening{display:flex;flex-direction:column;min-height:calc(100vh - 73px - env(safe-area-inset-top));min-height:calc(100svh - 73px - env(safe-area-inset-top))}
  #app .home-editorial .home-opening>.home-ticker{flex:none}
  #app .home-editorial .hero-panorama{position:relative;display:flex;flex-direction:column;flex:1 0 auto;overflow:hidden;isolation:isolate}
  #app .home-editorial .hero-backdrop{position:absolute;inset:0;z-index:-2;height:100%;order:0}
