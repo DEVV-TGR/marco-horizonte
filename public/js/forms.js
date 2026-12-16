@@ -1,22 +1,34 @@
 // Decisão D6: o CV vai em multipart (sem base64) e tem no máximo 4 MB, porque a Vercel recusa pedidos acima de ~4,5 MB.
 const MAX_CV = 4 * 1024 * 1024;
+const UNCERTAIN = 'Não foi possível confirmar o envio. Verifique a ligação antes de repetir o pedido.';
 async function send(path, init) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 45000);
   try {
     const response = await fetch(path, { method: 'POST', credentials: 'same-origin', ...init, signal: controller.signal });
     // O 413 da própria Vercel (pedido acima do limite) vem em texto, não em JSON.
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || (response.status === 413 ? 'O pedido excede o limite permitido.' : 'Não foi possível concluir o pedido.'));
+    const type = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+    const result = type === 'application/json' ? await response.json().catch(() => null) : null;
+    if (!response.ok) {
+      const error = result?.error;
+      throw new Error(typeof error === 'string' && error.trim() ? error
+        : response.status === 413 ? 'O pedido excede o limite permitido.' : 'Não foi possível concluir o pedido.');
+    }
+    if (!result || typeof result !== 'object' || Array.isArray(result)) throw new Error(UNCERTAIN);
     return result;
   } catch (error) {
-    if (error.name === 'AbortError' || error instanceof TypeError) throw new Error('Não foi possível confirmar o envio. Verifique a ligação antes de repetir o pedido.');
+    if (error.name === 'AbortError' || error instanceof TypeError) throw new Error(UNCERTAIN);
     throw error;
   } finally { clearTimeout(timer); }
 }
 export function api(path, body) {
   if (typeof FormData !== 'undefined' && body instanceof FormData) return send(path, { body });
   return send(path, { headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
+}
+export async function submitPublic(path, body) {
+  const { message } = await api(path, body);
+  if (typeof message !== 'string' || !message.trim()) throw new Error(UNCERTAIN);
+  return message;
 }
 function feedback(form, message, error = false) {
   const node = form.querySelector('[data-form-feedback]');
@@ -85,9 +97,17 @@ async function mountForms() {
     }
   }
   try {
-    const [configResponse, storesResponse] = await Promise.all([fetch('/api/communications/config', { cache: 'no-store' }), fetch('/data/lojas.json', { cache: 'no-store' })]);
-    if (!configResponse.ok || !storesResponse.ok) throw new Error('O serviço está indisponível. Tente novamente mais tarde.');
-    const [config, stores] = await Promise.all([configResponse.json(), storesResponse.json()]);
+    const unavailable = 'O serviço está indisponível. Tente novamente mais tarde.';
+    const configResponse = await fetch('/api/communications/config', { cache: 'no-store' });
+    if (!configResponse.ok) throw new Error(unavailable);
+    const config = await configResponse.json();
+    const available = config.available && !config.testMode;
+    let stores = [];
+    if (available && forms.some(form => form.querySelector('[data-stores], [data-store-checks]'))) {
+      const storesResponse = await fetch('/data/lojas.json', { cache: 'no-store' });
+      if (!storesResponse.ok) throw new Error(unavailable);
+      stores = await storesResponse.json();
+    }
     for (const form of forms) {
       const select = form.querySelector('[data-stores]');
       const checks = form.querySelector('[data-store-checks]');
@@ -98,7 +118,6 @@ async function mountForms() {
       const selected = new URLSearchParams(location.search).get('loja');
       if (select && stores.some(s => s.id === selected)) select.value = selected;
       const mode = form.querySelector('[data-form-mode]');
-      const available = config.available && !config.testMode;
       if (mode) mode.textContent = available ? '' : kindUnavailable(form.dataset.publicForm);
       form.querySelector('[type=submit]').disabled = !available;
       if (!available) closeForm(form);
@@ -113,15 +132,15 @@ async function mountForms() {
           const payload = Object.fromEntries([...data].filter(([, value]) => typeof value === 'string'));
           payload.privacy = data.has('privacy'); payload.consent = data.has('consent');
           payload.stores = kind === 'career' ? data.getAll('stores') : data.get('store') ? [data.get('store')] : [];
-          let result;
+          let message;
           if (kind === 'career') {
             if (!payload.stores.length) throw new Error('Selecione pelo menos uma loja.');
             const cv = await checkCv(data.get('cv'));
-            result = await send('/api/careers', { headers: { Accept: 'application/json' }, body: careerForm(payload, cv) });
+            message = await submitPublic('/api/careers', careerForm(payload, cv));
           } else {
-            result = await api(kind === 'newsletter' ? '/api/newsletter/subscribe' : '/api/messages', payload);
+            message = await submitPublic(kind === 'newsletter' ? '/api/newsletter/subscribe' : '/api/messages', payload);
           }
-          form.reset(); feedback(form, result.message);
+          form.reset(); feedback(form, message);
         } catch (error) { feedback(form, error.message, true); }
         finally { button.disabled = false; button.innerHTML = label; form.removeAttribute('aria-busy'); }
       });
@@ -141,7 +160,7 @@ function mountNewsletterAction() {
   button.textContent = action === 'unsubscribe' ? 'Cancelar subscrição' : 'Confirmar inscrição'; button.disabled = !valid;
   form.onsubmit = async event => {
     event.preventDefault(); button.disabled = true;
-    try { feedback(form, (await api('/api/newsletter/action', { action, token })).message); button.hidden = true; }
+    try { feedback(form, await submitPublic('/api/newsletter/action', { action, token })); button.hidden = true; }
     catch (error) { feedback(form, error.message, true); button.disabled = false; }
   };
 }

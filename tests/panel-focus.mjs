@@ -14,7 +14,7 @@ function server() {
     submissions: [submission('m1', 'message'), submission('c1', 'career'), submission('c2', 'career')],
     subscribers: [], campaigns: [], mail: [{ id: 'mail1', subject: 'Confirme', recipient: 'x@example.test', created: 1797000000, state: 'local', error: null }]
   };
-  const reply = (value, status = 200) => ({ ok: status < 400, status, json: async () => value });
+  const reply = (value, status = 200) => Response.json(value, { status });
   const fetch = async (path, init = {}) => {
     const body = init.body ? JSON.parse(init.body) : null;
     if (path === '/api/communications') return reply(structuredClone(data));
