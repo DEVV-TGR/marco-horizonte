@@ -69,3 +69,27 @@ test('newsletter da página inicial: aviso próprio, sem ligação às lojas', a
   assert.equal(notice.querySelector('a'), null);
   for (const control of controls(form)) assert.equal(control.disabled, true);
 });
+
+test('newsletter disponível mantém a inscrição ativa quando os dados das lojas falham', async () => {
+  const html = fs.readFileSync('public/js/app.js', 'utf8').match(/<form class="newsletter-form"[\s\S]*?<\/form>/)[0];
+  const document = createDocument();
+  document.body.innerHTML = html;
+  const form = document.querySelector('[data-public-form]');
+  const requests = [];
+  Object.assign(globalThis, {
+    document, location: { search: '', hash: '', pathname: '/' },
+    fetch: async path => {
+      requests.push(path);
+      return path === '/api/communications/config'
+        ? { ok: true, json: async () => ({ available: true, testMode: false }) }
+        : { ok: false, status: 503 };
+    }
+  });
+  const button = form.querySelector('[type=submit]');
+  button.disabled = true;
+  await importPage(fs, 'public/js/forms.js');
+  const feedback = form.querySelector('[data-form-feedback]');
+  await until(() => !button.disabled || Boolean(feedback.textContent), 'estado da newsletter');
+  assert.equal(button.disabled, false);
+  assert.deepEqual(requests, ['/api/communications/config']);
+});

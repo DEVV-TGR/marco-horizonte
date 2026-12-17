@@ -1,0 +1,20 @@
+{
+  "version": "159.0.8154.60",
+  "rows": [
+    {
+      "cache": "fria",
+      "lcpMs": 3592,
+      "cls": 0
+    },
+    {
+      "cache": "quente",
+      "lcpMs": 3236,
+      "cls": 0
+    },
+    {
+      "cache": "fria",
+      "lcpMs": 3220,
+      "cls": 0
+    }
+  ]
+}
