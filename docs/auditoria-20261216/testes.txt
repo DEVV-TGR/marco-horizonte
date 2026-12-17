@@ -1,0 +1,57 @@
+Revalidação de 17/12/2026 — evidência resumida e sanitizada
+
+Este ficheiro foi acrescentado após a revisão do PR #37. Não é uma transcrição
+recuperada da sessão de 16/12. Distingue os ensaios repetidos dos relatos históricos.
+
+Ambiente: Node.js 24.24.0, PostgreSQL local descartável, só socket Unix.
+Sem DATABASE_URL, tokens Blob ou configuração SMTP operacional no ambiente dos testes.
+
+node scripts/check.mjs
+51 módulos JavaScript: sintaxe válida.
+Saída: 0.
+
+node scripts/test.mjs
+Suite do site aprovada; servidor: 365 testes, 365 aprovados, 0 falhados,
+0 ignorados. Saída: 0.
+
+node --test tests/postgres/*.test.mjs
+8 testes, 8 aprovados, 0 falhados, 0 ignorados. Saída: 0.
+
+node --test tests/audit-report.mjs tests/forms-state.mjs
+6 testes, 6 aprovados, 0 falhados. Saída: 0.
+As regressões do estado do formulário também foram executadas numa cópia descartável
+com duas mutações: limpar antes da confirmação e esconder a ação antes da resposta.
+As quatro falharam; sem as mutações, as quatro passaram.
+O teste dos critérios da auditoria falhou com o verificador sem validação e passou
+depois de acrescentar as asserções de overflow, foco, HTTP, títulos e exceções.
+
+node docs/auditoria-20261216/restauro.mjs
+{
+  "migrationsRestored": [
+    "0001_inicial",
+    "0002_falhas_campanha",
+    "0003_cursor_limpeza_cv",
+    "0004_recuperar_palavra_passe",
+    "0005_publicacoes",
+    "0006_anexos_newsletter"
+  ],
+  "syntheticRowsRestored": 1,
+  "reapplied": [],
+  "result": "PASS"
+}
+Saída: 0. O script contém os comandos pg_dump/pg_restore, as asserções e a limpeza.
+Não constitui um restauro do Neon ou do Blob de produção.
+
+Manifesto public/assets/vendor/manifest.json:
+27 entradas, 27 SHA-256 correspondentes (recalculados na revisão de 17/12).
+npm audit --json: 0 avisos no lockfile (consulta autorizada na revisão de 17/12).
+Sem alteração de package.json ou package-lock.json desde essas verificações.
+
+A pesquisa heurística de 964 blobs do histórico Git está relatada no inventário
+original. Não existe transcrição entregue dessa pesquisa e ela não foi repetida
+nesta revalidação. Não tratar esse relato como prova de ausência de segredos.
+
+Os JSON de navegador datados de 16/12 são evidência histórica, não uma nova execução
+dos scripts. O teste audit-report aplica os critérios aos JSON finais entregues;
+os coletores passam agora a aplicar os mesmos critérios em novas execuções.
+A validação da Preview de 17/12 tem registo próprio em PREVIEW.md.

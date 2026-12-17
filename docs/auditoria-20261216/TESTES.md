@@ -1,5 +1,11 @@
 # Comandos, resultados e repetição
 
+## Revalidação de 17/12/2026
+
+A revisão acrescentou [evidência sanitizada](testes.txt) e um [ensaio de restauro reproduzível](restauro.mjs), executado em duas bases descartáveis. Repetir na raiz, com Node 24, `pg_dump`, `pg_restore`, `initdb` e `pg_ctl` no PATH e sem variáveis operacionais: `node docs/auditoria-20261216/restauro.mjs`.
+
+`tests/forms-state.mjs` verifica os campos, CV e botões nos fluxos reais dos módulos, usando o DOM mínimo e adaptação de FormData do Node. As quatro regressões detetam limpar dados ou esconder a ação antes da confirmação. `tests/audit-report.mjs` verifica os critérios dos relatórios; os coletores Chrome e Firefox/WebKit chamam agora `verificar.mjs` e terminam com erro perante overflow, falha de foco, exceções ou HTTP inesperado. Os JSON históricos foram conservados com a sua data; não representam uma nova execução dos coletores. A [verificação na Preview](PREVIEW.md) tem âmbito e limites próprios.
+
 ## Ambiente
 
 Node.js 24.21.0, npm 12.1.0, PostgreSQL 16.13 (Homebrew), Chrome 159.0.8154.60, Firefox 162.0 e WebKit 27.2 headless em macOS. O ramo de trabalho é `codex/auditoria-20261216`. A referência inicial do clone era `codex/promocoes-newsletter` em `b6edfe5`, com árvore limpa. A auditoria partiu de `origin/main` local em `67868274e0cd46162f714fa553a76296735895b6`.

@@ -1,6 +1,7 @@
 // Requer Playwright numa pasta descartável e o E2E local.
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
+import { verificar } from './verificar.mjs';
 
 const playwright = await import(pathToFileURL(process.argv[2]));
 const origin = `http://localhost:${Number(process.env.PORT) || 3100}`;
@@ -56,3 +57,4 @@ for (const name of ['firefox', 'webkit']) {
   }
 }
 console.log(JSON.stringify({ engines, rows }, null, 2));
+verificar({ engines, rows });

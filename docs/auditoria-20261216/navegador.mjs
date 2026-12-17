@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { readFile, writeFile } from 'node:fs/promises';
+import { verificar } from './verificar.mjs';
 
 const origin = `http://localhost:${Number(process.env.PORT) || 3100}`;
 const devtools = 'http://127.0.0.1:9228';
@@ -266,3 +267,4 @@ try {
   ws.close();
   await fetch(devtools + '/json/close/' + tab.id).catch(() => {});
 }
+verificar({ flows, exceptions, rows, extra });

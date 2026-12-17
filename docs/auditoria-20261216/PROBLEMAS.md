@@ -32,9 +32,11 @@
 
 ## MH-04 — Resultado incerto de COMMIT pode deixar referências sem ficheiro
 
-**Gravidade potencial alta · por confirmar.** [`server/db.js`](../../server/db.js), `createDb`, [`server/communications/forms.js`](../../server/communications/forms.js), `submit`, e [`server/content/flyer.js`](../../server/content/flyer.js), `commitAndPublish`. Os chamadores removem a cópia nova quando a operação de base lança. Se o servidor confirmar a transação e a ligação cair antes de devolver a confirmação ao cliente, a compensação pode remover um ficheiro já referenciado por uma transação confirmada. O impacto seria perda de acesso a um currículo ou falha futura na publicação de um folheto guardado.
+**Gravidade alta · CV reproduzido sob falha controlada a 17/12; correção em PR separado.** [`server/db.js`](../../server/db.js), `createDb`, [`server/communications/forms.js`](../../server/communications/forms.js), `submit`, e [`server/content/flyer.js`](../../server/content/flyer.js), `commitAndPublish`. Os chamadores removem a cópia nova quando a operação de base lança. Se o servidor confirmar a transação e a ligação cair antes de devolver a confirmação ao cliente, a compensação pode remover um ficheiro já referenciado por uma transação confirmada. O impacto seria perda de acesso a um currículo ou falha futura na publicação de um folheto guardado.
 
 **Evidência e seguimento.** A leitura demonstra o mesmo caminho de compensação para falhas da operação e do COMMIT. Os testes de rollback da suite exercitam falhas controladas, mas a perda do reconhecimento depois do commit não foi demonstrada. A alteração precisa de distinguir falha inequívoca de estado incerto e reconciliar a referência antes da eliminação. Tratar como prioritário antes de mexer nestes fluxos.
+
+**Revisão de 17/12/2026.** O caso do CV foi reproduzido com COMMIT real em PostgreSQL local e perda simulada do reconhecimento: a candidatura e o e-mail persistiram, mas o CV foi apagado. A correção e seis regressões para CV, publicação e importação seguem no [PR #38](https://github.com/DEVV-TGR/marco-horizonte/pull/38), independente deste PR. Não há evidência de ocorrência em produção. O diagnóstico inicial acima conserva os limites da ronda de 16/12.
 
 ## MH-05 — Registos de revisão legal e operacional aguardam confirmação externa
 

@@ -2,6 +2,8 @@
 
 **Parecer.** A versão auditada passou os percursos essenciais executados e os pedidos de leitura em produção. Foram reproduzidos e corrigidos localmente dois defeitos dos formulários públicos. A evidência é suficiente para submeter a correção focada a revisão. Uma decisão de lançamento global continua condicionada à validação da Preview e à resolução ou aceitação explícita do risco de consistência entre PostgreSQL e Blob, antes de publicar alterações a esses fluxos. A auditoria não certifica WCAG, segurança ou entrega de correio.
 
+**Atualização de 17/12/2026.** A revisão acrescentou testes do estado dos formulários, critérios automáticos aos coletores e [evidência reproduzível](testes.txt), incluindo o [restauro](restauro.mjs). A [validação da Preview](PREVIEW.md) tem registo próprio. O caso de COMMIT incerto foi reproduzido para CV; correção e regressões seguem no [PR #38](https://github.com/DEVV-TGR/marco-horizonte/pull/38), separado desta correção do cliente.
+
 ## O que foi verificado
 
 - **Produção.** 17 de 17 verificações de leitura aprovadas. As oito páginas avaliadas devolveram HTTP 200, assim como sitemap e robots. Uma página inexistente devolveu 404. Os pedidos HTTPS tiveram validação TLS bem-sucedida. A cobertura inclui redirecionamento anónimo do painel, respostas 401 das APIs e módulos testados e ausência de cache nessas respostas.
