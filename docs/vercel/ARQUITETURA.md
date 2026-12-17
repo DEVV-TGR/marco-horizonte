@@ -112,6 +112,8 @@ painel ── 3. PUT /api/flyer  { flyer: { titulo, inicio, fim, nomeFicheiro, p
 
 ## Formulários públicos: mensagens e candidaturas (Tarefa 7, decisões D6 e D9)
 
+**Resultado incerto de COMMIT:** `createDb` distingue um erro da operação de um erro ao receber a confirmação do COMMIT (`CommitUncertainError`). Neste último caso, CV e cópia nova do folheto não são apagados, porque a transação pode já estar gravada. A resposta é 503, sem repetição automática nem garantia de rollback. O cron existente reconcilia os ficheiros com as referências da base e do snapshot, respeitando a margem de uma hora; se não conseguir ler essas referências, não apaga. Aplica-se também à importação com folheto. As compensações imediatas descritas abaixo e no fluxo do folheto aplicam-se apenas às falhas anteriores ao COMMIT. Regressões em `tests/postgres/commit-files.test.mjs`: COMMIT real com reconhecimento perdido e resultado não gravado, CV, PUT/importação, limpeza e republicação.
+
 ```
 site ── POST /api/messages  JSON até 64 KB (Origin, se vier, tem de ser a do site)
 site ── POST /api/careers   multipart até 4 500 000 bytes, Origin obrigatória; CV em PDF até 4 MB (decisão D6)

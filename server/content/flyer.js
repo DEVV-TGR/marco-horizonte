@@ -5,10 +5,12 @@
 //
 // Regra de ouro: o site nunca fica a apontar para um PDF apagado.
 //   - PDF inválido → o pendente é apagado e o folheto publicado anterior fica intacto;
-//   - erro na base de dados → a cópia nova é apagada e o folheto anterior fica intacto;
+//   - erro anterior ao COMMIT → a cópia nova é apagada e o folheto anterior fica intacto;
+//   - COMMIT incerto → conserva a cópia nova para o cron reconciliar; não troca o snapshot;
 //   - o PDF anterior só é apagado DEPOIS de o snapshot novo estar publicado E a cache da CDN apagada;
 //     se a publicação ou a purga falharem, fica (órfão) para a limpeza do cron (Tarefa 11).
 import { randomBytes } from 'node:crypto';
+import { CommitUncertainError } from '../db.js';
 import { requireSession } from '../auth.js';
 import { json, readJson } from '../http.js';
 import { BASE } from './base.js';
@@ -78,7 +80,8 @@ async function stagePdf(deps, value, pathname, id = 1) {
 }
 
 /**
- * Grava na base (`write` devolve o caminho do PDF anterior, ou uma lista) e publica. Com erro na base, apaga a cópia nova.
+ * Grava na base (`write` devolve o caminho do PDF anterior, ou uma lista) e publica. Com erro anterior ao COMMIT,
+ * apaga a cópia nova. Se não consegue confirmar COMMIT, preserva-a até o cron verificar as referências.
  * O PDF anterior só é apagado com o snapshot publicado e a cache da CDN apagada.
  */
 async function commitAndPublish(deps, staged, write, respond) {
@@ -86,6 +89,12 @@ async function commitAndPublish(deps, staged, write, respond) {
   try {
     previous = await deps.db.transaction(tx => write(tx, deps.now()));
   } catch (error) {
+    if (error instanceof CommitUncertainError) {
+      // O snapshot anterior fica intacto; a cópia nova pode já estar referenciada na base.
+      // O cron só remove órfãos depois de consultar as referências e respeitar a margem temporal.
+      console.error('[mh] resultado do COMMIT do folheto por confirmar');
+      return json(503, { error: error.message });
+    }
     if (staged) await quietly(deps.blob.publico.del(staged.pathname), 'não foi possível apagar a cópia do PDF');
     if (error instanceof ContentError) return json(400, { error: error.message });
     console.error('[mh] gravação do folheto falhou');
