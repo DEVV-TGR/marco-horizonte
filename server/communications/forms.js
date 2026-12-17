@@ -3,8 +3,9 @@
 //
 //   POST /api/messages  → JSON até 64 KB  → guard → submit → submissions + mail (uma transação)
 //   POST /api/careers   → multipart até 4,5 MB (Origin obrigatória) → guard → CV no Blob privado (cv/<id>.pdf)
-//                          → submissions + mail (uma transação; se falhar, o CV é apagado)
+//                          → submissions + mail (rollback: apaga CV; COMMIT incerto: preserva até reconciliação)
 import { randomBytes } from 'node:crypto';
+import { CommitUncertainError } from '../db.js';
 import { BASE } from '../content/base.js';
 import { HttpError, clientKey, json, readJson, readMultipart } from '../http.js';
 import { hit } from '../rate-limit.js';
@@ -147,7 +148,8 @@ function validate(kind, data) {
 
 /**
  * Regista o pedido. O CV vai para o Blob privado em cv/<id>.pdf ANTES do INSERT (o nome do ficheiro do visitante
- * nunca é usado); se a transação falhar, o CV é apagado. O pedido e o e-mail para a equipa gravam-se juntos.
+ * nunca é usado); com falha anterior ao COMMIT, o CV é apagado. Com COMMIT incerto fica para reconciliação
+ * pelo cron, que só apaga órfãos. O pedido e o e-mail para a equipa gravam-se juntos.
  */
 export async function submit(deps, kind, data) {
   const fields = validate(kind, data);
@@ -168,7 +170,7 @@ export async function submit(deps, kind, data) {
       return enqueue(tx, deps, { recipient, subject, body, html, submissionId: reference });
     });
   } catch (error) {
-    if (cvPathname) {
+    if (cvPathname && !(error instanceof CommitUncertainError)) {
       try {
         await deps.blob.privado.del(cvPathname);
       } catch {
@@ -228,6 +230,10 @@ export async function publicRequest(run) {
   try {
     return json(200, await run());
   } catch (error) {
+    if (error instanceof CommitUncertainError) {
+      console.error('[mh] resultado do COMMIT por confirmar');
+      return json(503, { error: error.message });
+    }
     if (error instanceof CommunicationError) return json(error.retryAfter ? 429 : 400, { error: error.message }, { retryAfter: error.retryAfter });
     if (error instanceof HttpError) throw error;
     // Texto fixo: o erro original pode conter dados do pedido.

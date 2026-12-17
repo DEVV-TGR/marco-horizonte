@@ -34,6 +34,7 @@ Login: cinco tentativas por 60 s por IP. Formulários: dez pedidos por dez minut
 - Folheto: até 30 MB e 40 páginas. O navegador envia diretamente para um caminho pendente no Blob público, com token de curta duração limitado ao caminho, tamanho e tipo. A função valida antes de publicar; o token global do store nunca sai para o navegador.
 - No **folheto**, a inspeção verifica assinatura/fim do PDF e recusa indicadores comuns de JavaScript, anexos e ações automáticas. Não é um parser PDF completo nem um scanner de malware; não garante deteção de conteúdo ativo oculto em estruturas comprimidas. Estes controlos adicionais não se aplicam aos CV; quem os descarrega não deve presumir que o ficheiro foi analisado contra malware.
 - A publicação escreve um snapshot único no Blob privado e invalida a cache pública. Se a publicação falhar, o snapshot anterior mantém-se inteiro. A limpeza preserva o PDF publicado e as margens da cache.
+- Se a resposta ao COMMIT se perder, a aplicação não presume rollback nem repete a operação. Preserva o CV ou a cópia nova do folheto, devolve 503 com resultado por confirmar e descarta a ligação. O cron só remove ficheiros sem referências após uma hora; falhas ao consultar as referências conservam-nos. No folheto, o snapshot anterior mantém-se e a próxima publicação pode publicar o estado já gravado.
 
 Validações e contratos completos: [ARQUITETURA.md](ARQUITETURA.md).
 
