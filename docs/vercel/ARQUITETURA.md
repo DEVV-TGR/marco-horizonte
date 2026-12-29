@@ -121,6 +121,7 @@ site ── POST /api/careers   multipart até 4 500 000 bytes, Origin obrigató
           │ 2. guard: disponível? (só em produção, ver abaixo) → honeypot `website` → 10 pedidos/10 min por IP
           │    (o IP só entra como HMAC com MH_HASH_KEY, na tabela rate_limits)
           │ 3. validação: as mesmas regras e mensagens do Python                     ── 400, nada é gravado
+          │    (no CV, também o fim do ficheiro: %%EOF nos últimos 2048 bytes, como no folheto)
           ▼
         candidatura: CV → Blob PRIVADO em cv/<id>.pdf (nunca o nome do ficheiro do visitante)  ── falha → 503
           ▼

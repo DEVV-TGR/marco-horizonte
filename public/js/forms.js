@@ -35,11 +35,26 @@ function feedback(form, message, error = false) {
   node.textContent = message;
   node.classList.toggle('is-error', error);
   node.focus({ preventScroll: true });
+  return node;
+}
+// Depois de um envio, a mensagem tem de se ver: no iPhone, enviar com Enter a partir do e-mail deixava-a fora do ecrã.
+// Conta com o teclado (visualViewport) e com o cabeçalho fixo da capa; se já está à vista, a página não se mexe.
+// Só para respostas a um envio: uma falha ao carregar a página não desloca o visitante até ao formulário.
+function reveal(node) {
+  const root = document.documentElement, view = globalThis.visualViewport;
+  const top = view?.offsetTop ?? 0, bottom = top + (view?.height ?? root.clientHeight);
+  const header = document.querySelector('.header')?.getBoundingClientRect().bottom ?? 0;
+  const rect = node.getBoundingClientRect();
+  if (!(rect.top < Math.max(top, header) || rect.bottom > bottom)) return;
+  node.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
 }
 async function checkCv(file) {
   if (!file || typeof file === 'string' || file.size === 0 || file.size > MAX_CV || !/\.pdf$/i.test(file.name)) throw new Error('Escolha um currículo em PDF, até 4 MB.');
   const start = new Uint8Array(await file.slice(0, 5).arrayBuffer());
   if (new TextDecoder().decode(start) !== '%PDF-') throw new Error('O ficheiro escolhido não é um PDF válido.');
+  // O mesmo critério do servidor: um PDF cortado ou só com o cabeçalho não tem %%EOF nos últimos 2048 bytes.
+  const end = new Uint8Array(await file.slice(-2048).arrayBuffer());
+  if (!new TextDecoder().decode(end).includes('%%EOF')) throw new Error('Não foi possível ler o currículo. Guarde-o novamente em PDF e tente outra vez.');
   return file;
 }
 // Candidatura em multipart: os campos de texto, uma entrada `stores` por loja, `privacy` = "true" e o CV como ficheiro.
@@ -140,8 +155,8 @@ async function mountForms() {
           } else {
             message = await submitPublic(kind === 'newsletter' ? '/api/newsletter/subscribe' : '/api/messages', payload);
           }
-          form.reset(); feedback(form, message);
-        } catch (error) { feedback(form, error.message, true); }
+          form.reset(); reveal(feedback(form, message));
+        } catch (error) { reveal(feedback(form, error.message, true)); }
         finally { button.disabled = false; button.innerHTML = label; form.removeAttribute('aria-busy'); }
       });
     }
@@ -160,8 +175,8 @@ function mountNewsletterAction() {
   button.textContent = action === 'unsubscribe' ? 'Cancelar subscrição' : 'Confirmar inscrição'; button.disabled = !valid;
   form.onsubmit = async event => {
     event.preventDefault(); button.disabled = true;
-    try { feedback(form, await submitPublic('/api/newsletter/action', { action, token })); button.hidden = true; }
-    catch (error) { feedback(form, error.message, true); button.disabled = false; }
+    try { const node = feedback(form, await submitPublic('/api/newsletter/action', { action, token })); button.hidden = true; reveal(node); }
+    catch (error) { reveal(feedback(form, error.message, true)); button.disabled = false; }
   };
 }
 mountForms(); mountNewsletterAction();

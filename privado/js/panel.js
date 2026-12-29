@@ -5,7 +5,7 @@ import {createContentClient,currentFlyer} from './content-client.js?v=20261216-r
 import {validatePDF} from './pdf-service.js?v=20261014-r2';
 import {renderPanelCover,stopPanelPreviews} from './panel-pdf-preview.js?v=20261014-r2';
 import {esc as e,known,coordinates,localDate,leafletActive,validDate} from './utils.js?v=20261014-r2';
-import {openViewer,closeViewer} from './viewer.js?v=20261014-r2';
+import {openViewer,closeViewer} from './viewer.js?v=20261229-r1';
 import {initMenu} from './menu.js?v=20261211-r2';
 import {requireSession,monitorSession,logout,goToLogin} from './auth.js?v=20261103-r2';
 
@@ -177,7 +177,7 @@ function renderFlyer(){
  };
  field('preview').onclick=()=>candidate?.blob?previewFlyer({...candidate,titulo:field('title').value.trim()||'Folheto em preparação',inicio:field('start').value,fim:field('end').value,exemplo:true},true):previewFlyer(baseDemo());
  ['title','start','end'].forEach(id=>field(id).addEventListener('input',()=>{dirty();field('preview-title').textContent=field('title').value||'O folheto da semana';field('preview-date').textContent=field('start').value&&field('end').value?`${dateFormat(field('start').value)} a ${dateFormat(field('end').value)}`:'Defina as datas de validade.';}));
- field('reset-flyer').onclick=()=>confirmInline(field('flyer-reset-confirm'),contentClient.shared?'Retirar este folheto do site?':'Remover o PDF local e voltar ao exemplo?',async()=>{await contentClient.resetFlyer();saved=candidate=null;flyerDraft=null;if(isCurrent()){stopPanelPreviews();renderFlyer();}toast('Publicação removida.');});renderCover(candidate||baseDemo(),field('flyer-cover'));
+ field('reset-flyer').onclick=()=>confirmInline(field('flyer-reset-confirm'),contentClient.shared?'Retirar este folheto do site?':'Remover o PDF local e voltar ao exemplo?',async()=>{await contentClient.resetFlyer();saved=candidate=null;flyerDraft=null;if(isCurrent()){stopPanelPreviews();renderFlyer();}toast('Publicação removida.');},'Confirmar retirada');renderCover(candidate||baseDemo(),field('flyer-cover'));
  if(contentClient.shared){
   const schedule=document.createElement('div');
   section.append(schedule);
@@ -262,7 +262,7 @@ async function bindPublicationSlot(card,id){
   busy(true);
   try{await contentClient.resetFlyer(id);fill(null);toast('Publicação removida.');}
   finally{busy(false);}
- });
+ },'Confirmar retirada');
 }
 function fileInfo(value){return value?.blob?`${icon('file')}<span><b>${e(value.nomeFicheiro)}</b><small>${readableSize(value.blob.size)}${value.paginas?` · ${value.paginas} páginas`:''}</small></span><span class="file-check">${icon('check')}</span>`:`${icon('info')}<span>Ainda não foi carregado um PDF.</span>`;}
 const coverFallback=()=>`<span class="pdf-fallback">${icon('file')}<b>Pré-visualização indisponível</b><small>Pode abrir o PDF completo em «Abrir PDF».</small></span>`;
@@ -342,8 +342,8 @@ async function renderStorageActions(){
 }
 // Depois de uma ação que volta a desenhar o painel, o foco do teclado não pode ficar perdido no body:
 // volta ao elemento de onde partiu, ao seu equivalente no novo desenho (mesmo id) ou ao conteúdo.
-function restoreFocus(opener){const current=document.activeElement;if(current&&current!==document.body&&current.isConnected)return;const target=opener?.isConnected?opener:(opener?.id&&document.querySelector(`#${opener.id}`))||document.querySelector('#workspace');target?.focus({preventScroll:true});}
-function confirmInline(target,message,callback,label='Confirmar reposição'){const opener=document.activeElement;target.innerHTML=`<div class="inline-confirm"><p>${e(message)}</p><div><button type="button" class="pbtn danger">${e(label)}</button><button type="button" class="pbtn secondary">Cancelar</button></div></div>`;const [yes,no]=target.querySelectorAll('button');yes.onclick=async()=>{yes.disabled=true;try{await callback();restoreFocus(opener);}catch(error){if(!panelEvents.signal.aborted)toast(friendlyError(error,'Não foi possível concluir a operação.'),'error');if(yes.isConnected){yes.disabled=false;yes.focus();}}};no.onclick=()=>{target.replaceChildren();restoreFocus(opener);};yes.focus();}
+function restoreFocus(opener){const current=document.activeElement;if(current&&current!==document.body&&current.isConnected)return;const target=[opener,opener?.id&&document.querySelector(`#${opener.id}`),document.querySelector('#workspace')].find(item=>item?.isConnected&&!item.disabled);target?.focus({preventScroll:true});}
+function confirmInline(target,message,callback,label='Confirmar reposição'){const opener=document.activeElement;target.innerHTML=`<div class="inline-confirm"><p>${e(message)}</p><div><button type="button" class="pbtn danger">${e(label)}</button><button type="button" class="pbtn secondary">Cancelar</button></div></div>`;const [yes,no]=target.querySelectorAll('button');yes.onclick=async()=>{yes.disabled=true;try{await callback();if(yes.isConnected)target.replaceChildren();restoreFocus(opener);}catch(error){if(!panelEvents.signal.aborted)toast(friendlyError(error,'Não foi possível concluir a operação.'),'error');if(yes.isConnected){yes.disabled=false;yes.focus();}}};no.onclick=()=>{target.replaceChildren();restoreFocus(opener);};yes.focus();}
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Ficheiro preparado para descarregar.');}
 function closePanelAccess(error){
  stopPanelWork();root.classList.remove('menu-open');root.innerHTML=`<div class="panel-error">${icon('shield')}<h1>Não foi possível verificar o acesso.</h1><p>${e(error.message||'Tente novamente daqui a pouco.')}</p><a class="pbtn" href="/painel/">Tentar novamente</a><a class="pbtn secondary" href="/">Voltar ao site</a></div>`;root.removeAttribute('aria-busy');

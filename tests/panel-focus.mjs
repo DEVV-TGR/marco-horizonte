@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import vm from 'node:vm';
 import { createDocument, until } from './helpers/mini-dom.mjs';
 import { importPage } from './helpers/mini-dom.mjs';
 
@@ -102,7 +103,6 @@ test('os diálogos de pré-visualização têm nome acessível (aria-labelledby 
 
 // Funções do próprio panel.js (o módulo inteiro precisa de sessão, dados e PDF.js para arrancar).
 async function inlineConfirmation() {
-  const { default: vm } = await import('node:vm');
   const { esc } = await import(`data:text/javascript;base64,${Buffer.from(fs.readFileSync('public/js/utils.js')).toString('base64')}`);
   const source = fs.readFileSync('privado/js/panel.js', 'utf8');
   const fn = name => source.match(new RegExp(`^function ${name}\\(.*$`, 'm'))?.[0] ?? '';
@@ -111,7 +111,7 @@ async function inlineConfirmation() {
   const context = vm.createContext({ document, e: esc, toast() {}, friendlyError: (_, fallback) => fallback, panelEvents: new AbortController() });
   vm.runInContext(`${fn('restoreFocus')}\n${fn('confirmInline')}`, context);
   const open = callback => { document.querySelector('#reset-store').focus(); context.confirmInline(document.querySelector('#confirm'), 'Repor?', callback); };
-  return { document, open, buttons: () => document.querySelector('#confirm').querySelectorAll('button') };
+  return { document, context, source, open, buttons: () => document.querySelector('#confirm').querySelectorAll('button') };
 }
 
 test('cancelar uma confirmação do painel devolve o foco ao botão que a abriu', async () => {
@@ -133,4 +133,38 @@ test('depois de confirmar e o painel ser desenhado de novo, o foco vai para o bo
   buttons()[0].click();
   await until(() => document.activeElement !== document.body, 'foco no conteúdo');
   assert.equal(document.activeElement, document.querySelector('#workspace'));
+});
+
+test('retirar uma publicação pede «Confirmar retirada» em todos os espaços', async () => {
+  const { context, source, buttons } = await inlineConfirmation();
+  const handler = pattern => source.match(pattern)?.[1] ?? assert.fail(`Ação não encontrada no painel: ${pattern}`);
+  const flyer = handler(/field\('reset-flyer'\)\.onclick=(.*?\}(?:,'[^']*')?\));renderCover/);
+  const slots = handler(/remove\.onclick=([\s\S]*?\n \}(?:,'[^']*')?\));/);
+  const target = context.document.querySelector('#confirm');
+  Object.assign(context, { field: () => target, card: { querySelector: () => target } });
+  for (const shared of [true, false]) {
+    context.contentClient = { shared };
+    for (const code of [flyer, slots]) {
+      target.replaceChildren();
+      vm.runInContext(`(${code})()`, context);
+      assert.equal(buttons()[0].textContent, 'Confirmar retirada');
+    }
+  }
+});
+
+test('depois de retirar uma publicação, a pergunta fecha-se e o foco não fica num botão desativado', async () => {
+  const { document, open, buttons } = await inlineConfirmation();
+  let calls = 0;
+  open(async () => { calls += 1; document.querySelector('#reset-store').disabled = true; });
+  buttons()[0].click();
+  await until(() => buttons().length === 0, 'pergunta fechada');
+  assert.equal(calls, 1);
+  assert.equal(document.activeElement, document.querySelector('#workspace'));
+
+  // Se a operação falhar, a pergunta mantém-se para se poder tentar de novo.
+  document.querySelector('#reset-store').disabled = false;
+  open(async () => { throw new Error('falha'); });
+  buttons()[0].click();
+  await until(() => buttons()[0].disabled === false, 'nova tentativa possível');
+  assert.equal(buttons().length, 2);
 });

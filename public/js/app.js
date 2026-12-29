@@ -21,6 +21,7 @@ import {
   localDate,
   validDate,
 } from "./utils.js?v=20261014-r2";
+import { formatDate } from "./format-date.js?v=20261229-r1";
 import { initMotion } from "./motion.js?v=20261216-r1";
 import { devplusMark } from "./devplus-mark.js?v=20261014-r2";
 const root = document.querySelector("#app");
@@ -206,14 +207,6 @@ function showFavoriteStatus(message) {
   if (status) status.textContent = message;
 }
 
-function formatDate(d) {
-  return d
-    ? new Intl.DateTimeFormat("pt-PT", {
-        day: "numeric",
-        month: "long",
-      }).format(new Date(`${d}T12:00:00`))
-    : "";
-}
 function chapterLabel(number, label) {
   return `<div class="chapter-label"><span class="chapter-number">${number}</span><span>${e(label)}</span><i aria-hidden="true"></i></div>`;
 }
@@ -371,7 +364,7 @@ function home() {
    </div>
   </section>
  </div>`);
-  import("./forms.js?v=20261216-r1");
+  import("./forms.js?v=20261229-r1");
   initGallery(cfg.galeriaHorizonte);
   initStoreExplorer();
 }
@@ -559,7 +552,7 @@ async function openFlyer(section) {
   const displayed = currentPublication(section);
   if (!displayed) return;
   try {
-    const { openViewer } = await import("./viewer.js?v=20261014-r2");
+    const { openViewer } = await import("./viewer.js?v=20261229-r1");
     await openViewer(displayed, t, icon);
   } catch {
     const url = safeUrl(displayed.caminho);

@@ -4,6 +4,7 @@ import vm from 'node:vm';
 
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
 const tick = () => new Promise(resolve => setImmediate(resolve));
+const { formatDate } = await import('../public/js/format-date.js');
 const utilities = await import(`data:text/javascript;base64,${Buffer.from(fs.readFileSync('public/js/utils.js')).toString('base64')}`);
 
 function fixture() {
@@ -30,7 +31,7 @@ function environment(file, library) {
   const fakeURL = class extends URL { static createObjectURL() { const url = `blob:test-${++next}`; urls.add(url); return url; } static revokeObjectURL(url) { urls.delete(url); } };
   const context = vm.createContext({
     document, window: Object.assign(fixture(), { visualViewport: fixture() }), Blob, URL: fakeURL, AbortController, Uint8Array,
-    escape: utilities.esc, safeUrl: utilities.safeUrl,
+    escape: utilities.esc, safeUrl: utilities.safeUrl, formatDate,
     pdfLibrary: library, viewerLibraries: async () => [await library()], quietDestroy(resource) { try { Promise.resolve(resource?.destroy?.()).catch(() => {}); } catch {} },
     matchMedia: () => ({ matches: true }), performance,
     getComputedStyle: () => ({ paddingLeft: '0', paddingRight: '0', paddingTop: '0', paddingBottom: '0' }),
@@ -56,6 +57,25 @@ function environment(file, library) {
   pending.resolve(); await operation;
   assert.equal(calls, 0, 'A closed viewer never starts a late document request.');
   assert(env.observers.every(observer => observer.disconnected));
+}
+
+// O leitor mostra a validade como a página inicial («25 de dezembro»), nunca a data técnica, e a data não muda de dia.
+{
+  const caption = async flyer => {
+    const env = environment('public/js/viewer.js', () => deferred().promise);
+    void env.context.openViewer({ titulo: 'Teste', blob: new Blob(['%PDF-']), ...flyer }, { ui: { validade: 'Válido de', ate: 'a', demo: 'Exemplo' } }, () => '');
+    const text = env.body.children[0].innerHTML.match(/<small>(.*?)<\/small>/)[1];
+    env.context.closeViewer();
+    return text;
+  };
+  const zone = process.env.TZ;
+  for (const TZ of ['Europe/Lisbon', 'Pacific/Pago_Pago', 'Pacific/Kiritimati']) {
+    process.env.TZ = TZ;
+    assert.equal(await caption({ inicio: '2026-12-25', fim: '2027-01-13' }), 'Válido de 25 de dezembro a 13 de janeiro', TZ);
+  }
+  if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
+  assert.equal(await caption({}), 'Válido de  a ', 'Datas em falta ficam vazias.');
+  assert.equal(await caption({ exemplo: true, inicio: '2026-12-25', fim: '2027-01-13' }), 'Exemplo');
 }
 
 // Closing during first-page retrieval cannot initialize PageFlip on detached UI.

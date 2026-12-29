@@ -200,13 +200,20 @@ const ACTIVE_PDF = /\/(?:JavaScript|JS|Launch|EmbeddedFiles|RichMedia|OpenAction
 const PAGE_OBJECT = /\/Type[ \t\n\r\f\v]*\/Page\b/g;
 
 /**
+ * O ficheiro acaba como um PDF: `%%EOF` nos últimos 2048 bytes (pode haver bytes a mais depois). Apanha ficheiros
+ * cortados ou só com o cabeçalho; não garante que o PDF abra. Partilhado com o currículo das candidaturas.
+ * @param {Buffer} bytes
+ */
+export const hasPdfEnd = bytes => bytes.subarray(-2048).includes('%%EOF');
+
+/**
  * Inspeção do PDF (a parte de validate_flyer sobre os bytes). Recusa ações ativas comuns; não é um antivírus.
  * @param {Buffer} bytes
  */
 export function inspectPdf(bytes) {
   if (bytes.length > MAX_PDF_BYTES) throw new ContentError('O folheto admite PDF até 30 MB.');
   const pdf = bytes.toString('latin1');
-  if (!pdf || !pdf.startsWith('%PDF-') || !pdf.slice(-2048).includes('%%EOF')) throw new ContentError('O ficheiro PDF não é válido.');
+  if (!pdf || !pdf.startsWith('%PDF-') || !hasPdfEnd(bytes)) throw new ContentError('O ficheiro PDF não é válido.');
   if (ACTIVE_PDF.test(pdf)) throw new ContentError('Use um PDF sem scripts, anexos ou ações automáticas.');
   if ((pdf.match(PAGE_OBJECT) ?? []).length > MAX_PDF_PAGES) throw new ContentError(`O folheto admite até ${MAX_PDF_PAGES} páginas.`);
 }

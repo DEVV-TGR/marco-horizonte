@@ -26,9 +26,13 @@
 
 ## MH-03 — A verificação de formato do currículo é superficial
 
-**Gravidade média · confirmado por leitura · pendente.** [`server/communications/forms.js`](../../server/communications/forms.js), `validate`, e [`public/js/forms.js`](../../public/js/forms.js), `checkCv`. O limite e a extensão são verificados, mas a validade estrutural do PDF no fluxo de CV é inferida a partir do cabeçalho. A admissão do ficheiro não garante que o operador consiga abri-lo. A validação de anexos de campanha também assenta na assinatura inicial e no tipo declarado.
+**Gravidade média · currículos corrigidos a 29/12/2026 no ramo `fix/auditoria-final` · anexos da newsletter pendentes.** [`server/communications/forms.js`](../../server/communications/forms.js), `validate`, e [`public/js/forms.js`](../../public/js/forms.js), `checkCv`. O limite e a extensão são verificados, mas a validade estrutural do PDF no fluxo de CV é inferida a partir do cabeçalho. A admissão do ficheiro não garante que o operador consiga abri-lo. A validação de anexos de campanha também assenta na assinatura inicial e no tipo declarado.
 
 **Evidência e mitigação existente.** O servidor guarda o CV no Blob privado e a rota de download exige sessão e envia como anexo. Os testes cobrem limite e assinatura básicos. Ficheiros corrompidos com estrutura parcialmente reconhecível e funcionalidades ativas ficam fora da evidência de execução desta ronda. A inspeção do folheto acrescenta verificação de fim do ficheiro e padrões de ações comuns, mantendo os limites próprios do folheto. O estado pendente exige validar o conjunto de PDFs admissíveis antes de apertar a aceitação de ficheiros.
+
+**Correção de 29/12/2026 (currículos).** Reproduzido: um PDF cortado a meio, um ficheiro só com `%PDF-1.4` e lixo com esse cabeçalho recebiam 200 «Pedido registado». O servidor passou a exigir também `%%EOF` nos últimos 2048 bytes, com a função que o folheto já usava (`hasPdfEnd`, em [`server/content/validate.js`](../../server/content/validate.js)), e responde 400 antes de escrever no Blob ou na base. O navegador faz a mesma verificação antes de enviar e conserva os campos. Regressões em [`tests/server/forms.test.mjs`](../../tests/server/forms.test.mjs) e [`tests/forms-state.mjs`](../../tests/forms-state.mjs).
+
+**Risco residual.** Continua a não haver garantia de que o PDF abra: um ficheiro danificado no meio, mas com o fim intacto, é aceite. Um CV com ações, JavaScript, anexos ou muitas páginas também é aceite, porque PDF legítimos do Word ou do Canva podem tê-los; recusá-los é uma decisão à parte. Os anexos da newsletter ([`server/communications/attachments.js`](../../server/communications/attachments.js)) continuam só com a verificação da assinatura inicial e do tipo declarado.
 
 ## MH-04 — Resultado incerto de COMMIT pode deixar referências sem ficheiro
 

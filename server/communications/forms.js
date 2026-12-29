@@ -7,6 +7,7 @@
 import { randomBytes } from 'node:crypto';
 import { CommitUncertainError } from '../db.js';
 import { BASE } from '../content/base.js';
+import { hasPdfEnd } from '../content/validate.js';
 import { HttpError, clientKey, json, readJson, readMultipart } from '../http.js';
 import { hit } from '../rate-limit.js';
 import { CHECK_FIELDS, CommunicationError, emailAddress, field } from './fields.js';
@@ -142,6 +143,9 @@ function validate(kind, data) {
     cv = data.cv;
     const pdf = Buffer.isBuffer(cv) && cv.length > 5 && cv.length <= MAX_CV && cv.subarray(0, 5).toString('latin1') === '%PDF-';
     if (!filename.toLowerCase().endsWith('.pdf') || !pdf) throw new CommunicationError(`Envie o currículo em PDF, até ${MAX_CV / 1024 / 1024} MB.`);
+    // Ficheiro cortado ou só com o cabeçalho. Ações, scripts, anexos e número de páginas não são motivo de recusa
+    // (um PDF legítimo do Word ou do Canva pode tê-los); isto também não garante que o PDF abra.
+    if (!hasPdfEnd(cv)) throw new CommunicationError('Não foi possível ler o currículo. Guarde-o novamente em PDF e tente outra vez.');
   }
   return { name, email, message, phone, stores, category, cv };
 }

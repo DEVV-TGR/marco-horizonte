@@ -22,6 +22,7 @@ const UNAVAILABLE = 'Os formulários estão temporariamente indisponíveis. Cont
 const CHECK = 'Verifique os campos do formulário.';
 const REQUIRED = 'Preencha todos os campos obrigatórios.';
 const BAD_CV = 'Envie o currículo em PDF, até 4 MB.';
+const BROKEN_CV = 'Não foi possível ler o currículo. Guarde-o novamente em PDF e tente outra vez.';
 const STORE_ERROR = 'Selecione lojas válidas.';
 const SAVE_ERROR = 'Não foi possível registar o pedido. Tente novamente.';
 const MESSAGE = { name: 'Teste', email: 'Person@Example.test', message: 'Sugestão', category: 'Sugestão', stores: ['1'], privacy: true };
@@ -272,7 +273,9 @@ test('candidatura: mudanças de linha do multipart (CRLF) ficam como na versão 
 
 test('candidatura: CV com 4 MB passa; 4 MB + 1 byte, sem %PDF- ou sem .pdf é recusado e nada é gravado no Blob', async () => {
   const { career, submissions, cvFiles } = await setup();
-  const exact = Buffer.concat([PDF, Buffer.alloc(4 * MB - PDF.length, 0x20)]);
+  // O enchimento fica antes do fim do PDF: um %%EOF seguido de megabytes de espaços não é um PDF plausível.
+  const start = Buffer.from('%PDF-1.4\n'), end = Buffer.from('\n%%EOF\n');
+  const exact = Buffer.concat([start, Buffer.alloc(4 * MB - start.length - end.length, 0x20), end]);
   assert.equal((await career(CAREER, { cv: exact })).status, 200);
   assert.equal(cvFiles().length, 1);
   const cases = [
@@ -285,6 +288,39 @@ test('candidatura: CV com 4 MB passa; 4 MB + 1 byte, sem %PDF- ou sem .pdf é re
   for (const options of cases) await expectError(await career(CAREER, options), 400, BAD_CV);
   assert.equal(cvFiles().length, 1);
   assert.equal((await submissions()).length, 1);
+});
+
+test('candidatura: PDF estragado (cortado, só o cabeçalho, lixo com cabeçalho) → 400 e nada é gravado no Blob nem na base', async () => {
+  const { career, submissions, mail, cvFiles } = await setup();
+  const whole = Buffer.from(`%PDF-1.4\n1 0 obj <</Type /Catalog>> endobj\n${'conteúdo da página\n'.repeat(400)}trailer <</Root 1 0 R>>\n%%EOF\n`);
+  const cases = {
+    'cortado a meio': whole.subarray(0, whole.length / 2),
+    'só o cabeçalho': Buffer.from('%PDF-1.4\n'),
+    'lixo com cabeçalho': Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(5000, 0xa7)]),
+    '%%EOF antes dos últimos 2048 bytes': Buffer.concat([PDF, Buffer.alloc(2048, 0x20)])
+  };
+  for (const [name, cv] of Object.entries(cases)) {
+    const response = await career(CAREER, { cv });
+    assert.equal(response.status, 400, name);
+    assert.deepEqual(await response.json(), { error: BROKEN_CV }, name);
+  }
+  assert.deepEqual(cvFiles(), []);
+  assert.deepEqual(await submissions(), []);
+  assert.deepEqual(await mail(), []);
+  // O mesmo ficheiro, inteiro, passa.
+  assert.equal((await career(CAREER, { cv: whole })).status, 200);
+});
+
+test('candidatura: aceita bytes depois de %%EOF e PDF com ações, scripts, anexos ou muitas páginas (as regras do folheto não se aplicam)', async () => {
+  const { career, submissions, cvFiles } = await setup();
+  const accepted = [
+    Buffer.concat([PDF, Buffer.from('\r\n\0\0 bytes a mais')]),
+    Buffer.from('%PDF-1.7\n1 0 obj <</Type /Catalog /OpenAction 2 0 R /AA <<>>>> endobj\n2 0 obj <</S /JavaScript /JS (x)>> endobj\n3 0 obj <</EmbeddedFiles 4 0 R>> endobj\n%%EOF\n'),
+    Buffer.from(`%PDF-1.7\n${'<</Type /Page>>\n'.repeat(60)}%%EOF`)
+  ];
+  for (const cv of accepted) assert.equal((await career(CAREER, { cv })).status, 200);
+  assert.equal(cvFiles().length, accepted.length);
+  assert.equal((await submissions()).length, accepted.length);
 });
 
 test('candidatura: as mesmas validações e mensagens do Python, sem gravar nada', async () => {
