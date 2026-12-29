@@ -240,6 +240,8 @@ assert.deepEqual([...vm.runInContext('orderedNavigation().map(item=>navigationHr
 
 vm.runInContext('cfg.contentMode = "server"', context);
 context.archive = JSON.parse(fs.readFileSync('conteudo/base/folheto.json')).demo;
+const { formatDate } = await import('../public/js/format-date.js');
+context.formatDate = formatDate;
 context.leafletActive = value => utilities.leafletActive(value, new Date('2026-12-02T12:00:00Z'));
 assert.equal(vm.runInContext('publicationSchedule=[archive]; currentPublication("folheto")',context),undefined);
 vm.runInContext(`publicationSchedule = [
