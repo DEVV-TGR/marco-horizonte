@@ -3,6 +3,15 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+// Uma falha ao receber COMMIT não prova rollback: o servidor pode já ter confirmado.
+// Texto fixo; a causa interna nunca deve ser enviada ao visitante ou aos logs.
+export class CommitUncertainError extends Error {
+  constructor(cause) {
+    super('Não foi possível confirmar a operação. Verifique o estado antes de repetir.', { cause });
+    this.name = 'CommitUncertainError';
+  }
+}
+
 function bound(runner, transaction) {
   return {
     /**
@@ -35,7 +44,10 @@ export function createDb(pool) {
         await client.query('ROLLBACK').catch(rollbackError => { broken = rollbackError; });
         throw error;
       }
-      await client.query('COMMIT').catch(commitError => { broken = commitError; throw commitError; });
+      await client.query('COMMIT').catch(commitError => {
+        broken = commitError;
+        throw new CommitUncertainError(commitError);
+      });
       return result;
     } finally {
       client.release(broken);
