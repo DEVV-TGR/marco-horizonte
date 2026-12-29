@@ -38,7 +38,7 @@ import {
   openStoreContact,
   closeStoreContact,
 } from "./contact-dialog.js?v=20261014-r2";
-import { createFavorites } from "./favorites.js?v=20261014-r2";
+import { createFavorites } from "./favorites.js?v=20261229-r2";
 import { createStoreMap } from "./store-map.js?v=20261202-r5";
 let cfg,
   stores,
@@ -316,7 +316,7 @@ function home() {
   <div class="publication-item" data-publication-content="folheto"></div>
   <div class="publication-item" data-publication-content="promocoes-especiais"></div>
   <section class="section home-stores" id="lojas">
-   <div class="wrap">${chapterLabel("03", "AS NOSSAS LOJAS")}
+   <div class="wrap">${chapterLabel("02", "AS NOSSAS LOJAS")}
     <div class="chapter-heading stores-heading"><h2>Nove lojas.<br><em>Encontre a sua.</em></h2><p>Escolha a loja, consulte os horários e prepare a sua visita.</p></div>
     <div class="store-search">${locationMarkup(t.proximidade)}</div>
     <div class="store-explorer unified-explorer">
@@ -328,7 +328,7 @@ function home() {
   </section>
   <section class="community-section" id="contactos" aria-labelledby="community-title">
    <div class="wrap">
-    ${chapterLabel("04", "FALE CONNOSCO. FAÇA PARTE.")}
+    ${chapterLabel("03", "FALE CONNOSCO. FAÇA PARTE.")}
     <div class="chapter-heading community-heading"><h2 id="community-title">O nosso horizonte.<br><em>Também é o seu.</em></h2><p>A sua opinião ajuda-nos a melhorar. A sua vontade de fazer parte pode ser o início de uma nova oportunidade.</p></div>
     <div class="community-grid">
      <article class="community-card community-feedback" aria-labelledby="feedback-title">
@@ -407,11 +407,13 @@ function initStoreExplorer() {
     document.querySelector("#store-results").innerHTML = ordered
       .map(explorerCard)
       .join("");
-    const originName = point
-      ? String(point.title || point.label).slice(0, 80)
-      : "";
+    const origin = !point
+      ? ""
+      : point.source === "device"
+        ? "da sua localização"
+        : `de ${String(point.title || point.label).slice(0, 80)}`;
     summary.textContent = nearest
-      ? `${nearest.nome} fica mais perto de ${originName}. ${stores.length} lojas por distância.`
+      ? `${nearest.nome} fica mais perto ${origin}. ${stores.length} lojas por distância.`
       : `${stores.length} lojas para conhecer`;
     reset.hidden = !point;
     document.querySelector("#explorer-map-note").innerHTML =
@@ -457,7 +459,7 @@ function detail(s) {
   metadata(`${s.nome} · ${cfg.marca.nome}`, s.descricao, `/${storeUrl(s)}`);
   const h = storeSchedule(s);
   shell(
-    `<section class="detail-banner"><div class="wrap"><a class="breadcrumb" href="./#lojas">${icon("arrow")} Todas as lojas</a><div class="detail-heading"><div><span class="eyebrow">A SUA MARCO HORIZONTE</span><h1>${e(s.nome)}</h1><p>${e(s.descricao)}</p></div><div>${statusMarkup(s)}${favoriteButton(s)}</div></div></div></section><section class="wrap detail"><div class="detail-grid"><div class="detail-information"><div class="detail-block"><span class="eyebrow">ENCONTRE-NOS AQUI</span><h2>${e(t.lojas.morada)}</h2><p class="detail-address">${e(address(s))}</p>${s.moradaPendente ? `<p class="map-note">${e(s.moradaPendente)}</p>` : ""}<div class="hero-actions">${button("Obter direções", directions(s), "orange", "arrow")}${callMarkup(s, icon)}</div><p class="external-note">Abre o Google Maps, um serviço externo. A sua localização não é enviada por este site.</p></div><div class="detail-block"><h2>${e(t.lojas.horario)}</h2><table class="hours"><tbody>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<tr><td>${e(t.lojas.dias[d])}</td><td>${hours(h.semana[d])}</td></tr>`).join("")}</tbody></table>${!h.feriadosConfirmados ? `<p class="map-note">${e(t.lojas.feriados)}</p>` : ""}${
+    `<section class="detail-banner"><div class="wrap"><a class="breadcrumb" href="./#lojas">${icon("arrow")} Todas as lojas</a><div class="detail-heading"><div><span class="eyebrow">A SUA MARCO HORIZONTE</span><h1>${e(s.nome)}</h1><p>${e(s.descricao)}</p></div><div>${statusMarkup(s)}${favoriteButton(s)}</div></div></div></section><section class="wrap detail"><div class="detail-grid"><div class="detail-information"><div class="detail-block"><span class="eyebrow">ENCONTRE-NOS AQUI</span><h2>${e(t.lojas.morada)}</h2><p class="detail-address">${e(address(s))}</p>${s.moradaPendente ? `<p class="map-note">${e(s.moradaPendente)}</p>` : ""}<div class="hero-actions">${button("Obter direções", directions(s), "orange", "arrow")}${callMarkup(s, icon)}</div><p class="external-note">Abre o Google Maps, um serviço externo. A sua localização não é enviada por este site.</p></div><div class="detail-block"><h2>${e(t.lojas.horario)}</h2><table class="hours"><tbody>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<tr><td>${e(t.lojas.dias[d])}</td><td>${hours(h.semana[d])}</td></tr>`).join("")}</tbody></table>${!h.feriadosConfirmados && !upcomingExceptions(h).length ? `<p class="map-note">${e(t.lojas.feriados)}</p>` : ""}${
       upcomingExceptions(h).length
         ? `<h3>${e(t.lojas.excecoes)}</h3>${upcomingExceptions(h)
             .map(([date, slots]) => `<p>${e(exceptionLabel(date))}: ${hours(slots)}</p>`)

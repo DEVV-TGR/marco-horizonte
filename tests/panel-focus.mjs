@@ -45,7 +45,7 @@ test('«Marcar como tratado» mantém o separador Candidaturas e devolve o foco 
   const button = container.querySelector('[data-handle="c2"]');
   button.focus();
   button.click();
-  await until(() => container.querySelector('[data-handle="c2"]')?.textContent === 'Marcar por ler', 'novo estado');
+  await until(() => container.querySelector('[data-handle="c2"]')?.textContent === 'Marcar como não lida', 'novo estado');
   assert.equal(tab('career').getAttribute('aria-pressed'), 'true');
   assert.equal(tab('message').getAttribute('aria-pressed'), 'false');
   assert.equal(container.querySelector('[data-handle="m1"]'), null, 'a lista continua a mostrar só candidaturas');
@@ -167,4 +167,61 @@ test('depois de retirar uma publicação, a pergunta fecha-se e o foco não fica
   buttons()[0].click();
   await until(() => buttons()[0].disabled === false, 'nova tentativa possível');
   assert.equal(buttons().length, 2);
+});
+
+// Newsletter: o envio usa o rascunho gravado, por isso não pode seguir com alterações por guardar.
+async function newsletterPanel() {
+  const document = createDocument(), sent = [];
+  const data = {
+    config: { available: true, testMode: false }, counts: { active: 2, pending: 0 }, flyerActive: true,
+    submissions: [], subscribers: [], mail: [],
+    campaigns: [{ id: 'k1', subject: 'Assunto', body: 'Texto antigo', flyer: false, attachments: [], state: 'draft', created: 1797000000 }]
+  };
+  const fetch = async (path, init = {}) => {
+    const body = init.body ? JSON.parse(init.body) : null;
+    if (path === '/api/communications') return Response.json(structuredClone(data));
+    if (path === '/api/communications/campaign') { Object.assign(data.campaigns[0], body); return Response.json({ id: 'k1', attachments: [] }); }
+    if (path === '/api/communications/send' || path === '/api/communications/test') { sent.push([path.split('/').at(-1), data.campaigns[0].body]); return Response.json({ recipients: 2 }); }
+    throw new Error(`Pedido inesperado no teste: ${path}`);
+  };
+  Object.assign(globalThis, { document, fetch, location: { origin: 'http://localhost' } });
+  const { renderCommunications } = await importPage(fs, 'privado/js/panel-communications.js', { 'utils.js': 'public/js/utils.js', 'forms.js': 'public/js/forms.js' });
+  const container = document.createElement('div');
+  document.body.append(container);
+  await renderCommunications(container, 'newsletter', []);
+  const form = () => container.querySelector('[data-campaign-form]');
+  return { container, sent, form, click: selector => container.querySelector(selector).click(), feedback: () => container.querySelector('[data-comms-feedback]').textContent };
+}
+
+test('newsletter: com alterações por guardar, nem o envio nem o teste seguem, e o texto fica no formulário', async () => {
+  const { container, sent, form, click, feedback } = await newsletterPanel();
+  form().elements.body.scrollIntoView = form().scrollIntoView = () => {};
+  click('[data-edit="k1"]');
+  form().elements.body.value = 'Texto novo';
+  for (const action of ['send', 'test']) {
+    click(`[data-${action}="k1"]`);
+    assert.match(feedback(), /alterações por guardar/);
+    assert.equal(container.querySelector('dialog'), null);
+  }
+  assert.deepEqual(sent, []);
+  assert.equal(form().elements.body.value, 'Texto novo');
+
+  await form().onsubmit({ preventDefault() {} });
+  click('[data-send="k1"]');
+  container.querySelector('dialog').querySelector('[data-confirm]').click();
+  await until(() => sent.length === 1, 'campanha enviada');
+  assert.deepEqual(sent, [['send', 'Texto novo']]);
+});
+
+test('newsletter: sem alterações por guardar, o envio continua a pedir só a confirmação', async () => {
+  const { container, form, click } = await newsletterPanel();
+  click('[data-send="k1"]');
+  assert.ok(container.querySelector('dialog'), 'formulário vazio não bloqueia');
+  container.querySelector('dialog').querySelector('[data-cancel]').click();
+  form().elements.subject.value = 'Outra mensagem';
+  click('[data-send="k1"]');
+  assert.equal(container.querySelector('dialog'), null, 'uma mensagem nova por guardar também bloqueia');
+  click('[data-new]');
+  click('[data-send="k1"]');
+  assert.ok(container.querySelector('dialog'), '«Novo rascunho» descarta e desbloqueia');
 });

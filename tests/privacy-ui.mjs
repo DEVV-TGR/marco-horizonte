@@ -43,4 +43,6 @@ assert.deepEqual(oldSchedule.excecoes,{});assert.equal(oldSchedule.semana[0],nul
 assert.deepEqual(storeSchedule({horario:{excecoes:[]}}).excecoes,{});
 backing.set('mh-favorites','["1"]');const tabA=createFavorites(storage),tabB=createFavorites(storage);tabB.clear();tabA.toggle('2');assert.equal(backing.get('mh-favorites'),'["2"]','Deleted favourites cannot be resurrected by an older tab');
 backing.set('mh-favorites','invalid');const damaged=createFavorites(storage);damaged.toggle('3');damaged.clear();assert.equal(damaged.has('3'),false);assert.equal(backing.get('mh-favorites'),'invalid');
+const cleared=new Map(),clearable=createFavorites({getItem:key=>cleared.get(key)??null,setItem:(key,value)=>cleared.set(key,value)});
+assert.match(clearable.toggle('1').message,/^Favoritas guardadas/);assert.equal(clearable.clear().message,'Favoritas removidas deste navegador.');
 console.log('Dados antigos de horários e favoritas entre separadores/limpeza temporária: PASS');

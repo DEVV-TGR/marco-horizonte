@@ -28,7 +28,7 @@ form[data-public-form]>label:not(.form-check)>:is(input,textarea,select),form[da
 .community-card>p{font-size:15px;line-height:1.8;max-width:420px;color:#56677c;margin:0 0 30px;position:relative;z-index:1}
 .community-careers>p{color:#dbe5f2}
 .community-card-bottom{margin-top:auto;position:relative;z-index:1}
-.community-card-bottom .btn{background:#173c72;color:#fff;min-height:56px;display:flex;justify-content:space-between;gap:20px;font-size:13px;padding:16px 20px;line-height:1.45;border-radius:7px;border:1px solid transparent;text-decoration:none}
+.community-card-bottom .btn{white-space:normal;text-align:left;background:#173c72;color:#fff;min-height:56px;display:flex;justify-content:space-between;gap:20px;font-size:13px;padding:16px 20px;line-height:1.45;border-radius:7px;border:1px solid transparent;text-decoration:none}
 .community-card-bottom .btn svg{flex:none;width:20px;height:20px;rotate:-40deg;transition:transform .2s ease}
 .community-card-bottom .btn:hover svg{transform:translate(3px,0)}
 .community-card-bottom .btn:hover{background:#102d59}

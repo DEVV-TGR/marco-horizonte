@@ -31,7 +31,8 @@
  #app .home-editorial .leaflet-promo .chapter-label{margin-bottom:17px}
  #app .home-editorial .leaflet-promo h2{font-size:30px;line-height:1.15}
  #app .home-editorial .leaflet-promo .flyer-copy>p{font-size:13px;line-height:1.65;margin:14px 0 0;max-width:none}
- #app .home-editorial .leaflet-promo .flyer-copy>.btn,#app .home-editorial .leaflet-promo .flyer-copy>.small,#app .home-editorial .flyer-features{display:none}
+ #app .home-editorial .leaflet-promo .flyer-copy>.btn{width:100%;justify-content:space-between;margin-top:18px}
+ #app .home-editorial .flyer-features{display:none}
  #app .home-editorial .flyer-display{padding:12px;background:#ffffff08;border-radius:10px}
  #app .home-editorial .flyer-edition{display:none}
  #app .home-editorial .flyer-cover-hint{font-size:12px;margin-top:12px;gap:10px}

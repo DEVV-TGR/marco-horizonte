@@ -760,16 +760,29 @@ test('retry recupera os anexos originais depois de alterar o rascunho e falhar a
   assert.equal((await db.query('SELECT state FROM campaigns WHERE id = $1', [id])).rows[0].state, 'draft');
 });
 
+test('um PDF cortado ou só com o cabeçalho é recusado como anexo, sem gravar nada', async () => {
+  const { deps, db, blob } = await setup();
+  const data = { subject: 'Anexo estragado', body: 'Conteúdo sintético' };
+  const whole = Buffer.from(`%PDF-1.7\n${'conteúdo da página\n'.repeat(400)}%%EOF\n`);
+  for (const bytes of [Buffer.from('%PDF-1.7\n'), whole.subarray(0, whole.length / 2)]) {
+    await assert.rejects(saveCampaign(deps, data, [new File([bytes], 'folheto.pdf', { type: 'application/pdf' })]), /Não foi possível ler um dos PDF/);
+  }
+  assert.equal(blob.privado.files.size, 0);
+  assert.equal((await db.query('SELECT id FROM campaigns')).rows.length, 0);
+  await saveCampaign(deps, data, [new File([whole], 'folheto.pdf', { type: 'application/pdf' })]);
+  assert.equal(blob.privado.files.size, 1);
+});
+
 test('limites dos anexos incluem os ficheiros mantidos e aceitam exatamente 2 MiB', async () => {
   const { deps, db, blob } = await setup();
   const data = { subject: 'Limites', body: 'Conteúdo sintético' };
-  const pdf = size => new File([PDF, Buffer.alloc(size - PDF.length)], 'limite.pdf', { type: 'application/pdf' });
+  const pdf = size => new File([PDF, Buffer.alloc(size - PDF.length - 5), '%%EOF'], 'limite.pdf', { type: 'application/pdf' });
   await assert.rejects(saveCampaign(deps, data, [...attachmentFiles(), attachmentFiles()[0]]), /3 anexos/);
-  await assert.rejects(saveCampaign(deps, data, [pdf(2 * 1024 * 1024 + 1)]), /2 MiB/);
-  await assert.rejects(saveCampaign(deps, data, [new File([''], 'vazio.png', { type: 'image/png' })]), /2 MiB/);
+  await assert.rejects(saveCampaign(deps, data, [pdf(2 * 1024 * 1024 + 1)]), /2 MB/);
+  await assert.rejects(saveCampaign(deps, data, [new File([''], 'vazio.png', { type: 'image/png' })]), /2 MB/);
   assert.equal(blob.privado.files.size, 0);
   const id = await saveCampaign(deps, data, [pdf(2 * 1024 * 1024)]);
-  await assert.rejects(saveCampaign(deps, { ...data, id }, [attachmentFiles()[1]]), /2 MiB/);
+  await assert.rejects(saveCampaign(deps, { ...data, id }, [attachmentFiles()[1]]), /2 MB/);
   const [{ attachments }] = (await db.query('SELECT attachments FROM campaigns WHERE id = $1', [id])).rows;
   assert.equal(attachments.length, 1);
   assert.equal(attachments[0].size, 2 * 1024 * 1024);
