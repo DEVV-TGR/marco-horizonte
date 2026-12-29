@@ -2,7 +2,7 @@ import {
   distanceKm,
   locationMarkup,
   initLocation,
-} from "./nearest.js?v=20261202";
+} from "./nearest.js?v=20261229-r3";
 import { readFlyer } from "./flyer-store.js?v=20261014-r2";
 import { initMenu } from "./menu.js?v=20261211-r2";
 import { applyStoreOverrides, getContentDiagnostics } from "./content-store.js?v=20261014-r2";

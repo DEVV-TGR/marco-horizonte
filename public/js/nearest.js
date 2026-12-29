@@ -136,11 +136,14 @@ export function initLocation(config,t,onSelect) {
  const list=document.querySelector('#location-choices'),clear=document.querySelector('#location-clear'),device=document.querySelector('#device-location'),submitButton=document.querySelector('#address-search');
  if(!list || !clear || !device || !submitButton) return ()=>{};
  const events=new AbortController(),options={signal:events.signal};
- let places=[],active=-1,selected=null,version=0,controller,requestTimeout,geoTimer,focusTimer,destroyed=false;
+ let places=[],active=-1,selected=null,version=0,controller,requestTimeout,geoTimer,focusTimer,locating=false,destroyed=false;
  const alive=()=>!destroyed&&form.isConnected!==false;
  const setStatus=(message='',state='')=>{status.textContent=message;status.dataset.state=state;};
  const close=()=>{list.hidden=true;active=-1;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');};
- const cancel=()=>{version++;clearTimeout(requestTimeout);clearTimeout(geoTimer);controller?.abort();controller=null;input.setAttribute('aria-busy','false');device.disabled=false;submitButton.disabled=false;};
+ const cancel=()=>{version++;locating=false;clearTimeout(requestTimeout);clearTimeout(geoTimer);controller?.abort();controller=null;input.setAttribute('aria-busy','false');device.disabled=false;submitButton.disabled=false;};
+ // Leaving the form abandons an address search, but never a pending device location: the button loses
+ // focus as soon as it is disabled, and people scroll while the device answers.
+ const leave=()=>{close();if(locating)return;cancel();if(status.dataset.state==='loading')setStatus('');};
  const resetSelection=()=>{if(selected){selected=null;onSelect(null);}};
  const highlight=index=>{active=(index+places.length)%places.length;list.querySelectorAll('[role=option]').forEach((option,i)=>option.setAttribute('aria-selected',String(i===active)));input.setAttribute('aria-activedescendant',`address-option-${active}`);list.children[active]?.scrollIntoView({block:'nearest'});};
  const render=()=>{
@@ -181,13 +184,13 @@ export function initLocation(config,t,onSelect) {
  list.addEventListener('pointerdown',event=>{if(event.pointerType==='mouse')event.preventDefault();},options);
  list.addEventListener('click',event=>{const option=event.target.closest('[data-index]');if(option&&places[Number(option.dataset.index)])pick(places[Number(option.dataset.index)]);},options);
  input.addEventListener('focus',()=>{if(places.length && !selected){list.hidden=false;input.setAttribute('aria-expanded','true');}},options);
- document.addEventListener('pointerdown',event=>{if(!form.contains(event.target)){cancel();close();if(status.dataset.state==='loading')setStatus('');}},options);
- form.addEventListener('focusout',()=>{clearTimeout(focusTimer);focusTimer=setTimeout(()=>{if(alive()&&!form.contains(document.activeElement)){cancel();close();if(status.dataset.state==='loading')setStatus('');}},0);},options);
+ document.addEventListener('pointerdown',event=>{if(!form.contains(event.target))leave();},options);
+ form.addEventListener('focusout',()=>{clearTimeout(focusTimer);focusTimer=setTimeout(()=>{if(alive()&&!form.contains(document.activeElement))leave();},0);},options);
  clear.addEventListener('click',()=>{cancel();input.value='';places=[];resetSelection();close();setStatus('');clear.hidden=true;input.focus();},options);
  device.addEventListener('click',()=>{
   device.focus();cancel();close();resetSelection();if(!navigator.geolocation){setStatus(t.geoIndisponivel,'error');return;}if(!window.isSecureContext){setStatus(t.geoSeguro,'error');return;}
-  const id=version;device.disabled=true;setStatus(t.geoProcurar,'loading');
-  const fail=message=>{if(id!==version||!alive())return;clearTimeout(geoTimer);device.disabled=false;setStatus(message,'error');};
+  const id=version;locating=true;device.disabled=true;setStatus(t.geoProcurar,'loading');
+  const fail=message=>{if(id!==version||!alive())return;cancel();setStatus(message,'error');};
   geoTimer=setTimeout(()=>{if(id!==version||!alive())return;cancel();setStatus(t.geoTempo,'error');},13000);
   navigator.geolocation.getCurrentPosition(position=>{if(id!==version||!alive())return;const point={lat:position.coords.latitude,lng:position.coords.longitude};if(!pointIsValid(point)){fail(t.geoErro);return;}accept({...point,label:t.geoAtual,title:t.geoAtual,type:'device',source:'device'});setStatus(Number.isFinite(position.coords.accuracy)&&position.coords.accuracy>1000?'Localização do dispositivo aproximada.':t.geoAtual,'selected');},error=>fail(error.code===1?t.geoRecusada:error.code===3?t.geoTempo:t.geoErro),{enableHighAccuracy:false,timeout:10000,maximumAge:60000});
  },options);
