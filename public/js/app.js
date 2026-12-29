@@ -371,7 +371,7 @@ function home() {
    </div>
   </section>
  </div>`);
-  import("./forms.js?v=20261209-r1");
+  import("./forms.js?v=20261216-r1");
   initGallery(cfg.galeriaHorizonte);
   initStoreExplorer();
 }
