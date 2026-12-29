@@ -1,8 +1,10 @@
 # Auditoria do Marco Horizonte · 16 de dezembro de 2026
 
-**Parecer.** A versão auditada passou os percursos essenciais executados e os pedidos de leitura em produção. Foram reproduzidos e corrigidos localmente dois defeitos dos formulários públicos. A evidência é suficiente para submeter a correção focada a revisão. Uma decisão de lançamento global continua condicionada à validação da Preview e à resolução ou aceitação explícita do risco de consistência entre PostgreSQL e Blob, antes de publicar alterações a esses fluxos. A auditoria não certifica WCAG, segurança ou entrega de correio.
+**Parecer.** A versão auditada passou os percursos essenciais executados e os pedidos de leitura em produção. Foram reproduzidos e corrigidos localmente dois defeitos dos formulários públicos. A evidência é suficiente para submeter a correção focada a revisão. O risco de consistência entre PostgreSQL e Blob, que condicionava este parecer, foi corrigido no [PR #38](https://github.com/DEVV-TGR/marco-horizonte/pull/38), integrado em `main` a 29/12/2026 (`11907cc`). Mantêm-se as pendências indicadas abaixo. A auditoria não certifica WCAG, segurança ou entrega de correio.
 
-**Atualização de 17/12/2026.** A revisão acrescentou testes do estado dos formulários, critérios automáticos aos coletores e [evidência reproduzível](testes.txt), incluindo o [restauro](restauro.mjs). A [validação da Preview](PREVIEW.md) tem registo próprio. O caso de COMMIT incerto foi reproduzido para CV; correção e regressões seguem no [PR #38](https://github.com/DEVV-TGR/marco-horizonte/pull/38), separado desta correção do cliente.
+**Atualização de 17/12/2026.** A revisão acrescentou testes do estado dos formulários, critérios automáticos aos coletores e [evidência reproduzível](testes.txt), incluindo o [restauro](restauro.mjs). A [validação da Preview](PREVIEW.md) tem registo próprio. O caso de COMMIT incerto foi reproduzido para CV; a correção e as regressões entraram pelo [PR #38](https://github.com/DEVV-TGR/marco-horizonte/pull/38), separado desta correção do cliente.
+
+**Atualização de 29/12/2026.** O #38 foi integrado em `main` (`11907cc`) e este ramo foi atualizado com esse `main`. A revalidação do conjunto está em [TESTES.md](TESTES.md).
 
 ## O que foi verificado
 
@@ -21,7 +23,6 @@ A alteração afeta o cliente JavaScript e as referências de cache. Os testes c
 ## Pendências para a decisão de publicação
 
 - Repetir na Preview isolada a entrega real do SDK de upload direto, confirmação de publicação e troca de PDF, purga CDN e isolamento da configuração por ambiente.
-- Validar a hipótese de resultado incerto de COMMIT e as condições de recuperação de ficheiros nas operações com PostgreSQL e Blob.
 - Confirmar a validade estrutural de CV e anexos e a respetiva experiência de recuperação em caso de documento inválido.
 - Validar em Safari nativo e dispositivos reais, com tecnologias de apoio, zoom e estados abertos. O teste de compatibilidade em Firefox e WebKit cobriu as páginas públicas e o menu móvel.
 - Confirmar com os responsáveis as pendências de privacidade, direitos de materiais, correio, mapas, retenção externa e recuperação de cópias reais.

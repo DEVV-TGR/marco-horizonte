@@ -55,3 +55,11 @@ Os JSON de navegador datados de 16/12 são evidência histórica, não uma nova 
 dos scripts. O teste audit-report aplica os critérios aos JSON finais entregues;
 os coletores passam agora a aplicar os mesmos critérios em novas execuções.
 A validação da Preview de 17/12 tem registo próprio em PREVIEW.md.
+
+Revalidação de 29/12/2026 — ramo atualizado com main em 11907cc (inclui o PR #38)
+
+Ambiente: Node.js 26.5.0, PostgreSQL local descartável.
+npm run check: 51 módulos válidos. Saída: 0.
+npm test: suite do site aprovada; servidor: 365 testes, 365 aprovados. Saída: 0.
+npm run test:postgres: 14 testes, 14 aprovados, 0 ignorados. Saída: 0.
+Os 8 testes PostgreSQL registados acima são anteriores ao PR #38.

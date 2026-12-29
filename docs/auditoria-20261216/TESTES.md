@@ -1,5 +1,17 @@
 # Comandos, resultados e repetição
 
+## Revalidação de 29/12/2026, com o #38 integrado
+
+Ramo atualizado com `main` em `11907cc`. Execução local com Node 26.5.0 e PostgreSQL descartável. O Node 24, versão do projeto, é o usado pelo CI do PR.
+
+| Comando | Resultado |
+|---|---|
+| `npm run check` | Saída 0, 51 módulos |
+| `npm test` | Saída 0, 365/365 testes de servidor e suites do site aprovadas |
+| `npm run test:postgres` | Saída 0, 14/14, sem ignorados (8 anteriores e 6 do #38) |
+
+Não se repetiram os coletores de navegador nem o ensaio de restauro. Os resultados de 16 e 17/12 abaixo, incluindo os 8/8 de PostgreSQL, são anteriores ao #38 e mantêm-se como registo histórico.
+
 ## Revalidação de 17/12/2026
 
 A revisão acrescentou [evidência sanitizada](testes.txt) e um [ensaio de restauro reproduzível](restauro.mjs), executado em duas bases descartáveis. Repetir na raiz, com Node 24, `pg_dump`, `pg_restore`, `initdb` e `pg_ctl` no PATH e sem variáveis operacionais: `node docs/auditoria-20261216/restauro.mjs`.
