@@ -26,7 +26,7 @@
 
 ## MH-03 — A verificação de formato do currículo é superficial
 
-**Gravidade média · currículos corrigidos a 29/12/2026 no ramo `fix/auditoria-cv` · anexos da newsletter pendentes.** [`server/communications/forms.js`](../../server/communications/forms.js), `validate`, e [`public/js/forms.js`](../../public/js/forms.js), `checkCv`. O limite e a extensão são verificados, mas a validade estrutural do PDF no fluxo de CV é inferida a partir do cabeçalho. A admissão do ficheiro não garante que o operador consiga abri-lo. A validação de anexos de campanha também assenta na assinatura inicial e no tipo declarado.
+**Gravidade média · currículos corrigidos a 29/12/2026 no ramo `fix/auditoria-final` · anexos da newsletter pendentes.** [`server/communications/forms.js`](../../server/communications/forms.js), `validate`, e [`public/js/forms.js`](../../public/js/forms.js), `checkCv`. O limite e a extensão são verificados, mas a validade estrutural do PDF no fluxo de CV é inferida a partir do cabeçalho. A admissão do ficheiro não garante que o operador consiga abri-lo. A validação de anexos de campanha também assenta na assinatura inicial e no tipo declarado.
 
 **Evidência e mitigação existente.** O servidor guarda o CV no Blob privado e a rota de download exige sessão e envia como anexo. Os testes cobrem limite e assinatura básicos. Ficheiros corrompidos com estrutura parcialmente reconhecível e funcionalidades ativas ficam fora da evidência de execução desta ronda. A inspeção do folheto acrescenta verificação de fim do ficheiro e padrões de ações comuns, mantendo os limites próprios do folheto. O estado pendente exige validar o conjunto de PDFs admissíveis antes de apertar a aceitação de ficheiros.
 

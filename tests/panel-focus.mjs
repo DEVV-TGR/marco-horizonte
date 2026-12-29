@@ -151,3 +151,20 @@ test('retirar uma publicação pede «Confirmar retirada» em todos os espaços'
     }
   }
 });
+
+test('depois de retirar uma publicação, a pergunta fecha-se e o foco não fica num botão desativado', async () => {
+  const { document, open, buttons } = await inlineConfirmation();
+  let calls = 0;
+  open(async () => { calls += 1; document.querySelector('#reset-store').disabled = true; });
+  buttons()[0].click();
+  await until(() => buttons().length === 0, 'pergunta fechada');
+  assert.equal(calls, 1);
+  assert.equal(document.activeElement, document.querySelector('#workspace'));
+
+  // Se a operação falhar, a pergunta mantém-se para se poder tentar de novo.
+  document.querySelector('#reset-store').disabled = false;
+  open(async () => { throw new Error('falha'); });
+  buttons()[0].click();
+  await until(() => buttons()[0].disabled === false, 'nova tentativa possível');
+  assert.equal(buttons().length, 2);
+});
