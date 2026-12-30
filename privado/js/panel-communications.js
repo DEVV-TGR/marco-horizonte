@@ -11,6 +11,14 @@ const hasUnsavedChanges = value => value.subject !== savedDraft.subject || value
   || (savedDraft.flyer !== null && value.flyer !== savedDraft.flyer);
 const copyDraft = value => ({ ...value, attachments: [...value.attachments], files: [] });
 const UNSAVED = 'Tem alterações por guardar na mensagem. Carregue em «Guardar rascunho» antes de enviar, ou em «Novo rascunho» para as descartar.';
+// Uma gravação de cada vez. Até chegar a resposta, nada pode trocar o rascunho do editor nem redesenhar a secção:
+// a resposta diz respeito ao rascunho enviado. `editor` é a secção desenhada mais recente, que pode já não ser a
+// que iniciou a gravação (quem sai da Newsletter e volta recebe um contentor novo).
+let saving = false, editor;
+function lockEditor(container, locked) {
+  const controls = [...container.querySelectorAll('[data-edit],[data-test],[data-send],[data-refresh]'), ...(container.querySelector('[data-campaign-form]')?.querySelectorAll('button,input,textarea') ?? [])];
+  controls.forEach(control => { control.disabled = locked; });
+}
 const attachmentItems = draft => [...draft.attachments, ...draft.files.map(file => ({ filename: file.name, size: file.size }))];
 const labels = { new: 'Por ler', handled: 'Tratado', active: 'Confirmado', pending: 'Por confirmar', unsubscribed: 'Cancelado', local: 'Teste local', queued: 'Em fila', sending: 'A enviar', sent: 'Entregue ao servidor de e-mail', failed: 'Falhou', uncertain: 'Entrega por confirmar', cancelled: 'Cancelado', draft: 'Rascunho' };
 const date = value => new Intl.DateTimeFormat('pt-PT', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Lisbon' }).format(new Date(value * 1000));
@@ -132,12 +140,12 @@ function wireNewsletter(container, data, refresh) {
   });
   form.onsubmit = async event => {
     event.preventDefault();
-    const controls = [...form.elements];
-    draft = read();
-    const editingId = activeDraftId;
-    const { subject, body, flyer, attachments, files } = draft;
-    const payload = { subject, body, flyer, keep: attachments.map(file => file.id), ...(editingId ? { id: editingId } : {}) };
-    controls.forEach(control => { control.disabled = true; });
+    if (saving) return;
+    const sent = draft = read();
+    const { subject, body, flyer, attachments, files } = sent;
+    const payload = { subject, body, flyer, keep: attachments.map(file => file.id), ...(activeDraftId ? { id: activeDraftId } : {}) };
+    saving = true;
+    lockEditor(container, true);
     try {
       let result;
       if (files.length) {
@@ -148,16 +156,17 @@ function wireNewsletter(container, data, refresh) {
       } else {
         result = await api('/api/communications/campaign', payload);
       }
-      if (!container.isConnected) return;
       activeDraftId = result.id;
-      draft = { ...draft, attachments: result.attachments ?? [], files: [] };
+      draft = { ...sent, attachments: result.attachments ?? [], files: [] };
       savedDraft = copyDraft(draft);
-      await refresh();
-      notice(container, 'Rascunho guardado. Pode enviar um teste antes de lançar a campanha.');
+      saving = false;
+      if (!editor.container.isConnected) return;
+      await editor.refresh();
+      notice(editor.container, 'Rascunho guardado. Pode enviar um teste antes de lançar a campanha.');
     } catch (error) {
-      notice(container, error.message, true);
-    } finally {
-      controls.forEach(control => { control.disabled = false; });
+      saving = false;
+      lockEditor(editor.container, false);
+      notice(editor.container, error.message, true);
     }
   };
   container.querySelector('[data-preview]').onclick = () => {
@@ -184,6 +193,8 @@ function wireNewsletter(container, data, refresh) {
   container.querySelectorAll('[data-send]').forEach(button => button.onclick = () => blockedByUnsaved() || confirmation(container, `${data.config.testMode ? 'Simular o envio' : 'Enviar esta campanha'} para ${data.counts.active || 0} ${data.counts.active === 1 ? 'subscritor confirmado' : 'subscritores confirmados'}?`, async () => {
     const result = await api('/api/communications/send', { id: button.dataset.send }); activeDraftId = null; draft = emptyDraft(); savedDraft = emptyDraft(); await refresh(); notice(container, `${result.recipients} ${result.recipients === 1 ? 'mensagem' : 'mensagens'} ${data.config.testMode ? (result.recipients === 1 ? 'criada para teste local' : 'criadas para teste local') : (result.recipients === 1 ? 'colocada na fila de envio' : 'colocadas na fila de envio')}.`);
   }));
+  editor = { container, refresh };
+  if (saving) { lockEditor(container, true); container.querySelector('[data-comms-feedback]').textContent = 'A guardar o rascunho…'; }
 }
 function wireOutbox(container, data, refresh) {
   container.querySelectorAll('[data-mail-preview]').forEach(button => button.onclick = async () => {

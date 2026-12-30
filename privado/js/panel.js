@@ -1,4 +1,4 @@
-import {renderCommunications} from './panel-communications.js?v=20261229-r2';
+import {renderCommunications} from './panel-communications.js?v=20261230-r1';
 import {getContentDiagnostics} from './content-store.js?v=20261014-r2';
 import {readStoredFlyer} from './flyer-store.js?v=20261014-r2';
 import {createContentClient,currentFlyer} from './content-client.js?v=20261216-r2';
