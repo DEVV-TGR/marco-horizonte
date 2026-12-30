@@ -76,8 +76,12 @@ assert.equal(mapCalls.at(-1).ids.length,9);
 assert.equal(mapCalls.at(-1).origin,point);
 assert.ok(element('#explorer-summary').textContent.includes(stores[4].nome));
 assert.ok(element('#explorer-summary').textContent.includes(point.title));
+assert.ok(element('#explorer-summary').textContent.includes(`fica mais perto de ${point.title}.`));
 assert.equal(element('#nearest-result').innerHTML,'');
 assert.equal(element('#explorer-reset').hidden,false);
+onSelect({...stores[4].coordenadas,label:'A minha localização',title:'A minha localização',source:'device'});
+assert.equal(element('#explorer-summary').textContent,`${stores[4].nome} fica mais perto da sua localização. 9 lojas por distância.`);
+onSelect(point);
 assert.ok(element('#explorer-map-note').innerHTML.includes('linha reta'));
 
 element('#explorer-reset').onclick();

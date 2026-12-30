@@ -94,6 +94,44 @@ geolocations[2].success({ coords: { latitude: 40, longitude: -9 } });
 assert.equal(selected.length, beforeCleanup, 'Cleanup discards late device location.');
 for (const fixture of [...nodes.values(), document, window]) for (const listeners of fixture.listeners.values()) assert.equal(listeners.size, 0);
 
+// O botão fica desativado enquanto espera e perde o foco; no telemóvel a pessoa também desliza a página.
+const runTimers = delay => { for (const [id, timer] of [...timers]) if (timer.delay === delay) { timers.delete(id); timer.callback(); } };
+const leaveForm = () => { document.activeElement = null; node('location-form').dispatch('focusout'); runTimers(0); };
+const position = { coords: { latitude: 41.2, longitude: -8.2, accuracy: 20 } };
+for (const [reason, leave] of [['o botão perder o foco', leaveForm], ['um toque fora do formulário', () => document.dispatch('pointerdown', { target: null })]]) {
+  cleanup = init();
+  node('device-location').dispatch('click');
+  const slow = geolocations.at(-1), before = selected.length;
+  leave();
+  assert.equal(node('location-status').textContent, config.textos.proximidade.geoProcurar, `A espera continua visível depois de ${reason}.`);
+  assert.equal(node('device-location').disabled, true);
+  slow.success(position);
+  assert.equal(selected.length, before + 1, `A localização lenta é aceite depois de ${reason}.`);
+  assert.equal(selected.at(-1).source, 'device');
+  assert.equal(node('device-location').disabled, false);
+
+  node('device-location').dispatch('click'); leave();
+  geolocations.at(-1).failure({ code: 1 });
+  assert.equal(node('location-status').textContent, config.textos.proximidade.geoRecusada, 'Uma recusa tardia é explicada.');
+  assert.equal(node('device-location').disabled, false);
+
+  node('device-location').dispatch('click'); leave(); runTimers(13000);
+  assert.equal(node('location-status').textContent, config.textos.proximidade.geoTempo, 'Sem resposta, a espera termina com um aviso.');
+  assert.equal(node('device-location').disabled, false);
+
+  node('device-location').dispatch('click'); leave();
+  const replaced = geolocations.at(-1); input('Penafiel');
+  const afterTyping = selected.length; replaced.success(position);
+  assert.equal(selected.length, afterTyping, 'Escrever uma morada continua a cancelar a localização pendente.');
+  assert.equal(node('location-query').value, 'Penafiel');
+  cleanup();
+}
+// Uma pesquisa de morada continua a ser cancelada ao sair do formulário.
+cleanup = init(); input('Rua abandonada'); submit(); leaveForm();
+assert(requests.at(-1).options.signal.aborted);
+assert.equal(node('location-status').textContent, '');
+cleanup(); requests.pop();
+
 cleanup = init();
 input('Rua removida'); submit();
 node('location-form').isConnected = false;
@@ -101,4 +139,4 @@ resolve(3, candidates('Resposta removida')); await tick();
 assert.doesNotMatch(node('location-choices').innerHTML, /Resposta removida/);
 cleanup();
 assert(requests[3].options.signal.aborted, 'Cleanup aborts requests even after the form is removed.');
-console.log('Localização: sem pedidos no arranque, pesquisa direta, sem envio durante escrita, sem geocoding do dispositivo, abort/stale response e cleanup: PASS');
+console.log('Localização: sem pedidos no arranque, pesquisa direta, sem envio durante escrita, sem geocoding do dispositivo, localização lenta, abort/stale response e cleanup: PASS');

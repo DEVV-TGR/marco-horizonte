@@ -38,6 +38,7 @@ export function createFavorites(storage) {
       sync();
       const result = persist(new Set());
       values.clear();
+      if (result.saved) result.message = 'Favoritas removidas deste navegador.';
       if (blocked) result.message = 'As favoritas desta visita foram limpas. Os dados guardados que não podem ser lidos foram preservados para recuperação.';
       return result;
     },

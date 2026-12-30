@@ -251,15 +251,20 @@ test('/data/config.json devolve contentMode "server"', async () => {
 
 test('/data/legal.json sobrepõe o operador com MH_OPERATOR_* e MH_PRIVACY_EMAIL', async () => {
   const plain = await (await handle(req('GET', '/data/legal.json'), depsWithoutDb())).json();
-  assert.deepEqual(plain, baseFile('legal'), 'sem variáveis, o legal.json da base fica igual');
+  assert.deepEqual(plain.operator, baseFile('legal').operator, 'sem variáveis, o operador da base fica igual');
   const config = loadConfig({ ...prodEnv, MH_OPERATOR_NAME: 'Empresa Teste, Lda.', MH_OPERATOR_ADDRESS: 'Rua de Teste 1, Braga', MH_PRIVACY_EMAIL: 'privacidade@example.test' });
   const legal = await (await handle(req('GET', '/data/legal.json'), depsWithoutDb({ config }))).json();
   assert.equal(legal.operator.legalName, 'Empresa Teste, Lda.');
   assert.equal(legal.operator.registeredAddress, 'Rua de Teste 1, Braga');
   assert.equal(legal.operator.privacyEmail, 'privacidade@example.test');
-  assert.equal(legal.status, baseFile('legal').status);
   const base = baseFile('legal').operator;
   assert.deepEqual({ ...legal.operator, legalName: base.legalName, registeredAddress: base.registeredAddress, privacyEmail: base.privacyEmail }, base);
+});
+
+test('/data/legal.json não mostra o estado interno da revisão legal', async () => {
+  const text = await (await handle(req('GET', '/data/legal.json'), depsWithoutDb())).text();
+  assert.deepEqual(Object.keys(JSON.parse(text)).sort(), ['informationVersion', 'operator', 'version']);
+  assert.doesNotMatch(text, /pendingFields|contractReviewed|productionDecisions|assetRightsConfirmed|Equiregis/);
 });
 
 test('fotografia com URL externo é recusada com a mensagem atual', () => {

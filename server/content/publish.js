@@ -153,12 +153,16 @@ async function publishedPdf(deps, request) {
   return new Response(null, { status: 302, headers: { Location: url, 'Cache-Control': 'no-store' } });
 }
 
+/**
+ * O legal.json público leva só o que as páginas mostram. O estado interno da revisão (contratos, decisões e
+ * campos pendentes) fica no servidor, que o lê diretamente de BASE.legal.
+ */
 function legal(deps) {
   const { operator } = deps.config;
   const overrides = { legalName: operator.name, registeredAddress: operator.address, privacyEmail: operator.privacyEmail };
   const merged = { ...BASE.legal.operator };
   for (const [field, value] of Object.entries(overrides)) if (value) merged[field] = value;
-  return { ...BASE.legal, operator: merged };
+  return { version: BASE.legal.version, informationVersion: BASE.legal.informationVersion, operator: merged };
 }
 
 /** Leituras públicas de /data/*. Nenhuma toca na base de dados. */

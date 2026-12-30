@@ -75,7 +75,6 @@
     }
   ],
   "textos": {
-    "prototipo": "Protótipo · identidade visual provisória",
     "nav": [
       {
         "label": "O nosso horizonte",
@@ -128,8 +127,7 @@
       "nota": "O próximo folheto estará aqui. Volte em breve.",
       "botao": "Veja o folheto da semana",
       "demo": "Explorar folheto de exemplo",
-      "capa": "Um horizonte\nde boas escolhas.",
-      "exemplo": "DEMONSTRAÇÃO · SEM PROMOÇÕES REAIS"
+      "capa": "Um horizonte\nde boas escolhas."
     },
     "lojas": {
       "etiqueta": "03 / SEMPRE POR PERTO",
@@ -137,7 +135,6 @@
       "descricao": "Nove lojas. A mesma proximidade. Encontre a sua.",
       "todas": "Explorar todas as lojas",
       "resultado": "lojas encontradas",
-      "mapaNota": "Selecione um pin para conhecer a loja ou abrir as direções no Google Maps.",
       "mapaErro": "Não foi possível carregar o mapa. A lista de lojas continua disponível.",
       "ver": "Conhecer a loja",
       "semFoto": "Fotografia da loja por adicionar",
@@ -187,7 +184,6 @@
       "lojas": "Encontrar uma loja"
     },
     "footer": "Marco Horizonte, a fonte dos preços baixos",
-    "rodapeNota": "Informações públicas para este protótipo · horários sujeitos a confirmação.",
     "ui": {
       "menu": "Abrir menu",
       "fechar": "Fechar",
@@ -361,35 +357,6 @@
         "legenda": "A zona das caixas de uma das nossas lojas."
       }
     ]
-  },
-  "painel": {
-    "voltar": "Ver site",
-    "etiqueta": "GESTÃO DO FOLHETO",
-    "titulo": "O próximo folheto começa aqui.",
-    "descricao": "Escolha o PDF, defina a validade e veja o resultado antes de guardar.",
-    "aviso": "Demonstração com acesso reservado. O PDF fica guardado apenas neste navegador e neste endereço; não é publicado para outros visitantes.",
-    "pdf": "Ficheiro PDF",
-    "limite": "Até 30 MB e 40 páginas. PDFs sem palavra-passe.",
-    "nome": "Título do folheto",
-    "inicio": "Primeiro dia de validade",
-    "fim": "Último dia de validade",
-    "guardar": "Guardar neste navegador",
-    "preview": "Pré-visualizar",
-    "repor": "Repor folheto de exemplo",
-    "nomeInicial": "O folheto da semana",
-    "semPDF": "Ainda não selecionou um PDF. O site utiliza o exemplo fornecido.",
-    "tamanhoErro": "O PDF excede o limite de 30 MB.",
-    "pdfErro": "Não foi possível ler este PDF. Escolha um PDF válido e sem palavra-passe.",
-    "paginasErro": "O PDF deve ter, no máximo, 40 páginas.",
-    "paginas": "páginas",
-    "validar": "A validar o PDF…",
-    "pronto": "PDF pronto. Defina as datas e guarde.",
-    "escolher": "Escolha primeiro um PDF.",
-    "nomeErro": "Indique um título.",
-    "datasErro": "Indique datas válidas; o fim não pode ser anterior ao início.",
-    "sucesso": "Folheto guardado neste navegador. Abra o site para ver a alteração; só estará disponível nas datas definidas.",
-    "guardarErro": "Não foi possível guardar. Verifique o espaço disponível no navegador.",
-    "reposto": "Exemplo reposto. O PDF local foi removido."
   },
   "geocodificacao": {
     "endpoint": "https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/",

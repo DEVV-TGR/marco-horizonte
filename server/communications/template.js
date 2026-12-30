@@ -103,7 +103,7 @@ function content(c, e, { titleSize }) {
   if (e.message) h += messageBox(e.message, c);
   if (e.button) h += button(e.button, c);
   if (e.after) h += `<div class="t-text">${paras(e.after, p)}</div>`;
-  if (e.fallback) h += `<p class="t-muted" style="margin:0 0 6px;font-family:${FONT};font-size:13px;line-height:1.5;color:${c.muted};">Se o botão não funcionar, copie esta ligação para o browser:<br><a href="${href(e.fallback)}" style="color:${c.link};word-break:break-all;">${escapeHtml(e.fallback)}</a></p>`;
+  if (e.fallback) h += `<p class="t-muted" style="margin:0 0 6px;font-family:${FONT};font-size:13px;line-height:1.5;color:${c.muted};">Se o botão não funcionar, copie esta ligação para o navegador:<br><a href="${href(e.fallback)}" style="color:${c.link};word-break:break-all;">${escapeHtml(e.fallback)}</a></p>`;
   if (e.hint) h += `<p class="t-muted" style="margin:0;font-family:${FONT};font-size:13px;line-height:1.5;color:${c.muted};">${escapeHtml(e.hint)}</p>`;
   return h;
 }

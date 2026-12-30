@@ -52,7 +52,15 @@ export class Element {
   set textContent(value) { this.replaceChildren(new Text(String(value))); }
   get innerText() { return this.textContent; }
   set innerHTML(html) { this.replaceChildren(...parse(this.ownerDocument, String(html))); }
-  get elements() { return Object.fromEntries([...this.querySelectorAll('[name]')].map(node => [node.getAttribute('name'), node])); }
+  get elements() {
+    const nodes = [...this.querySelectorAll('[name]')];
+    return Object.assign(Object.fromEntries(nodes.map(node => [node.getAttribute('name'), node])), { [Symbol.iterator]: () => nodes[Symbol.iterator]() });
+  }
+  // Como no navegador: o valor começa no HTML e deixa de o seguir quando é alterado.
+  get value() { return this.currentValue ?? (this.tagName?.toLowerCase() === 'textarea' ? this.textContent : this.getAttribute('value') ?? ''); }
+  set value(value) { this.currentValue = String(value); }
+  get checked() { return this.currentChecked ?? this.hasAttribute('checked'); }
+  set checked(value) { this.currentChecked = !!value; }
   append(...nodes) { for (const node of nodes) { node.parent?.children.splice(node.parent.children.indexOf(node), 1); node.parent = this; this.children.push(node); } }
   prepend(...nodes) { const rest = this.children.splice(0); for (const child of rest) child.parent = null; this.append(...nodes, ...rest); }
   replaceChildren(...nodes) { for (const child of this.children) child.parent = null; this.children = []; this.append(...nodes); }

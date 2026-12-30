@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { hasPdfEnd } from '../content/validate.js';
 import { CommunicationError } from './fields.js';
 
 export const ATTACHMENT_PREFIX = 'newsletter/anexos/';
@@ -17,7 +18,7 @@ export async function inspectAttachments(files) {
   if (files.length > MAX_ATTACHMENTS) throw new CommunicationError('Pode juntar até 3 anexos.');
   if (files.some(file => !(file instanceof File) || !file.size)
     || files.reduce((total, file) => total + file.size, 0) > MAX_ATTACHMENT_BYTES) {
-    throw new CommunicationError('Os anexos devem ter até 2 MiB no total.');
+    throw new CommunicationError('Os anexos devem ter até 2 MB no total.');
   }
   return Promise.all(files.map(async file => {
     const filename = file.name.replace(/[\u0000-\u001f\u007f/\\]/g, '_').trim();
@@ -26,6 +27,10 @@ export async function inspectAttachments(files) {
     if (!format || filename.length > 150 || !content.subarray(0, format.header.length).equals(format.header)
       || (file.type && file.type !== 'application/octet-stream' && file.type !== format.type)) {
       throw new CommunicationError('Escolha ficheiros PDF, PNG ou JPG válidos, com nomes até 150 caracteres.');
+    }
+    // O mesmo critério do currículo e do folheto: um PDF cortado não chega aos subscritores.
+    if (format.type === 'application/pdf' && !hasPdfEnd(content)) {
+      throw new CommunicationError('Não foi possível ler um dos PDF. Guarde-o novamente em PDF e tente outra vez.');
     }
     const id = randomBytes(16).toString('hex');
     return { id, filename, contentType: format.type, size: content.length, content };
@@ -40,7 +45,7 @@ export function selectAttachments(existing, keep, added) {
   }
   const combined = [...existing.filter(file => keep.includes(file.id)), ...added];
   if (combined.length > MAX_ATTACHMENTS || combined.reduce((total, file) => total + file.size, 0) > MAX_ATTACHMENT_BYTES) {
-    throw new CommunicationError('Pode juntar até 3 anexos, com 2 MiB no total.');
+    throw new CommunicationError('Pode juntar até 3 anexos, com 2 MB no total.');
   }
   return combined.map(({ content, ...metadata }) => metadata);
 }
